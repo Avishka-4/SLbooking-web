@@ -64,21 +64,6 @@ Secrets (store as Supabase Function secrets, not in `.env`):
 - `UPSTASH_REDIS_REST_URL`
 - `UPSTASH_REDIS_REST_TOKEN`
 
-## Option A — Migrate to Next.js (Recommended)
-Keep Supabase + Tailwind + shadcn/ui, replace Vite+React Router with Next.js App Router.
-SSR for dynamic pages, SSG for static ones
-File-based routing with layouts
-API routes replace the need for separate backend logic
-Deploy to Vercel (trivial) or AWS via SST/Amplify (more work but doable)
-Supabase SSR helpers exist specifically for this: @supabase/ssr
-Migration effort: Medium — your components are reusable, routing needs rewriting
-
-Option B — Hybrid: Add SSR Layer (Vite + React Router v7 SSR mode)
-React Router v7 actually supports SSR — it's essentially Remix now. You can enable this without migrating to Next.js.
-Switch from createBrowserRouter to framework mode with a server entry
-Deploy to AWS Lambda or a Node server behind CloudFront
-Keep everything else the same
-Migration effort: Lower — mostly config + server setup
 
 ## Roadmap (now → deployment)
 1. Freeze the UI (compare routes to Figma; fix spacing/typography/responsive)
@@ -98,6 +83,7 @@ Keep Supabase + Tailwind + shadcn/ui, replace Vite+React Router with Next.js App
 * Deploy to Vercel (trivial) or AWS via SST/Amplify (more work but doable)
 * Supabase SSR helpers exist specifically for this: @supabase/ssr
 * Migration effort: Medium — your components are reusable, routing needs
+
 
 ## Third‑Party Notices
 See [ATTRIBUTIONS.md](./ATTRIBUTIONS.md) for required third-party attributions (shadcn/ui and Unsplash).
