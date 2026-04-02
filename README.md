@@ -88,6 +88,17 @@ Migration effort: Lower — mostly config + server setup
 5. Performance: indexes for filters, pagination everywhere, Edge Functions + cache headers; add Redis caching if traffic grows
 6. Deploy: AWS (Amplify or S3+CloudFront) + Supabase backend
 
+
+## Update for better user experience and SEO
+Migrate to Next.js (Recommended)
+Keep Supabase + Tailwind + shadcn/ui, replace Vite+React Router with Next.js App Router.
+* SSR for dynamic pages, SSG for static ones
+* File-based routing with layouts
+* API routes replace the need for separate backend logic
+* Deploy to Vercel (trivial) or AWS via SST/Amplify (more work but doable)
+* Supabase SSR helpers exist specifically for this: @supabase/ssr
+* Migration effort: Medium — your components are reusable, routing needs
+
 ## Third‑Party Notices
 See [ATTRIBUTIONS.md](./ATTRIBUTIONS.md) for required third-party attributions (shadcn/ui and Unsplash).
   
