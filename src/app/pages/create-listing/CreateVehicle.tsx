@@ -1,0 +1,140 @@
+import { Header } from '../../components/Header';
+import { Footer } from '../../components/Footer';
+import { MediaUploader } from '../../components/MediaUploader';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Car, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
+
+export default function CreateVehicle() {
+  const { isLoggedIn } = useAuth();
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    type: 'car',
+    district: '',
+    location: '',
+    price: '',
+    year: '',
+    transmission: 'automatic',
+    fuelType: 'petrol',
+    contactNumber: '',
+    images: [] as string[],
+  });
+
+  useEffect(() => {
+    if (!isLoggedIn) navigate('/login');
+  }, [isLoggedIn, navigate]);
+
+  const districts = ['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota'];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    alert('Vehicle listing created successfully!');
+    navigate('/profile/hosted-by-me');
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-primary hover:text-accent mb-6">
+          <ArrowLeft className="h-5 w-5" /> Back
+        </button>
+        <div className="bg-gradient-to-r from-primary to-accent rounded-3xl p-8 mb-8 text-white">
+          <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
+            <Car className="h-8 w-8" /> Create Vehicle Listing
+          </h1>
+          <p className="text-white/90">List your vehicle for rent</p>
+        </div>
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-border p-8 space-y-6">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold mb-2">Vehicle Title *</label>
+              <input type="text" required value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="e.g., Luxury SUV 2024" className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Vehicle Type *</label>
+              <div className="grid grid-cols-3 gap-3">
+                {[{ id: 'car', label: '🚗 Car' }, { id: 'suv', label: '🚙 SUV' }, { id: 'motorbike', label: '🏍️ Motorbike' }].map(t => (
+                  <button key={t.id} type="button" onClick={() => setFormData({ ...formData, type: t.id })} className={`px-4 py-3 rounded-xl font-semibold ${formData.type === t.id ? 'bg-primary text-white' : 'bg-gray-50'}`}>{t.label}</button>
+                ))}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">District *</label>
+                <select required value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
+                  <option value="">Select District</option>
+                  {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">Location *</label>
+                <input type="text" required value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder="e.g., Colombo 7" className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">Rental Price per Day (LKR) *</label>
+                <input type="number" required value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="e.g., 18000" className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">Year</label>
+                <input type="text" value={formData.year} onChange={(e) => setFormData({ ...formData, year: e.target.value })} placeholder="e.g., 2024" className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+            </div>
+            {formData.type !== 'motorbike' && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Transmission</label>
+                  <select value={formData.transmission} onChange={(e) => setFormData({ ...formData, transmission: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
+                    <option value="automatic">Automatic</option>
+                    <option value="manual">Manual</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold mb-2">Fuel Type</label>
+                  <select value={formData.fuelType} onChange={(e) => setFormData({ ...formData, fuelType: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
+                    <option value="petrol">Petrol</option>
+                    <option value="diesel">Diesel</option>
+                    <option value="electric">Electric</option>
+                    <option value="hybrid">Hybrid</option>
+                  </select>
+                </div>
+              </div>
+            )}
+            <div>
+              <label className="block text-sm font-semibold mb-2">Contact Number *</label>
+              <input type="tel" required value={formData.contactNumber} onChange={(e) => setFormData({ ...formData, contactNumber: e.target.value })} placeholder="+94 77 123 4567" className="w-full px-4 py-3 border border-border rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Description *</label>
+              <textarea required value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={5} className="w-full px-4 py-3 border border-border rounded-xl resize-none" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
+                <Image className="h-5 w-5 text-primary" />
+                Photos & Videos
+              </h3>
+              <MediaUploader
+                onMediaChange={(mediaFiles) => {
+                  const validFiles = mediaFiles.filter(f => f.isValid).map(f => f.file);
+                  setFormData({ ...formData, images: validFiles.map(f => f.name) });
+                }}
+                maxImages={10}
+                maxVideos={3}
+              />
+            </div>
+          </div>
+          <div className="flex gap-4 pt-4">
+            <button type="button" onClick={() => navigate(-1)} className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold">Cancel</button>
+            <button type="submit" className="flex-1 px-6 py-4 bg-primary text-white rounded-xl font-semibold shadow-lg">Create Listing</button>
+          </div>
+        </form>
+      </div>
+      <Footer />
+    </div>
+  );
+}

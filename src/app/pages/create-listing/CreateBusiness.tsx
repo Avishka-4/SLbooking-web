@@ -1,0 +1,135 @@
+import { Header } from '../../components/Header';
+import { Footer } from '../../components/Footer';
+import { MediaUploader } from '../../components/MediaUploader';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { Briefcase, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
+
+export default function CreateBusiness() {
+  const { isLoggedIn } = useAuth();
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    type: 'hotel',
+    district: '',
+    town: '',
+    capacity: '',
+    price: '',
+    amenities: [] as string[],
+    cuisine: '',
+    contactNumber: '',
+    images: [] as string[],
+  });
+
+  useEffect(() => {
+    if (!isLoggedIn) navigate('/login');
+  }, [isLoggedIn, navigate]);
+
+  const amenitiesList = ['AC', 'Non-AC', 'Parking', 'Poolside', 'WiFi', 'Bar', 'Garden', 'Sea View'];
+  const districts = ['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota'];
+
+  const toggleAmenity = (a: string) => {
+    setFormData(prev => ({ ...prev, amenities: prev.amenities.includes(a) ? prev.amenities.filter(x => x !== a) : [...prev.amenities, a] }));
+  };
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    alert('Business listing created successfully!');
+    navigate('/profile/hosted-by-me');
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-primary hover:text-accent mb-6">
+          <ArrowLeft className="h-5 w-5" /> Back
+        </button>
+        <div className="bg-gradient-to-r from-primary to-accent rounded-3xl p-8 mb-8 text-white">
+          <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
+            <Briefcase className="h-8 w-8" /> Create Business Listing
+          </h1>
+          <p className="text-white/90">List your hotel, restaurant, or banquet hall</p>
+        </div>
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-border p-8 space-y-6">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold mb-2">Business Name *</label>
+              <input type="text" required value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Business Type *</label>
+              <select required value={formData.type} onChange={(e) => setFormData({ ...formData, type: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl focus:ring-2 focus:ring-primary bg-white">
+                <option value="hotel">Hotel</option>
+                <option value="restaurant">Restaurant</option>
+                <option value="banquet">Banquet Hall</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">District *</label>
+                <select required value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
+                  <option value="">Select</option>
+                  {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">Town *</label>
+                <input type="text" required value={formData.town} onChange={(e) => setFormData({ ...formData, town: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">Capacity *</label>
+                <input type="number" required value={formData.capacity} onChange={(e) => setFormData({ ...formData, capacity: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">Price per Plate/Room *</label>
+                <input type="number" required value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-3">Amenities</label>
+              <div className="grid grid-cols-4 gap-2">
+                {amenitiesList.map(a => (
+                  <button key={a} type="button" onClick={() => toggleAmenity(a)} className={`px-3 py-2 rounded-lg text-sm ${formData.amenities.includes(a) ? 'bg-primary text-white' : 'bg-gray-100'}`}>{a}</button>
+                ))}
+              </div>
+            </div>
+            {formData.type === 'restaurant' && (
+              <div>
+                <label className="block text-sm font-semibold mb-2">Cuisine Type</label>
+                <input type="text" value={formData.cuisine} onChange={(e) => setFormData({ ...formData, cuisine: e.target.value })} placeholder="e.g., Sri Lankan, Italian" className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+            )}
+            <div>
+              <label className="block text-sm font-semibold mb-2">Description *</label>
+              <textarea required value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={4} className="w-full px-4 py-3 border border-border rounded-xl resize-none" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
+                <Image className="h-5 w-5 text-primary" />
+                Photos & Videos
+              </h3>
+              <MediaUploader
+                onMediaChange={(mediaFiles) => {
+                  const validFiles = mediaFiles.filter(f => f.isValid).map(f => f.file);
+                  setFormData({ ...formData, images: validFiles.map(f => f.name) });
+                }}
+                maxImages={10}
+                maxVideos={3}
+              />
+            </div>
+          </div>
+          <div className="flex gap-4 pt-4">
+            <button type="button" onClick={() => navigate(-1)} className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold">Cancel</button>
+            <button type="submit" className="flex-1 px-6 py-4 bg-primary text-white rounded-xl font-semibold shadow-lg">Create Listing</button>
+          </div>
+        </form>
+      </div>
+      <Footer />
+    </div>
+  );
+}

@@ -1,0 +1,116 @@
+import { Header } from '../../components/Header';
+import { Footer } from '../../components/Footer';
+import { MediaUploader } from '../../components/MediaUploader';
+import { useAuth } from '../../contexts/AuthContext';
+import { useNavigate } from 'react-router';
+import { useEffect, useState } from 'react';
+import { TreePine, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
+
+export default function CreateLand() {
+  const { isLoggedIn } = useAuth();
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState({
+    title: '',
+    description: '',
+    district: '',
+    town: '',
+    price: '',
+    area: '',
+    areaUnit: 'perches',
+    contactNumber: '',
+    images: [] as File[],
+  });
+
+  useEffect(() => {
+    if (!isLoggedIn) navigate('/login');
+  }, [isLoggedIn, navigate]);
+
+  const districts = ['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota', 'Anuradhapura', 'Polonnaruwa', 'Badulla', 'Monaragala', 'Ratnapura', 'Kegalle'];
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    alert('Land listing created successfully!');
+    navigate('/profile/hosted-by-me');
+  };
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Header />
+      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-primary hover:text-accent mb-6">
+          <ArrowLeft className="h-5 w-5" /> Back
+        </button>
+        <div className="bg-gradient-to-r from-primary to-accent rounded-3xl p-8 mb-8 text-white">
+          <h1 className="text-3xl font-bold mb-2 flex items-center gap-3">
+            <TreePine className="h-8 w-8" /> Create Land Listing
+          </h1>
+          <p className="text-white/90">List your land for sale or rent</p>
+        </div>
+        <form onSubmit={handleSubmit} className="bg-white rounded-2xl border border-border p-8 space-y-6">
+          <div className="space-y-4">
+            <div>
+              <label className="block text-sm font-semibold mb-2">Land Title *</label>
+              <input type="text" required value={formData.title} onChange={(e) => setFormData({ ...formData, title: e.target.value })} placeholder="e.g., 5 Acres Agricultural Land" className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">District *</label>
+                <select required value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
+                  <option value="">Select District</option>
+                  {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-semibold mb-2">Town *</label>
+                <input type="text" required value={formData.town} onChange={(e) => setFormData({ ...formData, town: e.target.value })} placeholder="e.g., Kurunegala" className="w-full px-4 py-3 border border-border rounded-xl" />
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Price (LKR) *</label>
+              <input type="number" required value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="e.g., 2500000" className="w-full px-4 py-3 border border-border rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-3">Area Unit *</label>
+              <div className="grid grid-cols-2 gap-3">
+                {['perches', 'acres'].map(u => (
+                  <button key={u} type="button" onClick={() => setFormData({ ...formData, areaUnit: u })} className={`px-4 py-3 rounded-xl font-semibold capitalize ${formData.areaUnit === u ? 'bg-primary text-white' : 'bg-gray-50'}`}>{u}</button>
+                ))}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Total Area ({formData.areaUnit}) *</label>
+              <input type="number" required value={formData.area} onChange={(e) => setFormData({ ...formData, area: e.target.value })} placeholder="e.g., 15" className="w-full px-4 py-3 border border-border rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Contact Number *</label>
+              <input type="tel" required value={formData.contactNumber} onChange={(e) => setFormData({ ...formData, contactNumber: e.target.value })} placeholder="+94 77 123 4567" className="w-full px-4 py-3 border border-border rounded-xl" />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold mb-2">Description *</label>
+              <textarea required value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={5} className="w-full px-4 py-3 border border-border rounded-xl resize-none" />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">
+                <Image className="h-5 w-5 text-primary" />
+                Photos & Videos
+              </h3>
+              <MediaUploader
+                onMediaChange={(mediaFiles) => {
+                  const validFiles = mediaFiles.filter(f => f.isValid).map(f => f.file);
+                  setFormData({ ...formData, images: validFiles });
+                }}
+                maxImages={10}
+                maxVideos={2}
+              />
+            </div>
+          </div>
+          <div className="flex gap-4 pt-4">
+            <button type="button" onClick={() => navigate(-1)} className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold">Cancel</button>
+            <button type="submit" className="flex-1 px-6 py-4 bg-primary text-white rounded-xl font-semibold shadow-lg">Create Listing</button>
+          </div>
+        </form>
+      </div>
+      <Footer />
+    </div>
+  );
+}
