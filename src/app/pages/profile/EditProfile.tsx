@@ -1,8 +1,10 @@
+'use client'
+
 import { useState, useEffect } from 'react';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { sriLankaDistricts } from '../../utils/districts';
 import {
   User, MapPin, Phone, Mail, FileText, Save, ArrowLeft, Camera,
@@ -78,7 +80,7 @@ function Toggle({ label, desc, checked, onChange }: { label: string; desc: strin
 
 export default function EditProfile() {
   const { user, isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('personal');
   const [saved, setSaved] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
@@ -118,7 +120,7 @@ export default function EditProfile() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   if (!user) return null;

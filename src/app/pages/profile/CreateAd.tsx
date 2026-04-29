@@ -1,5 +1,7 @@
+'use client'
+
 import { useState, useRef } from 'react';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { ArrowLeft, Upload, Image as ImageIcon, Video, X, Check, AlertCircle, FileImage, Play, Info } from 'lucide-react';
@@ -8,7 +10,7 @@ import { toast } from 'sonner';
 type MediaType = 'poster' | 'video' | null;
 
 export default function CreateAd() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [step, setStep] = useState(1);
   const [adName, setAdName] = useState('');
   const [description, setDescription] = useState('');
@@ -69,7 +71,7 @@ export default function CreateAd() {
     // Proceed to payment
     toast.success('Redirecting to payment...');
     setTimeout(() => {
-      navigate('/ad-payment');
+      router.push('/ad-payment');
     }, 1000);
   };
 
@@ -89,7 +91,7 @@ export default function CreateAd() {
         {/* Header */}
         <div className="mb-8">
           <button
-            onClick={() => navigate('/profile/manage-ads')}
+            onClick={() => router.push('/profile/manage-ads')}
             className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors mb-4 group"
           >
             <ArrowLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />

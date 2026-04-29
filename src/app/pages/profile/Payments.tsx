@@ -1,7 +1,9 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { ArrowDownLeft, ArrowUpRight, Filter, Download, CheckCircle, Clock, XCircle, FileText } from 'lucide-react';
 
@@ -35,11 +37,11 @@ const StatusBadge = ({ status }: { status: string }) => {
 
 export default function Payments() {
   const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [filter, setFilter] = useState('all');
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const filtered = filter === 'all' ? transactions : transactions.filter((t) => t.type === filter);

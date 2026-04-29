@@ -1,11 +1,13 @@
-import { Link } from 'react-router';
+'use client'
+
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ListingCard } from '../components/ListingCard';
 import { ListingDetailModal } from '../components/ListingDetailModal';
 import { ArrowRight, Search, MapPin, Briefcase, GraduationCap, Car, Building2, TreePine, Settings, Upload, PlusCircle } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
 
 const featuredRentals = [
   {
@@ -177,7 +179,7 @@ export default function Home() {
   const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [modalListingType, setModalListingType] = useState<'rental' | 'vehicle' | 'tutoring' | 'business' | 'land' | 'lifestyle'>('rental');
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleViewDetails = (listing: any, type: 'rental' | 'vehicle' | 'tutoring' | 'business' | 'land' | 'lifestyle') => {
     setSelectedListing(listing);
@@ -340,13 +342,13 @@ export default function Home() {
                 {activeTab === 'services' && (
                   <div className="mt-3 ml-5 pl-5 border-l-2 border-primary/20 space-y-2 animate-fade-in-up">
                     {[
-                      { to: '/services/rentals', label: 'Rentals' },
-                      { to: '/services/lifestyle', label: 'Lifestyle' },
-                      { to: '/services/tutoring', label: 'Tutoring' },
+                      { href: '/services/rentals', label: 'Rentals' },
+                      { href: '/services/lifestyle', label: 'Lifestyle' },
+                      { href: '/services/tutoring', label: 'Tutoring' },
                     ].map((cat) => (
                       <Link
                         key={cat.label}
-                        to={cat.to}
+                        href={cat.href}
                         className="block px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors font-medium"
                       >
                         {cat.label}
@@ -373,13 +375,13 @@ export default function Home() {
                 {activeTab === 'market' && (
                   <div className="mt-3 ml-5 pl-5 border-l-2 border-primary/20 space-y-2 animate-fade-in-up">
                     {[
-                      { to: '/market/businesses', label: 'Businesses' },
-                      { to: '/market/lands', label: 'Lands' },
-                      { to: '/market/vehicles', label: 'Vehicles' },
+                      { href: '/market/businesses', label: 'Businesses' },
+                      { href: '/market/lands', label: 'Lands' },
+                      { href: '/market/vehicles', label: 'Vehicles' },
                     ].map((cat) => (
                       <Link
                         key={cat.label}
-                        to={cat.to}
+                        href={cat.href}
                         className="block px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors font-medium"
                       >
                         {cat.label}
@@ -395,7 +397,7 @@ export default function Home() {
           <div className="mt-6">
             <div className="bg-white rounded-2xl p-5 border border-border shadow-sm">
               <button
-                onClick={() => navigate('/ad-pricing')}
+                onClick={() => router.push('/ad-pricing')}
                 className="w-full group relative overflow-hidden rounded-2xl p-6 text-center transition-all duration-300 hover:scale-[1.02] shadow-lg hover:shadow-xl"
                 style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
               >
@@ -430,7 +432,7 @@ export default function Home() {
                     </h2>
                     <p className="text-muted-foreground mt-2">Holiday stays and short-term properties</p>
                   </div>
-                  <Link to="/services/rentals" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
+                  <Link href="/services/rentals" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -451,7 +453,7 @@ export default function Home() {
                     </h2>
                     <p className="text-muted-foreground mt-2">Spas, salons, tailoring & more</p>
                   </div>
-                  <Link to="/services/lifestyle" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
+                  <Link href="/services/lifestyle" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -477,7 +479,7 @@ export default function Home() {
                   </p>
                 </div>
                 <Link
-                  to="/services/tutoring"
+                  href="/services/tutoring"
                   className="relative z-10 flex-shrink-0 px-8 py-4 bg-white text-primary font-bold text-lg rounded-2xl hover:bg-gray-50 hover:-translate-y-1 transition-all duration-300 shadow-2xl"
                 >
                   Browse Tutors
@@ -498,7 +500,7 @@ export default function Home() {
                     </h2>
                     <p className="text-muted-foreground mt-2">Established businesses looking for new owners</p>
                   </div>
-                  <Link to="/market/businesses" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
+                  <Link href="/market/businesses" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -520,7 +522,7 @@ export default function Home() {
                     </h2>
                     <p className="text-muted-foreground mt-2">Prime real estate across Sri Lanka</p>
                   </div>
-                  <Link to="/market/lands" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
+                  <Link href="/market/lands" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>
@@ -541,7 +543,7 @@ export default function Home() {
                     </h2>
                     <p className="text-muted-foreground mt-2">Cars, SUVs, and vans</p>
                   </div>
-                  <Link to="/market/vehicles" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
+                  <Link href="/market/vehicles" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
                   </Link>
                 </div>

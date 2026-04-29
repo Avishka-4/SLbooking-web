@@ -1,12 +1,14 @@
+'use client'
+
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ArrowLeft, Image as ImageIcon, Video, Clock, DollarSign, CheckCircle, ArrowRight } from 'lucide-react';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
 export default function AdPricing() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [adType, setAdType] = useState<'image' | 'video'>('image');
   const [duration, setDuration] = useState<number>(7);
   const [totalPrice, setTotalPrice] = useState<number>(0);
@@ -45,7 +47,7 @@ export default function AdPricing() {
     sessionStorage.setItem('adDuration', duration.toString());
     sessionStorage.setItem('adTotalPrice', totalPrice.toString());
     sessionStorage.setItem('adType', adType);
-    navigate('/ad-payment');
+    router.push('/ad-payment');
   };
 
   return (
@@ -54,7 +56,7 @@ export default function AdPricing() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => router.back()}
           className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -63,7 +65,7 @@ export default function AdPricing() {
 
         {/* Header */}
         <div className="text-center mb-10">
-          <img src={logoImage} alt="SLbooking" className="h-16 w-auto mx-auto mb-4" />
+          <Image src={logoImage} alt="SLbooking" height={64} width={256} className="mx-auto mb-4 object-contain" priority />
           <h1 className="text-gray-900 mb-3" style={{ fontWeight: 800, fontSize: '2rem' }}>
             Choose Your Ad Package
           </h1>

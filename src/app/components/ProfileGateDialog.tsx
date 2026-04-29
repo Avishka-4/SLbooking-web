@@ -1,7 +1,9 @@
+'use client'
+
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { Button } from '../components/ui/button';
 import { AlertTriangle } from 'lucide-react';
-import { Link } from 'react-router';
+import Link from 'next/link';
 
 interface ProfileGateDialogProps {
   open: boolean;

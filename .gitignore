@@ -3,10 +3,13 @@ node_modules/
 
 # Build output
 /dist/
+/.next/
 
 # Local env files (often contain secrets)
 .env
 .env.*
+.env.local
+.env.*.local
 
 # Logs
 npm-debug.log*
@@ -20,8 +23,9 @@ pnpm-debug.log*
 Thumbs.db
 .vscode/
 
-# Vite cache
-.vite/
+# Next.js cache
+.next/
+out/
 
 # TypeScript build info
 *.tsbuildinfo

@@ -1,4 +1,6 @@
-import { Link } from 'react-router';
+'use client'
+
+import Link from 'next/link';
 import { Home, Search, ArrowLeft, MapPin, Compass } from 'lucide-react';
 
 export default function NotFound() {

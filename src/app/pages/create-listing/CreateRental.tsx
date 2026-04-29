@@ -1,14 +1,16 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Home, MapPin, Users, Calendar, Image, DollarSign, ArrowLeft } from 'lucide-react';
 
 export default function CreateRental() {
   const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -24,7 +26,7 @@ export default function CreateRental() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const districts = [
@@ -54,7 +56,7 @@ export default function CreateRental() {
     // Handle form submission - this would normally go to a backend
     console.log('Form submitted:', formData);
     alert('Rental listing created successfully! It will be reviewed by our team.');
-    navigate('/profile/hosted-by-me');
+    router.push('/profile/hosted-by-me');
   };
 
   return (
@@ -64,7 +66,7 @@ export default function CreateRental() {
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         {/* Header */}
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => router.back()}
           className="flex items-center gap-2 text-primary hover:text-accent transition-colors mb-6"
         >
           <ArrowLeft className="h-5 w-5" />

@@ -1,6 +1,8 @@
+'use client'
+
 import { PlusCircle, Upload, AlertTriangle, X, Image as ImageIcon, Video, Save, ArrowRight } from 'lucide-react';
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 
 interface UploadAdModalProps {
   isOpen: boolean;
@@ -11,7 +13,7 @@ function UploadAdModal({ isOpen, onClose }: UploadAdModalProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string>('');
   const [fileType, setFileType] = useState<'image' | 'video' | null>(null);
-  const navigate = useNavigate();
+  const router = useRouter();
 
   if (!isOpen) return null;
 
@@ -42,7 +44,7 @@ function UploadAdModal({ isOpen, onClose }: UploadAdModalProps) {
     }
     // Store file type in session storage for pricing page
     sessionStorage.setItem('adFileType', fileType);
-    navigate('/ad-pricing');
+    router.push('/ad-pricing');
     onClose();
   };
 

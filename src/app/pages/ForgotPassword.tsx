@@ -1,4 +1,7 @@
+'use client'
+
 import { useState } from 'react';
+import Link from 'next/link';
 import { Link } from 'react-router';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
@@ -31,7 +34,7 @@ export default function ForgotPassword() {
 
         <div className="bg-white rounded-3xl shadow-2xl p-8">
           <div className="flex justify-center mb-6">
-            <img src={logoImage} alt="SLbooking" className="h-20 w-auto" />
+            <Image src={logoImage} alt="SLbooking" height={80} width={320} className="object-contain" priority />
           </div>
 
           {!sent ? (

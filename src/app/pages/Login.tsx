@@ -1,5 +1,8 @@
+'use client'
+
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { Eye, EyeOff, Mail, Lock, User, Phone } from 'lucide-react';
@@ -15,7 +18,7 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const { login, register } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -37,7 +40,7 @@ export default function Login() {
       } else {
         await login(email, password);
       }
-      navigate('/');
+      router.push('/');
     } catch {
       setError(mode === 'register' ? 'Sign up failed. Please try again.' : 'Login failed. Please try again.');
     } finally {

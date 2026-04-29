@@ -1,18 +1,20 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
 import { useLikedPosts } from '../../contexts/LikedPostsContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { useEffect } from 'react';
 import { Heart, Star, Trash2, Calendar } from 'lucide-react';
 
 export default function LikedPosts() {
   const { isLoggedIn } = useAuth();
   const { likedPosts, toggleLike } = useLikedPosts();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const sortedPosts = [...likedPosts].sort((a, b) => b.likedAt - a.likedAt);

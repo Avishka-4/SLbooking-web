@@ -1,3 +1,5 @@
+'use client'
+
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 
 interface LikedPost {
@@ -21,16 +23,22 @@ interface LikedPostsContextType {
 const LikedPostsContext = createContext<LikedPostsContextType | undefined>(undefined);
 
 export function LikedPostsProvider({ children }: { children: ReactNode }) {
-  const [likedPosts, setLikedPosts] = useState<LikedPost[]>(() => {
-    // Load from localStorage on init
+  const [likedPosts, setLikedPosts] = useState<LikedPost[]>([]);
+  const [mounted, setMounted] = useState(false);
+
+  // Load from localStorage on mount
+  useEffect(() => {
     const saved = localStorage.getItem('slbooking_liked_posts');
-    return saved ? JSON.parse(saved) : [];
-  });
+    setLikedPosts(saved ? JSON.parse(saved) : []);
+    setMounted(true);
+  }, []);
 
   // Save to localStorage whenever likedPosts changes
   useEffect(() => {
-    localStorage.setItem('slbooking_liked_posts', JSON.stringify(likedPosts));
-  }, [likedPosts]);
+    if (mounted) {
+      localStorage.setItem('slbooking_liked_posts', JSON.stringify(likedPosts));
+    }
+  }, [likedPosts, mounted]);
 
   const toggleLike = (post: LikedPost) => {
     setLikedPosts((prev) => {

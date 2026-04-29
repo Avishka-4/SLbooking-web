@@ -1,7 +1,10 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate, Link } from 'react-router';
+import { useRouter } from 'next/navigation';
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Plus, Trash2, Eye, Star, TrendingUp, ToggleRight, MoreVertical } from 'lucide-react';
 
@@ -67,12 +70,12 @@ const StatusBadge = ({ status }: { status: string }) => {
 
 export default function ManageAds() {
   const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [ads, setAds] = useState(myAds);
   const [activeFilter, setActiveFilter] = useState('all');
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const toggleStatus = (id: number) => {
@@ -96,7 +99,7 @@ export default function ManageAds() {
       'Business': 'business',
     };
     const serviceType = typeMap[ad.category] || 'rental';
-    navigate(`/edit-listing/${serviceType}/${ad.id}`, { state: { listing: ad } });
+    router.push(`/edit-listing/${serviceType}/${ad.id}`);
   };
 
   const handleDeleteAd = (id: number) => {

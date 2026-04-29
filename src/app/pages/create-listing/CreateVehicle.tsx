@@ -1,14 +1,16 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Car, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
 
 export default function CreateVehicle() {
   const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -24,7 +26,7 @@ export default function CreateVehicle() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const districts = ['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota'];
@@ -32,14 +34,14 @@ export default function CreateVehicle() {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     alert('Vehicle listing created successfully!');
-    navigate('/profile/hosted-by-me');
+    router.push('/profile/hosted-by-me');
   };
 
   return (
     <div className="min-h-screen bg-background">
       <Header />
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
-        <button onClick={() => navigate(-1)} className="flex items-center gap-2 text-primary hover:text-accent mb-6">
+        <button onClick={() => router.back()} className="flex items-center gap-2 text-primary hover:text-accent mb-6">
           <ArrowLeft className="h-5 w-5" /> Back
         </button>
         <div className="bg-gradient-to-r from-primary to-accent rounded-3xl p-8 mb-8 text-white">
@@ -129,7 +131,7 @@ export default function CreateVehicle() {
             </div>
           </div>
           <div className="flex gap-4 pt-4">
-            <button type="button" onClick={() => navigate(-1)} className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold">Cancel</button>
+            <button type="button" onClick={() => router.back()} className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold">Cancel</button>
             <button type="submit" className="flex-1 px-6 py-4 bg-primary text-white rounded-xl font-semibold shadow-lg">Create Listing</button>
           </div>
         </form>

@@ -1,6 +1,10 @@
+'use client'
+
 import { Menu, X, ChevronDown, User, BookOpen, Mail, LogOut, CreditCard, Megaphone, Home, HelpCircle, LogIn, Settings, ShoppingBag, Heart } from 'lucide-react';
 import { useState, useRef, useEffect } from 'react';
-import { Link, useNavigate } from 'react-router';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useAuth } from '../contexts/AuthContext';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
@@ -11,7 +15,7 @@ export function Header() {
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
   const { isLoggedIn, user, logout } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   // Close profile dropdown when clicking outside
   useEffect(() => {
@@ -27,7 +31,7 @@ export function Header() {
   const handleLogout = () => {
     logout();
     setProfileOpen(false);
-    navigate('/');
+    router.push('/');
   };
 
   return (
@@ -38,7 +42,7 @@ export function Header() {
       <nav className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-24">
           {/* Logo */}
-          <Link to="/" className="flex items-center group relative">
+          <Link href="/" className="flex items-center group relative">
             <div className="relative z-10 transition-transform duration-300 group-hover:scale-105 p-2">
               <img
                 src={logoImage}
@@ -56,7 +60,7 @@ export function Header() {
               onMouseEnter={() => setServicesOpen(true)}
               onMouseLeave={() => setServicesOpen(false)}
             >
-              <Link to="/services" className="flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all duration-300 group-hover:shadow-md" style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', fontWeight: 600 }}>
+              <Link href="/services" className="flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all duration-300 group-hover:shadow-md" style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', fontWeight: 600 }}>
                 <Settings className="h-4 w-4 text-white group-hover:rotate-90 transition-transform duration-300" />
                 <span className="text-white">Services</span>
                 <ChevronDown className="h-4 w-4 text-white/90 group-hover:translate-y-0.5 transition-transform" />
@@ -66,15 +70,15 @@ export function Header() {
                   <div className="px-3 py-2 mb-1">
                     <p className="text-xs text-emerald-600 uppercase tracking-wide" style={{ fontWeight: 600 }}>Explore local · Enjoy deals</p>
                   </div>
-                  <Link to="/services/rentals" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
+                  <Link href="/services/rentals" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Rentals</div>
                     <div className="text-sm text-gray-500">Holiday stays & properties</div>
                   </Link>
-                  <Link to="/services/lifestyle" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
+                  <Link href="/services/lifestyle" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Lifestyle Services</div>
                     <div className="text-sm text-gray-500">Suits, spas, hair styling</div>
                   </Link>
-                  <Link to="/services/tutoring" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
+                  <Link href="/services/tutoring" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Tutoring</div>
                     <div className="text-sm text-gray-500">O/L, A/L, English</div>
                   </Link>
@@ -88,7 +92,7 @@ export function Header() {
               onMouseEnter={() => setMarketOpen(true)}
               onMouseLeave={() => setMarketOpen(false)}
             >
-              <Link to="/market" className="flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all duration-300 group-hover:shadow-md" style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', fontWeight: 600 }}>
+              <Link href="/market" className="flex items-center gap-2 px-4 py-2.5 rounded-xl transition-all duration-300 group-hover:shadow-md" style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)', fontWeight: 600 }}>
                 <ShoppingBag className="h-4 w-4 text-white group-hover:scale-110 transition-transform duration-300" />
                 <span className="text-white">Market</span>
                 <ChevronDown className="h-4 w-4 text-white/90 group-hover:translate-y-0.5 transition-transform" />
@@ -98,15 +102,15 @@ export function Header() {
                   <div className="px-3 py-2 mb-1">
                     <p className="text-xs text-emerald-600 uppercase tracking-wide" style={{ fontWeight: 600 }}>Explore the island · Enjoy the comfort</p>
                   </div>
-                  <Link to="/market/businesses" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
+                  <Link href="/market/businesses" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Businesses</div>
                     <div className="text-sm text-gray-500">Hotels, venues, wedding halls</div>
                   </Link>
-                  <Link to="/market/lands" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
+                  <Link href="/market/lands" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Lands</div>
                     <div className="text-sm text-gray-500">Property for sale/rent</div>
                   </Link>
-                  <Link to="/market/vehicles" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
+                  <Link href="/market/vehicles" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Vehicles</div>
                     <div className="text-sm text-gray-500">Bikes, cars, SUVs</div>
                   </Link>
@@ -119,7 +123,7 @@ export function Header() {
           <div className="hidden md:flex items-center gap-3">
             {/* Blogs Link */}
             <Link
-              to="/blogs"
+              href="/blogs"
               className="flex items-center gap-1.5 px-3 py-2 text-gray-700 hover:text-gray-900 hover:bg-white/20 rounded-xl transition-colors text-sm"
               style={{ fontWeight: 500 }}
             >
@@ -131,7 +135,7 @@ export function Header() {
               <>
                 {/* Mail Icon */}
                 <Link
-                  to="/messages"
+                  href="/messages"
                   className="relative p-2.5 text-gray-700 hover:text-gray-900 hover:bg-white/20 rounded-xl transition-colors"
                   title="Messages"
                 >
@@ -165,7 +169,7 @@ export function Header() {
                       ].map((item) => (
                         <Link
                           key={item.label}
-                          to={item.to}
+                          href={item.to}
                           onClick={() => setProfileOpen(false)}
                           className="flex items-center gap-3 px-4 py-2.5 hover:bg-emerald-50 transition-colors text-sm text-gray-700"
                         >
@@ -199,7 +203,7 @@ export function Header() {
                 {profileOpen && (
                   <div className="absolute top-full right-0 mt-2 w-52 bg-white rounded-2xl shadow-xl border border-emerald-100 py-2 z-50">
                     <Link
-                      to="/faqs"
+                      href="/faqs"
                       onClick={() => setProfileOpen(false)}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-emerald-50 transition-colors text-sm text-gray-700"
                     >
@@ -207,7 +211,7 @@ export function Header() {
                       FAQs
                     </Link>
                     <Link
-                      to="/login"
+                      href="/login"
                       onClick={() => setProfileOpen(false)}
                       className="flex items-center gap-3 px-4 py-2.5 hover:bg-emerald-50 transition-colors text-sm text-gray-700"
                     >
@@ -240,46 +244,50 @@ export function Header() {
               <div>
                 <div className="mb-1 text-emerald-300 px-3 text-xs uppercase tracking-widest" style={{ fontWeight: 600 }}>Services</div>
                 <div className="space-y-1">
-                  {[
-                    { to: '/services/rentals', label: 'Rentals' },
-                    { to: '/services/lifestyle', label: 'Lifestyle Services' },
-                    { to: '/services/tutoring', label: 'Tutoring' },
-                  ].map((l) => (
-                    <Link
-                      key={l.to}
-                      to={l.to}
-                      className="block py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
-                      onClick={() => setMobileMenuOpen(false)}
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
+                  {
+                    [
+                      { href: '/services/rentals', label: 'Rentals' },
+                      { href: '/services/lifestyle', label: 'Lifestyle Services' },
+                      { href: '/services/tutoring', label: 'Tutoring' },
+                    ].map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className="block py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
+                        onClick={() => setMobileMenuOpen(false)}
+                      >
+                        {l.label}
+                      </Link>
+                    ))
+                  }
                 </div>
               </div>
 
               <div>
                 <div className="mb-1 text-emerald-300 px-3 text-xs uppercase tracking-widest" style={{ fontWeight: 600 }}>Market</div>
                 <div className="space-y-1">
-                  {[
-                    { to: '/market/businesses', label: 'Businesses' },
-                    { to: '/market/lands', label: 'Lands' },
-                    { to: '/market/vehicles', label: 'Vehicles' },
-                  ].map((l) => (
-                    <Link
-                      key={l.to}
-                      to={l.to}
-                      className="block py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
-                      onClick={() => setMobileMenuOpen(false)}
-                    >
-                      {l.label}
-                    </Link>
-                  ))}
+                  {
+                    [
+                      { href: '/market/businesses', label: 'Businesses' },
+                      { href: '/market/lands', label: 'Lands' },
+                      { href: '/market/vehicles', label: 'Vehicles' },
+                    ].map((l) => (
+                      <Link
+                        key={l.href}
+                        href={l.href}
+                        className="block py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
+                        onClick={() => setMobileMenuOpen(false)}
+                      >
+                        {l.label}
+                      </Link>
+                    ))
+                  }
                 </div>
               </div>
 
               <div className="pt-3 mt-2 space-y-1" style={{ borderTop: '1px solid rgba(255,255,255,0.12)' }}>
                 <Link
-                  to="/blogs"
+                  href="/blogs"
                   className="flex items-center gap-2 py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
                   onClick={() => setMobileMenuOpen(false)}
                 >
@@ -289,7 +297,7 @@ export function Header() {
                 {isLoggedIn ? (
                   <>
                     <Link
-                      to="/messages"
+                      href="/messages"
                       className="flex items-center gap-2 py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
                       onClick={() => setMobileMenuOpen(false)}
                     >
@@ -297,7 +305,7 @@ export function Header() {
                       Messages
                     </Link>
                     <Link
-                      to="/profile"
+                      href="/profile"
                       className="flex items-center gap-2 py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
                       onClick={() => setMobileMenuOpen(false)}
                     >
@@ -315,7 +323,7 @@ export function Header() {
                 ) : (
                   <>
                     <Link
-                      to="/faqs"
+                      href="/faqs"
                       className="flex items-center gap-2 py-2 px-3 text-white/90 hover:text-white hover:bg-white/10 rounded-xl transition-colors text-sm"
                       onClick={() => setMobileMenuOpen(false)}
                     >
@@ -323,7 +331,7 @@ export function Header() {
                       FAQs
                     </Link>
                     <Link
-                      to="/login"
+                      href="/login"
                       className="flex items-center gap-2 py-2 px-3 rounded-xl transition-colors text-sm text-white"
                       style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 500 }}
                       onClick={() => setMobileMenuOpen(false)}

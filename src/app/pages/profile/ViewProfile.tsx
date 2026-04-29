@@ -1,8 +1,11 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
 import { useReviews } from '../../contexts/ReviewsContext';
-import { Link, useNavigate } from 'react-router';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { User, MapPin, Phone, Mail, Calendar, Star, Edit2, Shield, ExternalLink, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AddReviewDialog } from '../../components/AddReviewDialog';
@@ -14,12 +17,12 @@ import { toast } from 'sonner';
 export default function ViewProfile() {
   const { user, isLoggedIn } = useAuth();
   const { getReviewsByRecipient, getReviewsByReviewer, getAverageRating, deleteReview } = useReviews();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [showAddReview, setShowAddReview] = useState(false);
   const [reviewToDelete, setReviewToDelete] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   if (!user) return null;

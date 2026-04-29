@@ -1,5 +1,8 @@
+'use client'
+
 import { useState, useRef, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useAdmin } from '../../contexts/AdminContext';
 import {
   LayoutDashboard, Mail, Activity, LogOut, Shield, Bell, Search,
@@ -1189,19 +1192,19 @@ const navItems = [
 
 export default function AdminDashboard() {
   const { admin, adminLogout, isAdminLoggedIn } = useAdmin();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [activeSection, setActiveSection] = useState<Section>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
 
   useEffect(() => {
-    if (!isAdminLoggedIn) navigate('/admin');
+    if (!isAdminLoggedIn) router.push('/admin');
   }, [isAdminLoggedIn, navigate]);
 
   if (!isAdminLoggedIn) return null;
 
   const handleLogout = () => {
     adminLogout();
-    navigate('/admin');
+    router.push('/admin');
   };
 
   return (
@@ -1218,14 +1221,14 @@ export default function AdminDashboard() {
         <div className="flex items-center justify-center px-3 py-6 border-b border-gray-900/10">
           {sidebarOpen ? (
             <div className="w-full flex flex-col items-center gap-3 py-8">
-              <img src={logoImage} alt="SLbooking" className="w-full h-auto max-h-[500px] object-contain drop-shadow-lg px-4" />
+              <Image src={logoImage} alt="SLbooking" height={500} width={2000} className="w-full h-auto max-h-[500px] object-contain drop-shadow-lg px-4" priority />
               <div className="text-center">
                 <h2 className="text-gray-900 mb-1" style={{ fontWeight: 700, fontSize: '1.25rem' }}>SLbooking Admin</h2>
                 <p className="text-gray-500 text-xs">Dashboard Control Panel</p>
               </div>
             </div>
           ) : (
-            <img src={logoImage} alt="SLbooking" className="h-16 w-auto object-contain drop-shadow-sm" />
+            <Image src={logoImage} alt="SLbooking" height={64} width={256} className="h-16 w-auto object-contain drop-shadow-sm" priority />
           )}
         </div>
 

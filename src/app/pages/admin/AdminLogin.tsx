@@ -1,5 +1,8 @@
+'use client'
+
 import { useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { useAdmin } from '../../contexts/AdminContext';
 import { Shield, Eye, EyeOff, Lock, Mail, AlertCircle } from 'lucide-react';
 import logoImage from '../../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
@@ -11,7 +14,7 @@ export default function AdminLogin() {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const { adminLogin } = useAdmin();
-  const navigate = useNavigate();
+  const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -21,7 +24,7 @@ export default function AdminLogin() {
     const success = await adminLogin(email, password);
     setLoading(false);
     if (success) {
-      navigate('/admin/dashboard');
+      router.push('/admin/dashboard');
     } else {
       setError('Invalid credentials. Use admin@slbooking.com / admin123');
     }
@@ -40,7 +43,7 @@ export default function AdminLogin() {
           {/* Logo area */}
           <div className="flex items-center justify-center">
             <div className="relative">
-              <img src={logoImage} alt="SLbooking" className="h-80 w-auto object-contain drop-shadow-lg mx-[34px] my-[0px]" />
+              <Image src={logoImage} alt="SLbooking" height={320} width={1280} className="h-80 w-auto object-contain drop-shadow-lg mx-[34px]" priority />
             </div>
           </div>
         </div>
@@ -52,7 +55,7 @@ export default function AdminLogin() {
           {/* Mobile logo */}
           <div className="lg:hidden flex items-center justify-center mb-8">
             <div className="relative">
-              <img src={logoImage} alt="SLbooking" className="h-20 w-auto object-contain drop-shadow-lg" />
+              <Image src={logoImage} alt="SLbooking" height={80} width={320} className="h-20 w-auto object-contain drop-shadow-lg" priority />
             </div>
           </div>
 

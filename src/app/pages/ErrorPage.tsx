@@ -1,4 +1,6 @@
-import { useRouteError, Link } from 'react-router';
+'use client'
+
+import Link from 'next/link';
 
 export default function ErrorPage() {
   const error = useRouteError() as any;

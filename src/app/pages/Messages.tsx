@@ -1,9 +1,11 @@
+'use client'
+
 import { useState } from 'react';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { Search, Send, MoreVertical, Phone, Video, Info, Paperclip, Smile, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
-import { Link } from 'react-router';
+import Link from 'next/link';
 
 const conversations = [
   {

@@ -1,8 +1,10 @@
+'use client'
+
 import { useState, useEffect } from 'react';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { Calendar, Clock, CreditCard, CheckCircle, AlertCircle, Zap } from 'lucide-react';
 import { Button } from '../../components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../../components/ui/card';
@@ -52,7 +54,7 @@ const plans = [
 
 export default function TutoringSubscription() {
   const { user, isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [subscription, setSubscription] = useState<Subscription | null>(() => {
     // Mock subscription - in real app this would come from backend
     const stored = localStorage.getItem('tutoring_subscription');
@@ -60,7 +62,7 @@ export default function TutoringSubscription() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const calculateDaysRemaining = () => {

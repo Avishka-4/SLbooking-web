@@ -1,14 +1,16 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Scissors, MapPin, DollarSign, Image, ArrowLeft, Clock } from 'lucide-react';
 
 export default function CreateLifestyle() {
   const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -23,7 +25,7 @@ export default function CreateLifestyle() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const districts = [
@@ -47,7 +49,7 @@ export default function CreateLifestyle() {
     e.preventDefault();
     console.log('Form submitted:', formData);
     alert('Lifestyle service listing created successfully! It will be reviewed by our team.');
-    navigate('/profile/hosted-by-me');
+    router.push('/profile/hosted-by-me');
   };
 
   return (

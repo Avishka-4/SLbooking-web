@@ -1,4 +1,7 @@
-import { useParams, useNavigate, useLocation } from 'react-router';
+'use client'
+
+import { useParams } from 'next/navigation';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
@@ -38,7 +41,7 @@ const getListingTypeInfo = (type: string) => {
 
 export default function EditListing() {
   const { type, id } = useParams();
-  const navigate = useNavigate();
+  const router = useRouter();
   const location = useLocation();
   const listingData = location.state?.listing;
 
@@ -58,7 +61,7 @@ export default function EditListing() {
   useEffect(() => {
     if (!listingData) {
       toast.error('Listing data not found');
-      navigate(-1);
+      router.back();
     }
   }, [listingData, navigate]);
 
@@ -75,7 +78,7 @@ export default function EditListing() {
     setTimeout(() => {
       toast.success('Listing updated successfully!');
       setIsSubmitting(false);
-      navigate('/profile/hosted-by-me');
+      router.push('/profile/hosted-by-me');
     }, 1500);
   };
 
@@ -97,7 +100,7 @@ export default function EditListing() {
         {/* Header */}
         <div className="mb-8">
           <button
-            onClick={() => navigate(-1)}
+            onClick={() => router.back()}
             className="flex items-center gap-2 text-muted-foreground hover:text-primary transition-colors mb-4 group"
           >
             <ArrowLeft className="h-5 w-5 group-hover:-translate-x-1 transition-transform" />

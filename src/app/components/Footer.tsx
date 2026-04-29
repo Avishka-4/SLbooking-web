@@ -1,5 +1,7 @@
+'use client'
+
 import { Mail, Phone, MapPin } from 'lucide-react';
-import { Link } from 'react-router';
+import Link from 'next/link';
 
 export function Footer() {
   return (
@@ -35,12 +37,12 @@ export function Footer() {
           <div>
             <h4 className="mb-4 text-gray-900" style={{ fontWeight: 700 }}>Categories</h4>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/services/rentals" className="text-gray-700 hover:text-primary transition-colors">Rentals</Link></li>
-              <li><Link to="/services/lifestyle" className="text-gray-700 hover:text-primary transition-colors">Lifestyle Services</Link></li>
-              <li><Link to="/services/tutoring" className="text-gray-700 hover:text-primary transition-colors">Tutoring</Link></li>
-              <li><Link to="/market/businesses" className="text-gray-700 hover:text-primary transition-colors">Businesses</Link></li>
-              <li><Link to="/market/lands" className="text-gray-700 hover:text-primary transition-colors">Lands</Link></li>
-              <li><Link to="/market/vehicles" className="text-gray-700 hover:text-primary transition-colors">Vehicles</Link></li>
+              <li><Link href="/services/rentals" className="text-gray-700 hover:text-primary transition-colors">Rentals</Link></li>
+              <li><Link href="/services/lifestyle" className="text-gray-700 hover:text-primary transition-colors">Lifestyle Services</Link></li>
+              <li><Link href="/services/tutoring" className="text-gray-700 hover:text-primary transition-colors">Tutoring</Link></li>
+              <li><Link href="/market/businesses" className="text-gray-700 hover:text-primary transition-colors">Businesses</Link></li>
+              <li><Link href="/market/lands" className="text-gray-700 hover:text-primary transition-colors">Lands</Link></li>
+              <li><Link href="/market/vehicles" className="text-gray-700 hover:text-primary transition-colors">Vehicles</Link></li>
             </ul>
           </div>
 
@@ -48,10 +50,10 @@ export function Footer() {
           <div>
             <h4 className="mb-4 text-gray-900" style={{ fontWeight: 700 }}>Support</h4>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/blogs" className="text-gray-700 hover:text-primary transition-colors">Blog</Link></li>
-              <li><Link to="/support#faqs" className="text-gray-700 hover:text-primary transition-colors">FAQs</Link></li>
-              <li><Link to="/support#privacy" className="text-gray-700 hover:text-primary transition-colors">Privacy Policy</Link></li>
-              <li><Link to="/support#terms" className="text-gray-700 hover:text-primary transition-colors">Terms of Service</Link></li>
+              <li><Link href="/blogs" className="text-gray-700 hover:text-primary transition-colors">Blog</Link></li>
+              <li><Link href="/support#faqs" className="text-gray-700 hover:text-primary transition-colors">FAQs</Link></li>
+              <li><Link href="/support#privacy" className="text-gray-700 hover:text-primary transition-colors">Privacy Policy</Link></li>
+              <li><Link href="/support#terms" className="text-gray-700 hover:text-primary transition-colors">Terms of Service</Link></li>
             </ul>
           </div>
 
@@ -59,10 +61,10 @@ export function Footer() {
           <div>
             <h4 className="mb-4 text-gray-900" style={{ fontWeight: 700 }}>Policies</h4>
             <ul className="space-y-2 text-sm">
-              <li><Link to="/support#payment-policy" className="text-gray-700 hover:text-primary transition-colors">Payment Policy</Link></li>
-              <li><Link to="/support#refund-policy" className="text-gray-700 hover:text-primary transition-colors">Refund Policy</Link></li>
-              <li><Link to="/support#cancellation-policy" className="text-gray-700 hover:text-primary transition-colors">Cancellation Policy</Link></li>
-              <li><Link to="/support#ticket-policy" className="text-gray-700 hover:text-primary transition-colors">Ticket Policy</Link></li>
+              <li><Link href="/support#payment-policy" className="text-gray-700 hover:text-primary transition-colors">Payment Policy</Link></li>
+              <li><Link href="/support#refund-policy" className="text-gray-700 hover:text-primary transition-colors">Refund Policy</Link></li>
+              <li><Link href="/support#cancellation-policy" className="text-gray-700 hover:text-primary transition-colors">Cancellation Policy</Link></li>
+              <li><Link href="/support#ticket-policy" className="text-gray-700 hover:text-primary transition-colors">Ticket Policy</Link></li>
             </ul>
           </div>
 

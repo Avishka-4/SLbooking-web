@@ -1,3 +1,5 @@
+'use client'
+
 import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
 
 export interface Review {
@@ -43,10 +45,22 @@ interface ReviewsContextType {
 const ReviewsContext = createContext<ReviewsContextType | null>(null);
 
 export function ReviewsProvider({ children }: { children: ReactNode }) {
-  const [reviews, setReviews] = useState<Review[]>(() => {
+  const [reviews, setReviews] = useState<Review[]>([]);
+  const [mounted, setMounted] = useState(false);
+
+  // Load from localStorage on mount
+  useEffect(() => {
     const stored = localStorage.getItem('slbooking_reviews');
-    return stored ? JSON.parse(stored) : [];
-  });
+    setReviews(stored ? JSON.parse(stored) : []);
+    setMounted(true);
+  }, []);
+
+  // Save to localStorage whenever reviews change
+  useEffect(() => {
+    if (mounted) {
+      localStorage.setItem('slbooking_reviews', JSON.stringify(reviews));
+    }
+  }, [reviews, mounted]);
 
   const [transactions] = useState<Transaction[]>(() => {
     // Mock transactions for demo - in real app these would come from backend

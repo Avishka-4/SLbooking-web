@@ -1,7 +1,9 @@
+'use client'
+
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { 
   MapPin, Settings, GraduationCap, Briefcase, TreePine, Car, 
@@ -102,12 +104,12 @@ const serviceTypes = [
 
 export default function HostedByMe() {
   const { isLoggedIn } = useAuth();
-  const navigate = useNavigate();
+  const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [showAddPopup, setShowAddPopup] = useState(false);
 
   useEffect(() => {
-    if (!isLoggedIn) navigate('/login');
+    if (!isLoggedIn) router.push('/login');
   }, [isLoggedIn, navigate]);
 
   const filteredListings = filter === 'all' ? hostedListings : hostedListings.filter((l) => l.type === filter);
@@ -119,12 +121,12 @@ export default function HostedByMe() {
   const handleAddService = (typeId: string) => {
     setShowAddPopup(false);
     // Navigate to create form based on type
-    navigate(`/create-listing/${typeId}`);
+    router.push(`/create-listing/${typeId}`);
   };
 
   const handleEditListing = (listing: any) => {
     // Navigate to edit page with listing data
-    navigate(`/edit-listing/${listing.type}/${listing.id}`, { state: { listing } });
+    router.push(`/edit-listing/${listing.type}/${listing.id}`);
   };
 
   const handleDeleteListing = (id: string) => {

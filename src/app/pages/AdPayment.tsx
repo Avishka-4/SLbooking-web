@@ -1,12 +1,15 @@
 import { ArrowLeft, Upload, CheckCircle, AlertCircle, Building2, CreditCard, FileText, Clock } from 'lucide-react';
+'use client'
+
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router';
+import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
 export default function AdPayment() {
-  const navigate = useNavigate();
+  const router = useRouter();
   const [adType, setAdType] = useState<string>('');
   const [duration, setDuration] = useState<number>(0);
   const [totalPrice, setTotalPrice] = useState<number>(0);
@@ -60,7 +63,7 @@ export default function AdPayment() {
     
     setTimeout(() => {
       alert('Payment submitted successfully! Redirecting to your profile...');
-      navigate('/profile/payments');
+      router.push('/profile/payments');
     }, 3000);
   };
 
@@ -70,7 +73,7 @@ export default function AdPayment() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => router.back()}
           className="inline-flex items-center gap-2 text-gray-600 hover:text-gray-900 mb-6 transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -79,7 +82,7 @@ export default function AdPayment() {
 
         {/* Header */}
         <div className="text-center mb-10">
-          <img src={logoImage} alt="SLbooking" className="h-20 w-auto mx-auto mb-4 drop-shadow-md" />
+          <Image src={logoImage} alt="SLbooking" height={80} width={320} className="mx-auto mb-4 drop-shadow-md object-contain" priority />
           <h1 className="text-gray-900 mb-3" style={{ fontWeight: 800, fontSize: '2rem' }}>
             Complete Your Payment
           </h1>

@@ -1,3 +1,5 @@
+'use client'
+
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { HelpCircle, Shield, FileText, ChevronDown, DollarSign, RotateCcw, XCircle, Ticket } from 'lucide-react';
