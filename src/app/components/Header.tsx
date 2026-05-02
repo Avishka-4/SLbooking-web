@@ -6,7 +6,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { useAuth } from '../contexts/AuthContext';
-import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
 export function Header() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -44,10 +43,14 @@ export function Header() {
           {/* Logo */}
           <Link href="/" className="flex items-center group relative">
             <div className="relative z-10 transition-transform duration-300 group-hover:scale-105 p-2">
-              <img
-                src={logoImage}
+              <Image
+                src="/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png"
                 alt="SLbooking"
-                className="h-20 sm:h-24 w-auto object-contain drop-shadow-sm"
+                width={120}
+                height={120}
+                style={{ width: 'auto', height: '96px' }}
+                className="object-contain drop-shadow-sm"
+                priority
               />
             </div>
           </Link>
@@ -161,15 +164,15 @@ export function Header() {
                         <p className="text-xs text-gray-400 truncate">{user?.email}</p>
                       </div>
                       {[
-                        { label: 'View Profile', icon: <User className="h-4 w-4" />, to: '/profile' },
-                        { label: 'Liked Posts', icon: <Heart className="h-4 w-4" />, to: '/profile/liked-posts' },
-                        { label: 'Payments', icon: <CreditCard className="h-4 w-4" />, to: '/profile/payments' },
-                        { label: 'Manage Ads', icon: <Megaphone className="h-4 w-4" />, to: '/profile/manage-ads' },
-                        { label: 'Hosted by Me', icon: <Home className="h-4 w-4" />, to: '/profile/hosted-by-me' },
+                        { label: 'View Profile', icon: <User className="h-4 w-4" />, href: '/profile' },
+                        { label: 'Liked Posts', icon: <Heart className="h-4 w-4" />, href: '/profile/liked-posts' },
+                        { label: 'Payments', icon: <CreditCard className="h-4 w-4" />, href: '/profile/payments' },
+                        { label: 'Manage Ads', icon: <Megaphone className="h-4 w-4" />, href: '/profile/manage-ads' },
+                        { label: 'Hosted by Me', icon: <Home className="h-4 w-4" />, href: '/profile/hosted-by-me' },
                       ].map((item) => (
                         <Link
                           key={item.label}
-                          href={item.to}
+                          href={item.href}
                           onClick={() => setProfileOpen(false)}
                           className="flex items-center gap-3 px-4 py-2.5 hover:bg-emerald-50 transition-colors text-sm text-gray-700"
                         >

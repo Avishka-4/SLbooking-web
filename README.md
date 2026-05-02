@@ -2,12 +2,16 @@
 # SLbooking
 
 ## Tech Stack
-- **Framework**: Next.js 15 (App Router) + TypeScript
-- **Styling**: Tailwind CSS v4 + PostCSS
-- **UI Components**: shadcn/ui (Radix UI primitives), icons via `lucide-react`
-- **Forms/UX**: `react-hook-form`, `date-fns` + `react-day-picker`, `embla-carousel-react`
-- **State Management**: Context providers + `localStorage` (likes/reviews demo persistence)
-- **Backend**: Supabase (`@supabase/supabase-js` + `@supabase/ssr`) for Auth + Postgres
+- **Framework**: Next.js 15 with App Router for file-based routing and server-side rendering
+- **Language**: TypeScript for type safety and improved developer experience
+- **Styling**: Tailwind CSS v4 with PostCSS for utility-first CSS and efficient styling
+- **UI Components**: shadcn/ui built on Radix UI primitives for accessible, customizable components
+- **Icons**: lucide-react for consistent, scalable iconography
+- **Forms & Date Handling**: react-hook-form for efficient form management, date-fns and react-day-picker for date selection
+- **Image Carousel**: embla-carousel-react for responsive, touch-friendly carousels
+- **State Management**: React Context API for global state (Auth, Admin, Likes, Reviews), localStorage for client-side persistence
+- **Backend**: Supabase providing PostgreSQL database, authentication with SSR support via @supabase/ssr, and realtime capabilities
+- **Notifications**: sonner for toast notifications
 
 ## Run Locally
 - Install: `npm i`

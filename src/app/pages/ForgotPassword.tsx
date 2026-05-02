@@ -2,9 +2,8 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Link } from 'react-router';
+import Image from 'next/image';
 import { Mail, ArrowLeft, CheckCircle } from 'lucide-react';
-import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 import { useAuth } from '../contexts/AuthContext';
 
 export default function ForgotPassword() {
@@ -27,14 +26,14 @@ export default function ForgotPassword() {
   return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #ecfdf5 0%, #d1fae5 50%, #a7f3d0 100%)' }}>
       <div className="w-full max-w-md p-8">
-        <Link to="/login" className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-6 transition-colors">
+        <Link href="/login" className="inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900 mb-6 transition-colors">
           <ArrowLeft className="h-4 w-4" />
           Back to Login
         </Link>
 
         <div className="bg-white rounded-3xl shadow-2xl p-8">
           <div className="flex justify-center mb-6">
-            <Image src={logoImage} alt="SLbooking" height={80} width={320} className="object-contain" priority />
+            <Image src="/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png" alt="SLbooking" height={80} width={320} className="object-contain" priority />
           </div>
 
           {!sent ? (
@@ -97,7 +96,7 @@ export default function ForgotPassword() {
                 </button>
               </p>
               <Link
-                to="/login"
+                href="/login"
                 className="inline-block px-6 py-2.5 rounded-xl text-emerald-600 border-2 border-emerald-200 hover:bg-emerald-50 transition-colors"
                 style={{ fontWeight: 600 }}
               >

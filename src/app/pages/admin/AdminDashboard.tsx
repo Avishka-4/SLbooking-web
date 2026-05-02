@@ -1198,7 +1198,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isAdminLoggedIn) router.push('/admin');
-  }, [isAdminLoggedIn, navigate]);
+  }, [isAdminLoggedIn, router]);
 
   if (!isAdminLoggedIn) return null;
 

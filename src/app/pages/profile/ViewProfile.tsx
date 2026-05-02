@@ -130,7 +130,7 @@ export default function ViewProfile() {
                   </div>
                 </div>
                 <Link
-                  to="/profile/edit"
+                  href="/profile/edit"
                   className="flex items-center gap-2 px-4 py-2 border border-border rounded-xl hover:bg-muted transition-colors text-sm"
                 >
                   <Edit2 className="h-4 w-4" />
@@ -184,14 +184,14 @@ export default function ViewProfile() {
             <h3 className="font-bold text-foreground mb-4">Quick Links</h3>
             <div className="space-y-2">
               {[
-                { label: 'My Listings', to: '/profile/manage-ads' },
-                { label: 'Hosted by Me', to: '/profile/hosted-by-me' },
-                { label: 'Payments', to: '/profile/payments' },
-                { label: 'Liked Posts', to: '/profile/liked-posts' },
+                { label: 'My Listings', href: '/profile/manage-ads' },
+                { label: 'Hosted by Me', href: '/profile/hosted-by-me' },
+                { label: 'Payments', href: '/profile/payments' },
+                { label: 'Liked Posts', href: '/profile/liked-posts' },
               ].map((link) => (
                 <Link
                   key={link.label}
-                  to={link.to}
+                  href={link.href}
                   className="flex items-center justify-between py-2.5 px-3 rounded-xl hover:bg-muted transition-colors text-sm"
                 >
                   <span className="text-foreground">{link.label}</span>

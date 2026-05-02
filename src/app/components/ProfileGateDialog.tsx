@@ -54,7 +54,7 @@ export function ProfileGateDialog({ open, onOpenChange, missingFields }: Profile
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
-          <Link to="/profile/edit">
+          <Link href="/profile/edit">
             <Button className="bg-primary hover:bg-primary/90">
               Complete Profile
             </Button>

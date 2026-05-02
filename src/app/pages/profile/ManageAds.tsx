@@ -121,7 +121,7 @@ export default function ManageAds() {
             <p className="text-muted-foreground mt-1">View and manage all your listings</p>
           </div>
           <Link 
-            to="/profile/create-ad"
+            href="/profile/create-ad"
             className="flex items-center gap-2 px-5 py-2.5 bg-primary text-white rounded-xl hover:bg-accent transition-colors"
           >
             <Plus className="h-4 w-4" />
