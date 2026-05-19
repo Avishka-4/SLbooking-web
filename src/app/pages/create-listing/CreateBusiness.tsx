@@ -6,11 +6,26 @@ import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Briefcase, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
+import { Briefcase, MapPin, DollarSign, ArrowLeft, Image, Loader2 } from 'lucide-react';
+import { api } from '../../lib/apiClient';
+import { toast } from 'sonner';
+
+const DISTRICTS = ['Colombo','Gampaha','Kalutara','Kandy','Matale','Nuwara Eliya','Galle','Matara','Hambantota','Jaffna','Kilinochchi','Mannar','Vavuniya','Mullaitivu','Batticaloa','Ampara','Trincomalee','Kurunegala','Puttalam','Anuradhapura','Polonnaruwa','Badulla','Monaragala','Ratnapura','Kegalle'];
+
+async function uploadFiles(files: File[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const file of files) {
+    const { uploadUrl, publicUrl } = await api.post<{ uploadUrl: string; publicUrl: string }>('/api/upload/presign', { filename: file.name, contentType: file.type, context: 'listing' });
+    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+    urls.push(publicUrl);
+  }
+  return urls;
+}
 
 export default function CreateBusiness() {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -21,25 +36,35 @@ export default function CreateBusiness() {
     price: '',
     amenities: [] as string[],
     cuisine: '',
-    contactNumber: '',
-    images: [] as string[],
+    images: [] as File[],
   });
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, router]);
 
-  const amenitiesList = ['AC', 'Non-AC', 'Parking', 'Poolside', 'WiFi', 'Bar', 'Garden', 'Sea View'];
-  const districts = ['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota'];
+  const AMENITIES = ['AC', 'Non-AC', 'Parking', 'Poolside', 'WiFi', 'Bar', 'Garden', 'Sea View'];
 
   const toggleAmenity = (a: string) => {
     setFormData(prev => ({ ...prev, amenities: prev.amenities.includes(a) ? prev.amenities.filter(x => x !== a) : [...prev.amenities, a] }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Business listing created successfully!');
-    router.push('/profile/hosted-by-me');
+    if (!formData.district) { toast.error('Please select a district'); return; }
+    setSubmitting(true);
+    try {
+      const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
+      await api.post('/api/listings', {
+        category: 'business', title: formData.title, description: formData.description,
+        price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per event',
+        district: formData.district, province: '', address: formData.town,
+        business_type: formData.type, images: imageUrls,
+      });
+      toast.success('Business listing created!');
+      router.push('/profile/hosted-by-me');
+    } catch { toast.error('Failed to create listing. Please try again.'); }
+    finally { setSubmitting(false); }
   };
 
   return (
@@ -74,7 +99,7 @@ export default function CreateBusiness() {
                 <label className="block text-sm font-semibold mb-2">District *</label>
                 <select required value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
                   <option value="">Select</option>
-                  {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                  {DISTRICTS.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
               <div>
@@ -95,7 +120,7 @@ export default function CreateBusiness() {
             <div>
               <label className="block text-sm font-semibold mb-3">Amenities</label>
               <div className="grid grid-cols-4 gap-2">
-                {amenitiesList.map(a => (
+                {AMENITIES.map(a => (
                   <button key={a} type="button" onClick={() => toggleAmenity(a)} className={`px-3 py-2 rounded-lg text-sm ${formData.amenities.includes(a) ? 'bg-primary text-white' : 'bg-gray-100'}`}>{a}</button>
                 ))}
               </div>

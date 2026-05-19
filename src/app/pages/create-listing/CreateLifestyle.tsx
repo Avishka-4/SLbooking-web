@@ -6,11 +6,26 @@ import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Scissors, MapPin, DollarSign, Image, ArrowLeft, Clock } from 'lucide-react';
+import { Scissors, MapPin, DollarSign, Image, ArrowLeft, Clock, Loader2 } from 'lucide-react';
+import { api } from '../../lib/apiClient';
+import { toast } from 'sonner';
+
+const DISTRICTS = ['Colombo','Gampaha','Kalutara','Kandy','Matale','Nuwara Eliya','Galle','Matara','Hambantota','Jaffna','Kilinochchi','Mannar','Vavuniya','Mullaitivu','Batticaloa','Ampara','Trincomalee','Kurunegala','Puttalam','Anuradhapura','Polonnaruwa','Badulla','Monaragala','Ratnapura','Kegalle'];
+
+async function uploadFiles(files: File[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const file of files) {
+    const { uploadUrl, publicUrl } = await api.post<{ uploadUrl: string; publicUrl: string }>('/api/upload/presign', { filename: file.name, contentType: file.type, context: 'listing' });
+    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+    urls.push(publicUrl);
+  }
+  return urls;
+}
 
 export default function CreateLifestyle() {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -19,22 +34,12 @@ export default function CreateLifestyle() {
     district: '',
     price: '',
     duration: '',
-    contactNumber: '',
-    socialMedia: '',
     images: [] as File[],
   });
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
-
-  const districts = [
-    'Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya',
-    'Galle', 'Matara', 'Hambantota', 'Jaffna', 'Kilinochchi', 'Mannar',
-    'Vavuniya', 'Mullaitivu', 'Batticaloa', 'Ampara', 'Trincomalee',
-    'Kurunegala', 'Puttalam', 'Anuradhapura', 'Polonnaruwa', 'Badulla',
-    'Monaragala', 'Ratnapura', 'Kegalle'
-  ];
+  }, [isLoggedIn, router]);
 
   const categories = [
     { id: 'coats', label: 'Coat Rentals' },
@@ -45,11 +50,22 @@ export default function CreateLifestyle() {
     { id: 'spa', label: 'Spas & Wellness' },
   ];
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    console.log('Form submitted:', formData);
-    alert('Lifestyle service listing created successfully! It will be reviewed by our team.');
-    router.push('/profile/hosted-by-me');
+    if (!formData.district) { toast.error('Please select a district'); return; }
+    setSubmitting(true);
+    try {
+      const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
+      await api.post('/api/listings', {
+        category: 'lifestyle', title: formData.title, description: formData.description,
+        price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per session',
+        district: formData.district, province: '', address: formData.location,
+        service_type: formData.category, images: imageUrls,
+      });
+      toast.success('Lifestyle listing created!');
+      router.push('/profile/hosted-by-me');
+    } catch { toast.error('Failed to create listing. Please try again.'); }
+    finally { setSubmitting(false); }
   };
 
   return (
@@ -58,7 +74,7 @@ export default function CreateLifestyle() {
 
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <button
-          onClick={() => navigate(-1)}
+          onClick={() => router.back()}
           className="flex items-center gap-2 text-primary hover:text-accent transition-colors mb-6"
         >
           <ArrowLeft className="h-5 w-5" />
@@ -132,7 +148,7 @@ export default function CreateLifestyle() {
                   className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary bg-white"
                 >
                   <option value="">Select District</option>
-                  {districts.map((d) => (
+                  {DISTRICTS.map((d) => (
                     <option key={d} value={d}>{d}</option>
                   ))}
                 </select>
@@ -230,7 +246,7 @@ export default function CreateLifestyle() {
           <div className="flex gap-4 pt-4">
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={() => router.back()}
               className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold hover:bg-gray-50 transition-colors"
             >
               Cancel

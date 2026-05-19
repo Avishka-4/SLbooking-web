@@ -3,6 +3,7 @@ import bcrypt from 'bcryptjs';
 import { db } from '@/lib/db';
 import { signAccessToken } from '@/lib/jwt';
 import { generateToken, storeRefreshToken, setAuthCookies } from '@/lib/tokens';
+import { sendWelcomeEmail } from '@/lib/mailer';
 
 export async function POST(request: NextRequest) {
   try {
@@ -48,6 +49,10 @@ export async function POST(request: NextRequest) {
       [user.id, name.trim(), phone.trim()],
     );
 
+    sendWelcomeEmail(normalised, name.trim()).catch((err) => {
+      console.error('[register] welcome email failed:', err);
+    });
+
     const accessToken = await signAccessToken({ sub: user.id, role: user.role as 'user' | 'admin' });
     const rawRefresh = generateToken();
     await storeRefreshToken(user.id, rawRefresh);
@@ -59,6 +64,9 @@ export async function POST(request: NextRequest) {
         email: normalised,
         phone: phone.trim(),
         joinedDate: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+        // Included for mobile app — store in SecureStore; web uses the httpOnly cookie
+        access_token: accessToken,
+        refresh_token: rawRefresh,
       },
       { status: 201 },
     );

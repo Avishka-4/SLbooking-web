@@ -1,107 +1,188 @@
 'use client'
 
-import { useState } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
-import { Search, Send, MoreVertical, Phone, Video, Info, Paperclip, Smile, ArrowLeft } from 'lucide-react';
+import { Search, Send, MoreVertical, Info, Paperclip, ArrowLeft, Loader2 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
+import { api } from '../lib/apiClient';
 import Link from 'next/link';
+import { supabaseRt } from '../lib/supabaseRealtime';
+import type { RealtimeChannel } from '@supabase/supabase-js';
 
-const conversations = [
-  {
-    id: 1,
-    name: 'Nimal Jayasinghe',
-    lastMessage: 'Is the villa still available for next weekend?',
-    time: '10:42 AM',
-    unread: 2,
-    avatar: 'NJ',
-    color: 'bg-blue-500',
-    listing: 'Luxury Villa - Galle',
-    online: true,
-    messages: [
-      { id: 1, from: 'them', text: 'Hi! I saw your listing for the Galle villa.', time: '10:30 AM' },
-      { id: 2, from: 'them', text: 'Is the villa still available for next weekend?', time: '10:42 AM' },
-    ],
-  },
-  {
-    id: 2,
-    name: 'Dilani Perera',
-    lastMessage: 'Thank you! I\'ll confirm by tomorrow.',
-    time: 'Yesterday',
-    unread: 0,
-    avatar: 'DP',
-    color: 'bg-purple-500',
-    listing: 'Bridal Hair & Makeup',
-    online: false,
-    messages: [
-      { id: 1, from: 'me', text: 'Hi Dilani, I wanted to book your bridal makeup service.', time: 'Yesterday 2:00 PM' },
-      { id: 2, from: 'them', text: 'Sure! When is your wedding date?', time: 'Yesterday 2:15 PM' },
-      { id: 3, from: 'me', text: 'April 12th. Can you accommodate?', time: 'Yesterday 2:20 PM' },
-      { id: 4, from: 'them', text: 'Thank you! I\'ll confirm by tomorrow.', time: 'Yesterday 3:00 PM' },
-    ],
-  },
-  {
-    id: 3,
-    name: 'Ruwan Bandara',
-    lastMessage: 'The SUV is available for 3 days at Rs 54,000.',
-    time: 'Mon',
-    unread: 1,
-    avatar: 'RB',
-    color: 'bg-orange-500',
-    listing: 'Premium SUV - Colombo',
-    online: true,
-    messages: [
-      { id: 1, from: 'me', text: 'Good morning! I need an SUV for 3 days.', time: 'Mon 9:00 AM' },
-      { id: 2, from: 'them', text: 'The SUV is available for 3 days at Rs 54,000.', time: 'Mon 9:45 AM' },
-    ],
-  },
-  {
-    id: 4,
-    name: 'Sathya Krishnan',
-    lastMessage: 'A/L Physics classes start every Monday at 4 PM.',
-    time: 'Sun',
-    unread: 0,
-    avatar: 'SK',
-    color: 'bg-teal-500',
-    listing: 'Physics A/L Tuition',
-    online: false,
-    messages: [
-      { id: 1, from: 'me', text: 'Hello Sir, my son is looking for A/L Physics tuition.', time: 'Sun 11:00 AM' },
-      { id: 2, from: 'them', text: 'A/L Physics classes start every Monday at 4 PM.', time: 'Sun 11:30 AM' },
-    ],
-  },
-];
+interface Conversation {
+  id: string;
+  listing_id: string | null;
+  listing_title: string | null;
+  listing_category: string | null;
+  other_user_id: string;
+  other_user_name: string;
+  other_user_avatar: string | null;
+  last_message: string | null;
+  unread_count: number;
+  last_message_at: string | null;
+}
+
+interface Message {
+  id: string;
+  conversation_id: string;
+  sender_id: string;
+  body: string;
+  attachment_url: string | null;
+  read_at: string | null;
+  created_at: string;
+  sender_name?: string;
+  sender_avatar?: string | null;
+}
+
+const COLORS = ['bg-blue-500','bg-purple-500','bg-orange-500','bg-teal-500','bg-rose-500','bg-indigo-500'];
+
+function avatarInitials(name: string) {
+  return name.split(' ').map((n) => n[0]).join('').slice(0, 2).toUpperCase();
+}
+
+function formatTime(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  const now = new Date();
+  const diff = now.getTime() - d.getTime();
+  if (diff < 86400000) return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+  if (diff < 172800000) return 'Yesterday';
+  return d.toLocaleDateString('en-US', { weekday: 'short' });
+}
 
 export default function Messages() {
-  const { isLoggedIn } = useAuth();
-  const [selectedConv, setSelectedConv] = useState<number | null>(1);
+  const { isLoggedIn, user } = useAuth();
+  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [newMessage, setNewMessage] = useState('');
-  const [messages, setMessages] = useState(conversations);
   const [showMobileList, setShowMobileList] = useState(true);
+  const [loadingConvs, setLoadingConvs] = useState(true);
+  const [loadingMsgs, setLoadingMsgs] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [searchQ, setSearchQ] = useState('');
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+  const channelRef = useRef<RealtimeChannel | null>(null);
 
-  const activeConv = messages.find((c) => c.id === selectedConv);
+  // Load conversation list from PostgreSQL
+  const loadConversations = useCallback(async () => {
+    try {
+      const res = await api.get<{ data: Conversation[] }>('/api/conversations');
+      setConversations(res.data);
+    } catch {
+      // silently handle
+    } finally {
+      setLoadingConvs(false);
+    }
+  }, []);
 
-  const sendMessage = () => {
-    if (!newMessage.trim() || !selectedConv) return;
-    const now = new Date();
-    const timeStr = `${now.getHours()}:${String(now.getMinutes()).padStart(2, '0')} ${now.getHours() < 12 ? 'AM' : 'PM'}`;
-    setMessages((prev) =>
-      prev.map((conv) =>
-        conv.id === selectedConv
-          ? {
-              ...conv,
-              lastMessage: newMessage,
-              time: 'Now',
-              messages: [
-                ...conv.messages,
-                { id: conv.messages.length + 1, from: 'me', text: newMessage, time: timeStr },
-              ],
-            }
-          : conv
-      )
-    );
+  // Load historical messages from PostgreSQL, then subscribe to Supabase Realtime
+  const openConversation = useCallback(async (convId: string) => {
+    // Unsubscribe from previous channel
+    if (channelRef.current) {
+      supabaseRt.removeChannel(channelRef.current);
+      channelRef.current = null;
+    }
+
+    setLoadingMsgs(true);
+    setMessages([]);
+
+    // 1. Load history from PostgreSQL
+    try {
+      const res = await api.get<{ data: Message[] }>(`/api/conversations/${convId}/messages`);
+      setMessages(res.data);
+    } catch {
+      // silently handle
+    } finally {
+      setLoadingMsgs(false);
+    }
+
+    // 2. Subscribe to Supabase Realtime for new messages
+    channelRef.current = supabaseRt
+      .channel(`conversation:${convId}`)
+      .on<Message>('broadcast', { event: 'new_message' }, ({ payload }) => {
+        setMessages((prev) => {
+          // Avoid duplicates (sender already appended optimistically)
+          if (prev.some((m) => m.id === payload.id)) return prev;
+          return [...prev, payload];
+        });
+        setConversations((prev) =>
+          prev.map((c) =>
+            c.id === convId
+              ? { ...c, last_message: payload.body, last_message_at: payload.created_at }
+              : c,
+          ),
+        );
+      })
+      .subscribe();
+  }, []);
+
+  // Cleanup on unmount
+  useEffect(() => {
+    return () => {
+      if (channelRef.current) supabaseRt.removeChannel(channelRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (isLoggedIn) loadConversations();
+  }, [isLoggedIn, loadConversations]);
+
+  useEffect(() => {
+    if (selectedConvId) {
+      openConversation(selectedConvId);
+      setConversations((prev) =>
+        prev.map((c) => (c.id === selectedConvId ? { ...c, unread_count: 0 } : c)),
+      );
+    }
+  }, [selectedConvId, openConversation]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages]);
+
+  const sendMessage = async () => {
+    if (!newMessage.trim() || !selectedConvId || sending || !user) return;
+    const body = newMessage.trim();
     setNewMessage('');
+    setSending(true);
+
+    try {
+      // Save to PostgreSQL and get the persisted message back
+      const msg = await api.post<Message>(`/api/conversations/${selectedConvId}/messages`, { body });
+
+      // Append locally (sender sees it immediately)
+      setMessages((prev) => [...prev, msg]);
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.id === selectedConvId
+            ? { ...c, last_message: body, last_message_at: msg.created_at }
+            : c,
+        ),
+      );
+
+      // Broadcast to the other participant via Supabase Realtime
+      channelRef.current?.send({
+        type: 'broadcast',
+        event: 'new_message',
+        payload: msg,
+      });
+    } catch {
+      setNewMessage(body); // Restore on error
+    } finally {
+      setSending(false);
+    }
   };
+
+  const activeConv = conversations.find((c) => c.id === selectedConvId);
+  const filteredConvs = searchQ
+    ? conversations.filter(
+        (c) =>
+          c.other_user_name.toLowerCase().includes(searchQ.toLowerCase()) ||
+          c.listing_title?.toLowerCase().includes(searchQ.toLowerCase()),
+      )
+    : conversations;
 
   if (!isLoggedIn) {
     return (
@@ -113,7 +194,7 @@ export default function Messages() {
           </div>
           <h2 className="text-2xl font-bold text-foreground mb-2">Sign in to view messages</h2>
           <p className="text-muted-foreground mb-6">Connect and communicate with hosts and other users.</p>
-          <Link to="/login" className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-accent transition-colors">
+          <Link href="/login" className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-accent transition-colors">
             Sign In
           </Link>
         </div>
@@ -128,9 +209,9 @@ export default function Messages() {
 
       <div className="flex-1 flex max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 gap-0">
         <div className="flex w-full bg-white border border-border rounded-2xl overflow-hidden shadow-sm" style={{ height: 'calc(100vh - 160px)' }}>
-          
+
           {/* Conversation List */}
-          <div className={`w-full md:w-80 flex-shrink-0 border-r border-border flex flex-col ${!showMobileList && selectedConv ? 'hidden md:flex' : 'flex'}`}>
+          <div className={`w-full md:w-80 flex-shrink-0 border-r border-border flex flex-col ${!showMobileList && selectedConvId ? 'hidden md:flex' : 'flex'}`}>
             <div className="p-4 border-b border-border">
               <h2 className="text-lg font-bold text-foreground mb-3">Messages</h2>
               <div className="relative">
@@ -138,48 +219,64 @@ export default function Messages() {
                 <input
                   type="text"
                   placeholder="Search conversations..."
+                  value={searchQ}
+                  onChange={(e) => setSearchQ(e.target.value)}
                   className="w-full pl-9 pr-4 py-2 bg-muted border border-border rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
             </div>
+
             <div className="overflow-y-auto flex-1">
-              {messages.map((conv) => (
-                <button
-                  key={conv.id}
-                  onClick={() => {
-                    setSelectedConv(conv.id);
-                    setShowMobileList(false);
-                    setMessages((prev) =>
-                      prev.map((c) => (c.id === conv.id ? { ...c, unread: 0 } : c))
-                    );
-                  }}
-                  className={`w-full flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors text-left border-b border-border/50 ${
-                    selectedConv === conv.id ? 'bg-primary/5 border-l-2 border-l-primary' : ''
-                  }`}
-                >
-                  <div className="relative flex-shrink-0">
-                    <div className={`w-11 h-11 rounded-full ${conv.color} flex items-center justify-center text-white text-sm`}>
-                      {conv.avatar}
+              {loadingConvs ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                </div>
+              ) : filteredConvs.length === 0 ? (
+                <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
+                  <p className="text-muted-foreground text-sm">No conversations yet.</p>
+                  <p className="text-xs text-muted-foreground mt-1">Start a chat from any listing page.</p>
+                </div>
+              ) : (
+                filteredConvs.map((conv, i) => (
+                  <button
+                    key={conv.id}
+                    onClick={() => {
+                      setSelectedConvId(conv.id);
+                      setShowMobileList(false);
+                    }}
+                    className={`w-full flex items-start gap-3 px-4 py-3 hover:bg-muted/50 transition-colors text-left border-b border-border/50 ${
+                      selectedConvId === conv.id ? 'bg-primary/5 border-l-2 border-l-primary' : ''
+                    }`}
+                  >
+                    <div className="relative flex-shrink-0">
+                      {conv.other_user_avatar ? (
+                        <img src={conv.other_user_avatar} className="w-11 h-11 rounded-full object-cover" alt="" />
+                      ) : (
+                        <div className={`w-11 h-11 rounded-full ${COLORS[i % COLORS.length]} flex items-center justify-center text-white text-sm font-semibold`}>
+                          {avatarInitials(conv.other_user_name)}
+                        </div>
+                      )}
                     </div>
-                    {conv.online && (
-                      <span className="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white" />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between mb-0.5">
+                        <span className="font-semibold text-sm text-foreground truncate">{conv.other_user_name}</span>
+                        {conv.last_message_at && (
+                          <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">{formatTime(conv.last_message_at)}</span>
+                        )}
+                      </div>
+                      <p className="text-xs text-muted-foreground truncate">{conv.last_message ?? 'No messages yet'}</p>
+                      {conv.listing_title && (
+                        <p className="text-xs text-primary/70 truncate mt-0.5">Re: {conv.listing_title}</p>
+                      )}
+                    </div>
+                    {conv.unread_count > 0 && (
+                      <span className="flex-shrink-0 w-5 h-5 bg-primary rounded-full flex items-center justify-center text-white text-xs">
+                        {conv.unread_count}
+                      </span>
                     )}
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-center justify-between mb-0.5">
-                      <span className="font-semibold text-sm text-foreground truncate">{conv.name}</span>
-                      <span className="text-xs text-muted-foreground flex-shrink-0 ml-2">{conv.time}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground truncate">{conv.lastMessage}</p>
-                    <p className="text-xs text-primary/70 truncate mt-0.5">{conv.listing}</p>
-                  </div>
-                  {conv.unread > 0 && (
-                    <span className="flex-shrink-0 w-5 h-5 bg-primary rounded-full flex items-center justify-center text-white text-xs">
-                      {conv.unread}
-                    </span>
-                  )}
-                </button>
-              ))}
+                  </button>
+                ))
+              )}
             </div>
           </div>
 
@@ -194,64 +291,69 @@ export default function Messages() {
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
-                <div className="relative">
-                  <div className={`w-10 h-10 rounded-full ${activeConv.color} flex items-center justify-center text-white text-sm`}>
-                    {activeConv.avatar}
+                {activeConv.other_user_avatar ? (
+                  <img src={activeConv.other_user_avatar} className="w-10 h-10 rounded-full object-cover" alt="" />
+                ) : (
+                  <div className={`w-10 h-10 rounded-full ${COLORS[0]} flex items-center justify-center text-white text-sm font-semibold`}>
+                    {avatarInitials(activeConv.other_user_name)}
                   </div>
-                  {activeConv.online && (
-                    <span className="absolute bottom-0 right-0 w-2.5 h-2.5 bg-green-500 rounded-full border-2 border-white" />
+                )}
+                <div className="flex-1">
+                  <p className="font-semibold text-foreground">{activeConv.other_user_name}</p>
+                  {activeConv.listing_title && (
+                    <p className="text-xs text-muted-foreground">Re: {activeConv.listing_title}</p>
                   )}
                 </div>
-                <div className="flex-1">
-                  <p className="font-semibold text-foreground">{activeConv.name}</p>
-                  <p className="text-xs text-muted-foreground">
-                    Re: {activeConv.listing} · {activeConv.online ? 'Online' : 'Offline'}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button className="p-2 hover:bg-muted rounded-lg transition-colors">
-                    <Phone className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                  <button className="p-2 hover:bg-muted rounded-lg transition-colors">
-                    <Video className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                  <button className="p-2 hover:bg-muted rounded-lg transition-colors">
-                    <Info className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                  <button className="p-2 hover:bg-muted rounded-lg transition-colors">
-                    <MoreVertical className="h-4 w-4 text-muted-foreground" />
-                  </button>
-                </div>
+                <button className="p-2 hover:bg-muted rounded-lg transition-colors">
+                  <Info className="h-4 w-4 text-muted-foreground" />
+                </button>
+                <button className="p-2 hover:bg-muted rounded-lg transition-colors">
+                  <MoreVertical className="h-4 w-4 text-muted-foreground" />
+                </button>
               </div>
 
               {/* Messages */}
               <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                {activeConv.messages.map((msg) => (
-                  <div
-                    key={msg.id}
-                    className={`flex ${msg.from === 'me' ? 'justify-end' : 'justify-start'}`}
-                  >
-                    {msg.from === 'them' && (
-                      <div className={`w-8 h-8 rounded-full ${activeConv.color} flex items-center justify-center text-white text-xs mr-2 flex-shrink-0 mt-1`}>
-                        {activeConv.avatar}
-                      </div>
-                    )}
-                    <div className={`max-w-xs lg:max-w-md`}>
-                      <div
-                        className={`px-4 py-2.5 rounded-2xl text-sm ${
-                          msg.from === 'me'
-                            ? 'bg-primary text-white rounded-tr-sm'
-                            : 'bg-muted text-foreground rounded-tl-sm'
-                        }`}
-                      >
-                        {msg.text}
-                      </div>
-                      <p className={`text-xs text-muted-foreground mt-1 ${msg.from === 'me' ? 'text-right' : 'text-left'}`}>
-                        {msg.time}
-                      </p>
+                {loadingMsgs ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-6 w-6 animate-spin text-primary" />
+                  </div>
+                ) : messages.length === 0 ? (
+                  <div className="flex items-center justify-center py-12 text-center">
+                    <div>
+                      <p className="text-muted-foreground text-sm">No messages yet.</p>
+                      <p className="text-xs text-muted-foreground mt-1">Send a message to start the conversation!</p>
                     </div>
                   </div>
-                ))}
+                ) : (
+                  messages.map((msg) => {
+                    const isMe = msg.sender_id === user?.id;
+                    return (
+                      <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
+                        {!isMe && (
+                          <div className={`w-8 h-8 rounded-full ${COLORS[0]} flex items-center justify-center text-white text-xs mr-2 flex-shrink-0 mt-1`}>
+                            {avatarInitials(activeConv.other_user_name)}
+                          </div>
+                        )}
+                        <div className="max-w-xs lg:max-w-md">
+                          <div
+                            className={`px-4 py-2.5 rounded-2xl text-sm ${
+                              isMe
+                                ? 'bg-primary text-white rounded-tr-sm'
+                                : 'bg-muted text-foreground rounded-tl-sm'
+                            }`}
+                          >
+                            {msg.body}
+                          </div>
+                          <p className={`text-xs text-muted-foreground mt-1 ${isMe ? 'text-right' : 'text-left'}`}>
+                            {formatTime(msg.created_at)}
+                          </p>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={messagesEndRef} />
               </div>
 
               {/* Input */}
@@ -265,24 +367,21 @@ export default function Messages() {
                     placeholder="Type a message..."
                     value={newMessage}
                     onChange={(e) => setNewMessage(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && sendMessage()}
+                    onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && sendMessage()}
                     className="flex-1 bg-transparent focus:outline-none text-sm"
                   />
-                  <button className="text-muted-foreground hover:text-foreground transition-colors">
-                    <Smile className="h-5 w-5" />
-                  </button>
                   <button
                     onClick={sendMessage}
-                    disabled={!newMessage.trim()}
+                    disabled={!newMessage.trim() || sending}
                     className="p-2 bg-primary text-white rounded-lg hover:bg-accent transition-colors disabled:opacity-40"
                   >
-                    <Send className="h-4 w-4" />
+                    {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   </button>
                 </div>
               </div>
             </div>
           ) : (
-            <div className="flex-1 flex items-center justify-center">
+            <div className={`flex-1 flex items-center justify-center ${showMobileList ? 'hidden md:flex' : 'flex'}`}>
               <div className="text-center">
                 <div className="w-16 h-16 bg-muted rounded-2xl flex items-center justify-center mx-auto mb-4">
                   <Send className="h-8 w-8 text-muted-foreground" />

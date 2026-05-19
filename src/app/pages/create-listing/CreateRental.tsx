@@ -4,13 +4,42 @@ import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
+import { api } from '../../lib/apiClient';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Home, MapPin, Users, Calendar, Image, DollarSign, ArrowLeft } from 'lucide-react';
+import { Home, MapPin, Users, Image, DollarSign, ArrowLeft, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+
+const DISTRICTS = [
+  'Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya',
+  'Galle', 'Matara', 'Hambantota', 'Jaffna', 'Kilinochchi', 'Mannar',
+  'Vavuniya', 'Mullaitivu', 'Batticaloa', 'Ampara', 'Trincomalee',
+  'Kurunegala', 'Puttalam', 'Anuradhapura', 'Polonnaruwa', 'Badulla',
+  'Monaragala', 'Ratnapura', 'Kegalle',
+];
+
+const AMENITIES = [
+  'WiFi', 'AC', 'Kitchen', 'Parking', 'Pool', 'TV', 'Washing Machine',
+  'Hot Water', 'Balcony', 'Garden', 'Security', 'Elevator',
+];
+
+async function uploadFiles(files: File[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const file of files) {
+    const { uploadUrl, publicUrl } = await api.post<{ uploadUrl: string; publicUrl: string }>(
+      '/api/upload/presign',
+      { filename: file.name, contentType: file.type, context: 'listing' },
+    );
+    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+    urls.push(publicUrl);
+  }
+  return urls;
+}
 
 export default function CreateRental() {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -18,7 +47,6 @@ export default function CreateRental() {
     location: '',
     district: '',
     price: '',
-    maxGuests: 4,
     bedrooms: 1,
     bathrooms: 1,
     amenities: [] as string[],
@@ -27,20 +55,7 @@ export default function CreateRental() {
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
-
-  const districts = [
-    'Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya',
-    'Galle', 'Matara', 'Hambantota', 'Jaffna', 'Kilinochchi', 'Mannar',
-    'Vavuniya', 'Mullaitivu', 'Batticaloa', 'Ampara', 'Trincomalee',
-    'Kurunegala', 'Puttalam', 'Anuradhapura', 'Polonnaruwa', 'Badulla',
-    'Monaragala', 'Ratnapura', 'Kegalle'
-  ];
-
-  const amenitiesList = [
-    'WiFi', 'AC', 'Kitchen', 'Parking', 'Pool', 'TV', 'Washing Machine', 
-    'Hot Water', 'Balcony', 'Garden', 'Security', 'Elevator'
-  ];
+  }, [isLoggedIn, router]);
 
   const toggleAmenity = (amenity: string) => {
     setFormData((prev) => ({
@@ -51,12 +66,33 @@ export default function CreateRental() {
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // Handle form submission - this would normally go to a backend
-    console.log('Form submitted:', formData);
-    alert('Rental listing created successfully! It will be reviewed by our team.');
-    router.push('/profile/hosted-by-me');
+    if (!formData.district) { toast.error('Please select a district'); return; }
+    setSubmitting(true);
+    try {
+      const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
+      await api.post('/api/listings', {
+        category: 'rental',
+        title: formData.title,
+        description: formData.description,
+        price: formData.price ? parseFloat(formData.price) : null,
+        price_unit: 'per night',
+        district: formData.district,
+        province: '',
+        address: formData.location,
+        property_type: formData.propertyType,
+        bedrooms: formData.bedrooms,
+        bathrooms: formData.bathrooms,
+        images: imageUrls,
+      });
+      toast.success('Rental listing created successfully!');
+      router.push('/profile/hosted-by-me');
+    } catch {
+      toast.error('Failed to create listing. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -145,7 +181,7 @@ export default function CreateRental() {
                   className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary bg-white"
                 >
                   <option value="">Select District</option>
-                  {districts.map((d) => (
+                  {DISTRICTS.map((d: string) => (
                     <option key={d} value={d}>{d}</option>
                   ))}
                 </select>
@@ -171,19 +207,7 @@ export default function CreateRental() {
               <Users className="h-5 w-5 text-primary" />
               Property Details
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <label className="block text-sm font-semibold text-foreground mb-2">Max Guests *</label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  value={formData.maxGuests}
-                  onChange={(e) => setFormData({ ...formData, maxGuests: parseInt(e.target.value) })}
-                  className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold text-foreground mb-2">Bedrooms *</label>
                 <input
@@ -234,7 +258,7 @@ export default function CreateRental() {
           <div>
             <h3 className="text-xl font-bold text-foreground mb-4">Amenities</h3>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-              {amenitiesList.map((amenity) => (
+              {AMENITIES.map((amenity: string) => (
                 <button
                   key={amenity}
                   type="button"
@@ -272,16 +296,19 @@ export default function CreateRental() {
           <div className="flex gap-4 pt-4">
             <button
               type="button"
-              onClick={() => navigate(-1)}
-              className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold hover:bg-gray-50 transition-colors"
+              onClick={() => router.back()}
+              disabled={submitting}
+              className="flex-1 px-6 py-4 border-2 border-border rounded-xl font-semibold hover:bg-gray-50 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="flex-1 px-6 py-4 bg-primary text-white rounded-xl font-semibold hover:bg-accent transition-colors shadow-lg"
+              disabled={submitting}
+              className="flex-1 px-6 py-4 bg-primary text-white rounded-xl font-semibold hover:bg-accent transition-colors shadow-lg disabled:opacity-60 flex items-center justify-center gap-2"
             >
-              Create Listing
+              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {submitting ? 'Creating…' : 'Create Listing'}
             </button>
           </div>
         </form>

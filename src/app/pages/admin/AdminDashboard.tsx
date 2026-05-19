@@ -255,10 +255,10 @@ function OverviewSection() {
 
       {/* Stats Grid */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={<Users className="h-5 w-5" />} label="Total Users" value="12,480" change="+18.4%" color="#10b981" />
-        <StatCard icon={<ListChecks className="h-5 w-5" />} label="Active Listings" value="3,942" change="+12.1%" color="#059669" />
-        <StatCard icon={<CheckCircle className="h-5 w-5" />} label="Total Bookings" value="28,761" change="+24.8%" color="#047857" />
-        <StatCard icon={<DollarSign className="h-5 w-5" />} label="Revenue (Mar)" value="Rs 6.74M" change="+14.3%" color="#065f46" />
+        <StatCard icon={<Users className="h-5 w-5" />} label="Total Users" value={stats ? stats.total_users.toLocaleString() : '—'} change="" color="#10b981" />
+        <StatCard icon={<ListChecks className="h-5 w-5" />} label="Active Listings" value={stats ? stats.active_listings.toLocaleString() : '—'} change="" color="#059669" />
+        <StatCard icon={<CheckCircle className="h-5 w-5" />} label="Total Listings" value={stats ? stats.total_listings.toLocaleString() : '—'} change="" color="#047857" />
+        <StatCard icon={<DollarSign className="h-5 w-5" />} label="Total Revenue" value={stats ? `Rs ${(stats.total_revenue_lkr / 1000).toFixed(0)}K` : '—'} change="" color="#065f46" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
@@ -907,7 +907,12 @@ function PaymentApprovalsSection() {
   const [filter, setFilter] = useState<'all' | 'pending' | 'approved' | 'rejected'>('all');
   const [selectedPayment, setSelectedPayment] = useState<typeof pendingPayments[0] | null>(null);
   const [replyText, setReplyText] = useState('');
-  const [localPayments, setLocalPayments] = useState(pendingPayments);
+  const [localPayments, setLocalPayments] = useState<
+    (Omit<(typeof pendingPayments)[0], 'status' | 'messages'> & {
+      status: 'pending' | 'approved' | 'rejected';
+      messages: { id: number; from: 'user' | 'admin'; text: string; time: string }[];
+    })[]
+  >(pendingPayments);
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1195,9 +1200,20 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<Section>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [stats, setStats] = useState<{
+    total_users: number;
+    total_listings: number;
+    active_listings: number;
+    total_revenue_lkr: number;
+  } | null>(null);
 
   useEffect(() => {
-    if (!isAdminLoggedIn) router.push('/admin');
+    if (!isAdminLoggedIn) { router.push('/admin'); return; }
+    // Fetch real stats from API
+    fetch('/api/admin/stats', { credentials: 'include' })
+      .then((r) => r.ok ? r.json() : null)
+      .then((data) => { if (data?.summary) setStats(data.summary); })
+      .catch(() => {});
   }, [isAdminLoggedIn, router]);
 
   if (!isAdminLoggedIn) return null;

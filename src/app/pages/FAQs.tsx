@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
+import { SUPPORT_EMAIL } from '../lib/config';
 import { ChevronDown, ChevronUp, Search, HelpCircle } from 'lucide-react';
 
 const faqCategories = [
@@ -201,7 +202,7 @@ export default function FAQs() {
             Our support team is available 7 days a week to help you.
           </p>
           <a
-            href="mailto:support@slbooking.com"
+            href={`mailto:${SUPPORT_EMAIL}`}
             className="inline-flex items-center gap-2 px-6 py-3 bg-primary text-white rounded-xl hover:bg-accent transition-colors"
           >
             Contact Support

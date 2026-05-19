@@ -1,11 +1,12 @@
 'use client'
 
-import { ArrowLeft, Upload, CheckCircle, AlertCircle, Building2, CreditCard, FileText, Clock } from 'lucide-react';
+import { ArrowLeft, Upload, CheckCircle, AlertCircle, Building2, CreditCard, FileText, Clock, Loader2 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
+import { api } from '../lib/apiClient';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
 export default function AdPayment() {
@@ -13,58 +14,80 @@ export default function AdPayment() {
   const [adType, setAdType] = useState<string>('');
   const [duration, setDuration] = useState<number>(0);
   const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [listingId, setListingId] = useState<string | null>(null);
+  const [packageId, setPackageId] = useState<string | null>(null);
   const [receiptFile, setReceiptFile] = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string>('');
+  const [uploading, setUploading] = useState(false);
   const [uploaded, setUploaded] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Get data from session storage
-    const storedType = sessionStorage.getItem('adType') || 'image';
-    const storedDuration = parseInt(sessionStorage.getItem('adDuration') || '7');
-    const storedPrice = parseInt(sessionStorage.getItem('adTotalPrice') || '0');
-    
-    setAdType(storedType);
-    setDuration(storedDuration);
-    setTotalPrice(storedPrice);
+    setAdType(sessionStorage.getItem('adType') || 'Standard');
+    setDuration(parseInt(sessionStorage.getItem('adDuration') || '30'));
+    setTotalPrice(parseInt(sessionStorage.getItem('adTotalPrice') || '0'));
+    setListingId(sessionStorage.getItem('listing_id'));
+    setPackageId(sessionStorage.getItem('package_id'));
   }, []);
 
   const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      // Validate file size (max 5MB)
-      if (file.size > 5 * 1024 * 1024) {
-        alert('File size must be less than 5MB');
-        return;
-      }
-
-      setReceiptFile(file);
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        setReceiptPreview(reader.result as string);
-      };
-      reader.readAsDataURL(file);
-    }
-  };
-
-  const handleSubmitPayment = () => {
-    if (!receiptFile) {
-      alert('Please upload your payment receipt first!');
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setError('File size must be less than 5MB');
       return;
     }
+    setError(null);
+    setReceiptFile(file);
+    const reader = new FileReader();
+    reader.onloadend = () => setReceiptPreview(reader.result as string);
+    reader.readAsDataURL(file);
+  };
 
-    // Simulate sending to admin and updating user's payment area
-    setUploaded(true);
+  const handleSubmitPayment = async () => {
+    if (!receiptFile) {
+      setError('Please upload your payment receipt first.');
+      return;
+    }
+    setError(null);
+    setUploading(true);
 
-    // In a real app, this would:
-    // 1. Upload receipt to server
-    // 2. Create payment record with status "pending"
-    // 3. Send notification to admin
-    // 4. Update user's payment history
-    
-    setTimeout(() => {
-      alert('Payment submitted successfully! Redirecting to your profile...');
-      router.push('/profile/payments');
-    }, 3000);
+    try {
+      // 1. Get S3 presigned upload URL
+      const { upload_url, public_url } = await api.post<{
+        upload_url: string;
+        public_url: string;
+        key: string;
+      }>('/api/upload/presign', {
+        filename: receiptFile.name,
+        contentType: receiptFile.type || 'image/jpeg',
+        context: 'payment_slip',
+      });
+
+      // 2. Upload the receipt directly to S3
+      const uploadRes = await fetch(upload_url, {
+        method: 'PUT',
+        body: receiptFile,
+        headers: { 'Content-Type': receiptFile.type || 'image/jpeg' },
+      });
+      if (!uploadRes.ok) throw new Error('Receipt upload failed');
+
+      // 3. Create the payment record — listing stays inactive until admin verifies
+      await api.post('/api/payments', {
+        listing_id: listingId ?? undefined,
+        package_id: packageId ?? undefined,
+        amount_lkr: totalPrice,
+        payment_method: 'bank_transfer',
+        slip_url: public_url,
+      });
+
+      setUploaded(true);
+      setTimeout(() => router.push('/profile/payments'), 3000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Submission failed. Please try again.');
+    } finally {
+      setUploading(false);
+    }
   };
 
   return (
@@ -124,30 +147,18 @@ export default function AdPayment() {
               </div>
 
               <div className="space-y-4">
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <p className="text-xs text-gray-500 mb-1">Bank Name</p>
-                  <p className="text-gray-900 font-semibold">Commercial Bank of Ceylon</p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <p className="text-xs text-gray-500 mb-1">Account Name</p>
-                  <p className="text-gray-900 font-semibold">SLbooking (Pvt) Ltd</p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <p className="text-xs text-gray-500 mb-1">Account Number</p>
-                  <p className="text-gray-900 font-semibold tracking-wider">1234 5678 9012 3456</p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <p className="text-xs text-gray-500 mb-1">Branch</p>
-                  <p className="text-gray-900 font-semibold">Colombo Main Branch</p>
-                </div>
-
-                <div className="p-4 rounded-xl bg-gray-50 border border-gray-200">
-                  <p className="text-xs text-gray-500 mb-1">SWIFT Code</p>
-                  <p className="text-gray-900 font-semibold">CCEYLKLX</p>
-                </div>
+                {[
+                  { label: 'Bank Name', value: 'Commercial Bank of Ceylon' },
+                  { label: 'Account Name', value: 'SLbooking (Pvt) Ltd' },
+                  { label: 'Account Number', value: '1234 5678 9012 3456' },
+                  { label: 'Branch', value: 'Colombo Main Branch' },
+                  { label: 'SWIFT Code', value: 'CCEYLKLX' },
+                ].map(({ label, value }) => (
+                  <div key={label} className="p-4 rounded-xl bg-gray-50 border border-gray-200">
+                    <p className="text-xs text-gray-500 mb-1">{label}</p>
+                    <p className="text-gray-900 font-semibold tracking-wide">{value}</p>
+                  </div>
+                ))}
               </div>
 
               <div className="mt-4 p-4 rounded-xl" style={{ background: 'linear-gradient(135deg, #fef3c7, #fde68a)' }}>
@@ -177,8 +188,15 @@ export default function AdPayment() {
               </div>
 
               <p className="text-gray-600 text-sm mb-6">
-                After making the bank transfer, please upload a clear photo or screenshot of your payment receipt.
+                After making the bank transfer, upload a clear photo or screenshot of your payment receipt.
               </p>
+
+              {error && (
+                <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-700 flex items-center gap-2">
+                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                  {error}
+                </div>
+              )}
 
               {/* Upload Area */}
               <div className="mb-6">
@@ -188,7 +206,7 @@ export default function AdPayment() {
                   onChange={handleReceiptUpload}
                   className="hidden"
                   id="receipt-upload"
-                  disabled={uploaded}
+                  disabled={uploaded || uploading}
                 />
 
                 {receiptPreview ? (
@@ -204,11 +222,10 @@ export default function AdPayment() {
                         </div>
                       )}
                     </div>
-                    {!uploaded && (
+                    {!uploaded && !uploading && (
                       <label
                         htmlFor="receipt-upload"
-                        className="block text-center py-2 px-4 bg-white border-2 border-emerald-200 text-emerald-600 rounded-xl hover:bg-emerald-50 transition-colors cursor-pointer text-sm"
-                        style={{ fontWeight: 600 }}
+                        className="block text-center py-2 px-4 bg-white border-2 border-emerald-200 text-emerald-600 rounded-xl hover:bg-emerald-50 transition-colors cursor-pointer text-sm font-semibold"
                       >
                         Change Receipt
                       </label>
@@ -217,7 +234,7 @@ export default function AdPayment() {
                 ) : (
                   <label
                     htmlFor="receipt-upload"
-                    className="block border-3 border-dashed border-gray-300 rounded-2xl p-8 text-center hover:border-emerald-400 transition-all cursor-pointer"
+                    className="block border-2 border-dashed border-gray-300 rounded-2xl p-8 text-center hover:border-emerald-400 transition-all cursor-pointer"
                     style={{ background: 'linear-gradient(135deg, #f9fafb, #f3f4f6)' }}
                   >
                     <div className="w-16 h-16 mx-auto mb-4 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #d1fae5, #a7f3d0)' }}>
@@ -234,11 +251,21 @@ export default function AdPayment() {
               {receiptFile && !uploaded && (
                 <button
                   onClick={handleSubmitPayment}
-                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-white shadow-lg hover:shadow-xl transition-all"
+                  disabled={uploading}
+                  className="w-full flex items-center justify-center gap-2 py-4 rounded-2xl text-white shadow-lg hover:shadow-xl transition-all disabled:opacity-60"
                   style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 700 }}
                 >
-                  <CheckCircle className="h-5 w-5" />
-                  Submit Payment for Verification
+                  {uploading ? (
+                    <>
+                      <Loader2 className="h-5 w-5 animate-spin" />
+                      Uploading Receipt...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-5 w-5" />
+                      Submit Payment for Verification
+                    </>
+                  )}
                 </button>
               )}
 
@@ -247,13 +274,13 @@ export default function AdPayment() {
                   <div className="flex items-start gap-3 mb-4">
                     <CheckCircle className="h-6 w-6 text-emerald-600 flex-shrink-0" />
                     <div>
-                      <p className="text-emerald-900 font-bold mb-1">Successfully Uploaded!</p>
+                      <p className="text-emerald-900 font-bold mb-1">Successfully Submitted!</p>
                       <p className="text-emerald-800 text-sm">
-                        Your payment receipt has been submitted and will be manually verified by our admin team within <strong>48 hours</strong>.
+                        Your payment receipt has been submitted and will be verified by our admin team within <strong>48 hours</strong>. Your listing will be activated once verified.
                       </p>
                     </div>
                   </div>
-                  
+
                   <div className="mt-4 p-3 bg-white rounded-lg border border-emerald-200">
                     <p className="text-xs text-gray-600 mb-1">Payment Status:</p>
                     <div className="flex items-center gap-2">
@@ -263,7 +290,7 @@ export default function AdPayment() {
                   </div>
 
                   <p className="text-xs text-gray-500 mt-4 text-center">
-                    You will receive an email notification once your payment is verified.
+                    Redirecting to your payment history...
                   </p>
                 </div>
               )}
@@ -282,7 +309,7 @@ export default function AdPayment() {
                   <span>Phone: +94 11 234 5678</span>
                 </p>
                 <p className="text-xs text-gray-400 mt-2">
-                  Our support team is available Monday-Friday, 9 AM - 6 PM
+                  Support available Monday–Friday, 9 AM – 6 PM
                 </p>
               </div>
             </div>

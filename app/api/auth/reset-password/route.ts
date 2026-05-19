@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/lib/db';
 import { generateToken, hashToken } from '@/lib/tokens';
+import { sendPasswordResetEmail } from '@/lib/mailer';
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,10 +25,9 @@ export async function POST(request: NextRequest) {
          ON CONFLICT DO NOTHING`,
         [rows[0].id, hashToken(raw), expiresAt],
       );
-      // TODO (Phase 6): Send email with reset link: /reset-password?token=${raw}
-      if (process.env.NODE_ENV !== 'production') {
-        console.log(`[dev] Password reset token for ${email}: ${raw}`);
-      }
+      await sendPasswordResetEmail(email, raw).catch((err) => {
+        console.error('[reset-password] email send failed:', err);
+      });
     }
 
     return NextResponse.json({ ok: true }, { status: 202 });

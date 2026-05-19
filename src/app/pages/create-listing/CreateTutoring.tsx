@@ -6,11 +6,26 @@ import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { GraduationCap, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
+import { GraduationCap, MapPin, DollarSign, ArrowLeft, Image, Loader2 } from 'lucide-react';
+import { api } from '../../lib/apiClient';
+import { toast } from 'sonner';
+
+const DISTRICTS = ['Colombo','Gampaha','Kalutara','Kandy','Matale','Nuwara Eliya','Galle','Matara','Hambantota','Jaffna','Kilinochchi','Mannar','Vavuniya','Mullaitivu','Batticaloa','Ampara','Trincomalee','Kurunegala','Puttalam','Anuradhapura','Polonnaruwa','Badulla','Monaragala','Ratnapura','Kegalle'];
+
+async function uploadFiles(files: File[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const file of files) {
+    const { uploadUrl, publicUrl } = await api.post<{ uploadUrl: string; publicUrl: string }>('/api/upload/presign', { filename: file.name, contentType: file.type, context: 'listing' });
+    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+    urls.push(publicUrl);
+  }
+  return urls;
+}
 
 export default function CreateTutoring() {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -18,19 +33,33 @@ export default function CreateTutoring() {
     subject: '',
     medium: 'physical',
     location: '',
+    district: '',
     price: '',
-    contactNumber: '',
     images: [] as File[],
   });
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, router]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Tutoring service created successfully!');
-    router.push('/profile/hosted-by-me');
+    if (!formData.district) { toast.error('Please select a district'); return; }
+    setSubmitting(true);
+    try {
+      const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
+      await api.post('/api/listings', {
+        category: 'tutoring', title: formData.title, description: formData.description,
+        price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per month',
+        district: formData.district, province: '', address: formData.location,
+        subject: formData.subject, level: formData.level,
+        mode: formData.medium === 'physical' ? 'in-person' : formData.medium === 'online' ? 'online' : 'both',
+        images: imageUrls,
+      });
+      toast.success('Tutoring listing created!');
+      router.push('/profile/hosted-by-me');
+    } catch { toast.error('Failed to create listing. Please try again.'); }
+    finally { setSubmitting(false); }
   };
 
   return (

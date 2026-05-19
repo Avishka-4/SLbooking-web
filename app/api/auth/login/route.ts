@@ -58,6 +58,9 @@ export async function POST(request: NextRequest) {
       bio: user.bio ?? undefined,
       avatar: user.avatar_url ?? undefined,
       joinedDate: new Date(user.joined_date).toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      // Included for mobile app — store in SecureStore; web uses the httpOnly cookie
+      access_token: accessToken,
+      refresh_token: rawRefresh,
     });
     setAuthCookies(res, accessToken, rawRefresh);
     return res;

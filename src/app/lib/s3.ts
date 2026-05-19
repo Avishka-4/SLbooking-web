@@ -14,7 +14,6 @@ const BUCKET = process.env.AWS_S3_BUCKET ?? 'slbooking-uploads';
 const REGION = process.env.AWS_REGION ?? 'ap-south-1';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-const MAX_SIZE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export interface PresignResult {
   uploadUrl: string;
@@ -23,7 +22,7 @@ export interface PresignResult {
 }
 
 export async function createPresignedUpload(
-  context: 'listing' | 'avatar' | 'document',
+  context: 'listing' | 'avatar' | 'document' | 'payment_slip',
   contentType: string,
   originalFilename: string,
 ): Promise<PresignResult> {
@@ -38,7 +37,6 @@ export async function createPresignedUpload(
     Bucket: BUCKET,
     Key: key,
     ContentType: contentType,
-    ContentLengthRange: [1, MAX_SIZE_BYTES] as unknown as undefined,
   });
 
   const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 300 });
