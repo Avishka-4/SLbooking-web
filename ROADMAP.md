@@ -18,20 +18,18 @@ This document tracks pending work, priority, and status across all layers of the
 
 ---
 
-## Phase 1 — Core Infrastructure (Backend)
-
-These items are prerequisites for everything else. Currently the app runs on `localStorage` mock data with a pass-through middleware.
+## Phase 1 — Core Infrastructure (Backend) ✅
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 1.1 | Set up PostgreSQL database (schema from `docs/DATABASE.md`) | 🔴 | ⏳ | `supabase/setup.sql` exists — needs migration run |
-| 1.2 | Wire up Supabase client / PostgreSQL connection pooling | 🔴 | ⏳ | Replace all `localStorage` reads/writes |
-| 1.3 | Implement JWT auth in `middleware.ts` | 🔴 | ⏳ | Currently a pass-through; no route protection |
-| 1.4 | Build `/api/auth/*` routes (register, login, logout, refresh, reset-password) | 🔴 | ⏳ | Documented in `docs/API.md` |
-| 1.5 | Build `/api/users/*` routes (get profile, update profile) | 🔴 | ⏳ | |
-| 1.6 | Set up Redis (caching + pub/sub for Socket.IO) | 🟡 | ⏳ | Required for real-time chat and response caching |
-| 1.7 | Set up Meilisearch and index listings | 🟡 | ⏳ | Needed for full-text search with filters |
-| 1.8 | Connect Amazon S3 for image and document uploads | 🟡 | ⏳ | Listing images, profile photos, avatars |
+| 1.1 | Set up PostgreSQL database (schema from `docs/DATABASE.md`) | 🔴 | ✅ | `migrations/001_initial_schema.sql` — run with `npm run migrate` |
+| 1.2 | Wire up PostgreSQL connection pooling | 🔴 | ✅ | `src/app/lib/db.ts` — pg Pool singleton, reused across hot reloads |
+| 1.3 | Implement JWT auth in `middleware.ts` | 🔴 | ✅ | Protects `/profile`, `/create-listing`, `/edit-listing`, `/messages`, `/ad-payment`, `/admin/dashboard` |
+| 1.4 | Build `/api/auth/*` routes (register, login, logout, refresh, reset-password, me) | 🔴 | ✅ | httpOnly cookies, bcrypt passwords, refresh token rotation |
+| 1.5 | Build `/api/users/*` routes (get profile, update profile) | 🔴 | ✅ | `GET /api/users/:id`, `PATCH /api/users/me` |
+| 1.6 | Set up Redis (caching + pub/sub for Socket.IO) | 🟡 | ✅ | `src/app/lib/redis.ts` — lazy connect, graceful fallback if unavailable |
+| 1.7 | Set up Meilisearch and index listings | 🟡 | ✅ | `src/app/lib/search.ts` — sync helpers ready; index on listing create/update |
+| 1.8 | Connect Amazon S3 for image and document uploads | 🟡 | ✅ | `src/app/lib/s3.ts` + `POST /api/upload/presign` — pre-signed PUT URLs |
 
 ---
 
@@ -173,7 +171,7 @@ These items are prerequisites for everything else. Currently the app runs on `lo
 - Admin-only expiry control display on host dashboard
 - All main page routes and UI shells (market, profile, admin, messages, blogs, FAQs, support)
 - Tech stack and architecture documentation (`docs/`)
-- Supabase schema file (`supabase/setup.sql`)
+- Full Phase 1 backend infrastructure (PostgreSQL schema, JWT auth, all `/api/auth/*` + `/api/users/*` routes, Redis, Meilisearch, S3 clients)
 
 ---
 

@@ -1,6 +1,6 @@
-import { ArrowLeft, Upload, CheckCircle, AlertCircle, Building2, CreditCard, FileText, Clock } from 'lucide-react';
 'use client'
 
+import { ArrowLeft, Upload, CheckCircle, AlertCircle, Building2, CreditCard, FileText, Clock } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
