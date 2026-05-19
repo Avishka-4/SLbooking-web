@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
-import { supabase } from '../lib/supabaseClient';
+import { api } from '../lib/apiClient';
 
 export interface User {
   id: string;
@@ -25,178 +25,101 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
+const DEV_MOCK = process.env.NEXT_PUBLIC_DEV_MOCK === 'true';
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [isReady, setIsReady] = useState(false);
-
-  const mapToUser = (authUser: { id: string; email?: string | null }, profile?: Partial<User> | null): User => {
-    const email = profile?.email ?? authUser.email ?? '';
-    return {
-      id: authUser.id,
-      name: profile?.name ?? 'User',
-      email,
-      phone: profile?.phone,
-      location: profile?.location,
-      bio: profile?.bio,
-      avatar: profile?.avatar,
-      joinedDate: profile?.joinedDate ?? '—',
-    };
-  };
-
-  const fetchProfile = async (userId: string) => {
-    if (!supabase) return null;
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('id,name,email,phone,location,bio,avatar,joinedDate')
-        .eq('id', userId)
-        .maybeSingle();
-      if (error) return null;
-      return data as Partial<User> | null;
-    } catch {
-      return null;
-    }
-  };
 
   useEffect(() => {
     let cancelled = false;
 
     const init = async () => {
-      if (!supabase) {
+      if (DEV_MOCK) {
+        const stored = localStorage.getItem('slb_user');
+        if (stored && !cancelled) setUser(JSON.parse(stored) as User);
         if (!cancelled) setIsReady(true);
         return;
       }
 
-      const { data } = await supabase.auth.getSession();
-      const authUser = data.session?.user;
-      if (authUser) {
-        const profile = await fetchProfile(authUser.id);
-        if (!cancelled) {
-          setUser(mapToUser({ id: authUser.id, email: authUser.email }, profile));
-        }
-      } else if (!cancelled) {
-        setUser(null);
+      try {
+        const me = await api.get<User>('/api/auth/me');
+        if (!cancelled) setUser(me);
+      } catch {
+        if (!cancelled) setUser(null);
+      } finally {
+        if (!cancelled) setIsReady(true);
       }
-
-      if (!cancelled) setIsReady(true);
     };
 
     void init();
-
-    if (!supabase) return;
-
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (_event, session) => {
-      const authUser = session?.user;
-      if (!authUser) {
-        setUser(null);
-        setIsReady(true);
-        return;
-      }
-      const profile = await fetchProfile(authUser.id);
-      setUser(mapToUser({ id: authUser.id, email: authUser.email }, profile));
-      setIsReady(true);
-    });
-
-    return () => {
-      cancelled = true;
-      subscription.unsubscribe();
-    };
+    return () => { cancelled = true; };
   }, []);
 
   const login = async (email: string, password: string) => {
-    if (!supabase) {
-      setUser({
+    if (DEV_MOCK) {
+      const mockUser: User = {
         id: '1',
         name: 'Kasun Perera',
         email,
         phone: '+94 71 234 5678',
         location: 'Colombo, Sri Lanka',
-        bio: 'Passionate traveler and local explorer. Love discovering the best of Sri Lanka.',
+        bio: 'Passionate traveler and local explorer.',
         joinedDate: 'March 2024',
-      });
+      };
+      localStorage.setItem('slb_user', JSON.stringify(mockUser));
+      setUser(mockUser);
       setIsReady(true);
       return;
     }
 
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) throw error;
-    if (!data.user) throw new Error('Login failed');
-
-    const profile = await fetchProfile(data.user.id);
-    setUser(mapToUser({ id: data.user.id, email: data.user.email }, profile));
+    const me = await api.post<User>('/api/auth/login', { email, password });
+    setUser(me);
   };
 
   const register = async ({ email, password, name, phone }: { email: string; password: string; name: string; phone: string }) => {
-    if (!supabase) {
-      setUser({
+    if (DEV_MOCK) {
+      const mockUser: User = {
         id: `local-${Date.now()}`,
         name,
         email,
         phone,
         joinedDate: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
-      });
+      };
+      localStorage.setItem('slb_user', JSON.stringify(mockUser));
+      setUser(mockUser);
       setIsReady(true);
       return;
     }
 
-    const { data, error } = await supabase.auth.signUp({
-      email,
-      password,
-      options: {
-        data: { name, phone },
-      },
-    });
-
-    if (error) throw error;
-
-    const newUserId = data.user?.id;
-    if (newUserId) {
-      await supabase
-        .from('profiles')
-        .upsert({
-          id: newUserId,
-          name,
-          email,
-          phone,
-          joinedDate: new Date().toISOString(),
-        });
-
-      const profile = await fetchProfile(newUserId);
-      setUser(mapToUser({ id: newUserId, email }, profile ?? { name, email, phone, joinedDate: new Date().toISOString() }));
-    }
+    const me = await api.post<User>('/api/auth/register', { email, password, name, phone });
+    setUser(me);
   };
 
   const resetPassword = async (email: string) => {
-    if (!supabase) return;
-    const { error } = await supabase.auth.resetPasswordForEmail(email);
-    if (error) throw error;
+    if (DEV_MOCK) return;
+    await api.post('/api/auth/reset-password', { email });
   };
 
   const updateProfile = async (updates: Partial<Pick<User, 'name' | 'phone' | 'location' | 'bio' | 'avatar'>>) => {
     if (!user) return;
 
-    if (!supabase) {
-      setUser((prev) => (prev ? { ...prev, ...updates } : prev));
+    if (DEV_MOCK) {
+      const updated = { ...user, ...updates };
+      localStorage.setItem('slb_user', JSON.stringify(updated));
+      setUser(updated);
       return;
     }
 
-    await supabase
-      .from('profiles')
-      .upsert({
-        id: user.id,
-        ...updates,
-      });
-
-    const profile = await fetchProfile(user.id);
-    setUser(mapToUser({ id: user.id, email: user.email }, profile ?? { ...user, ...updates }));
+    const updated = await api.patch<User>('/api/users/me', updates);
+    setUser(updated);
   };
 
   const logout = async () => {
-    if (supabase) {
-      await supabase.auth.signOut();
+    if (!DEV_MOCK) {
+      await api.post('/api/auth/logout', {}).catch(() => {});
     }
+    localStorage.removeItem('slb_user');
     setUser(null);
     setIsReady(true);
   };

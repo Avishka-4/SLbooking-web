@@ -1,68 +1,85 @@
-## 🛠️ Tech Stack
+## Tech Stack
 
-### 🎯 Core Framework
-| Technology | Purpose | Notes |
-|-----------|---------|-------|
-| **Next.js 15** | Framework | App Router, SSR, file-based routing |
-| **TypeScript** | Language | Type safety across the entire codebase |
+### Infrastructure
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Hosting** | Cloud VPS | Self-managed server |
+| **Web Server** | Nginx | Reverse proxy, SSL termination, static file serving |
 
-### 🎨 Styling & UI
-| Technology | Purpose | Notes |
-|-----------|---------|-------|
-| **Tailwind CSS v4** | Styling | Utility-first CSS with PostCSS |
-| **shadcn/ui** | UI Components | Built on Radix UI — accessible, unstyled primitives |
-| **lucide-react** | Icons | Consistent, scalable icon set |
+### Core Applications
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Web (Frontend + Backend)** | Next.js 15 | React UI + API Routes (SSR, App Router) |
+| **Mobile App** | React Native | iOS & Android client |
+| **Language** | TypeScript | Type safety across all apps |
 
-> ⚠️ **Note:** Tailwind v4 is still catching up with the ecosystem. Some shadcn/ui components may require manual fixes. Consider v3 if you face compatibility issues.
+### Styling & UI
+| Technology | Purpose |
+|-----------|---------|
+| **Tailwind CSS v4** | Utility-first CSS |
+| **shadcn/ui** | Accessible component primitives (Radix UI) |
+| **lucide-react** | Icon set |
 
-### 📝 Forms, Dates & Media
+> **Note:** Tailwind v4 is still catching up with the ecosystem. Some shadcn/ui components may need manual fixes. Consider v3 if you hit compatibility issues.
+
+### Forms, Dates & Media
 | Technology | Purpose |
 |-----------|---------|
 | **react-hook-form** | Form state and validation |
 | **date-fns + react-day-picker** | Date utilities and calendar UI |
 | **embla-carousel-react** | Touch-friendly image carousels |
 
-### 🧠 State Management
+### Data & Search
 | Technology | Purpose | Notes |
 |-----------|---------|-------|
-| **Zustand** | Client state | Manages Auth, Admin, Likes, Reviews — replaces React Context |
-| **TanStack Query** | Server state | Fetching, caching, background sync with Supabase |
-| **Zustand persist** | Persistence | Replaces manual localStorage handling |
+| **PostgreSQL** | Core database | All structured data — users, listings, bookings, transactions |
+| **Redis** | Caching + Pub/Sub | Browse endpoint caching, session store, real-time events |
+| **Meilisearch** | Full-text search | Fast listing search with filters (district, category, price) |
 
-**Why this replaces React Context + localStorage:**
-- Context re-renders entire component trees on every change — Zustand only re-renders components that subscribe to the specific slice that changed
-- TanStack Query eliminates manual useEffect data fetching and gives you caching, retries, and stale-while-revalidate for free
-
-### 🔌 Backend & Database
+### Messaging & File Storage
 | Technology | Purpose | Notes |
 |-----------|---------|-------|
-| **Supabase** | Backend-as-a-Service | PostgreSQL, Auth (SSR via @supabase/ssr), Storage |
-| **Supabase Realtime** | Live messaging | postgres_changes subscriptions — no extra service needed |
-| **Inngest** | Background jobs | Async tasks, scheduled jobs, retries, event-driven workflows |
+| **Socket.IO** | Live chat | Real-time bidirectional messaging between users |
+| **Amazon S3** | File storage | Listing images, profile photos, documents |
 
-**Inngest handles:** welcome emails, listing notifications, webhook processing, scheduled cache warming, review moderation — anything that should not block an API response.
-
-### 🔔 Notifications
+### Notifications
 | Technology | Purpose |
 |-----------|---------|
 | **sonner** | In-app toast notifications |
 
-### ⚡ Caching
-| Technology | Purpose | Notes |
-|-----------|---------|-------|
-| **Upstash Redis** | Server-side caching | HTTP/REST — caches browse and featured listing endpoints |
-
-> ⚠️ **Upstash is required, not optional.** Without it, every page load hits Postgres directly — this becomes a bottleneck under real traffic.
-
-### ✅ Quality & Testing
+### Quality & Testing
 | Technology | Purpose |
 |-----------|---------|
-| **Playwright** | End-to-end testing |
-
-**Playwright covers critical user flows:** sign up, create listing, send message, complete transaction. Run on every PR via CI.
+| **Playwright** | End-to-end testing for critical user flows |
 
 ---
 
-## 📜 Third-Party Notices
+## Development
+
+See [docs/SETUP.md](./docs/SETUP.md) for environment setup instructions.
+
+### Quick start (mock mode — no backend required)
+
+```bash
+pnpm install
+pnpm dev
+```
+
+`NEXT_PUBLIC_DEV_MOCK=true` is set in `.env.local` by default. This bypasses real API calls and uses local mock data so you can develop the UI without running PostgreSQL, Redis, etc.
+
+---
+
+## Documentation
+
+| Document | Purpose |
+|---------|---------|
+| [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md) | System design and component interactions |
+| [docs/DATABASE.md](./docs/DATABASE.md) | PostgreSQL schema reference |
+| [docs/API.md](./docs/API.md) | REST API endpoint reference |
+| [docs/SETUP.md](./docs/SETUP.md) | Development environment setup |
+
+---
+
+## Third-Party Notices
 
 See [ATTRIBUTIONS.md](./ATTRIBUTIONS.md) for third-party attributions.
