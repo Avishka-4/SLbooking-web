@@ -78,9 +78,8 @@ This document tracks pending work, priority, and status across all layers of the
 | 5.1 | Real-time messaging — REST polling (no WebSocket) | 🟡 | ✅ | `Messages.tsx` polls `GET /api/conversations/[id]/messages?since=` every 4 s; Supabase fully removed |
 | 5.2 | Build chat API routes | 🟡 | ✅ | `GET/POST /api/conversations`, `GET/POST /api/conversations/[id]/messages?since=&before=` |
 | 5.3 | Persist messages to PostgreSQL | 🟡 | ✅ | POST saves message to DB; polling picks it up on the other side within 4 s |
-| 5.4 | ~~Supabase Realtime config~~ | — | ❌ | Removed — Supabase dropped from project entirely; no external credentials needed |
-| 5.5 | Unread message badge / notification indicator | 🟢 | 🚧 | Unread count returned in `GET /api/conversations`; badge UI not wired yet |
-| 5.6 | Message search | 🟢 | ⏳ | |
+| 5.4 | Unread message badge / notification indicator | 🟢 | 🚧 | Unread count returned in `GET /api/conversations`; badge UI not wired yet |
+| 5.5 | Message search | 🟢 | ⏳ | |
 
 ---
 
