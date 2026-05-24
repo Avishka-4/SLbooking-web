@@ -1,6 +1,6 @@
-import { MeiliSearch } from 'meilisearch';
+import { Meilisearch } from 'meilisearch';
 
-export const search = new MeiliSearch({
+export const search = new Meilisearch({
   host: process.env.MEILISEARCH_HOST ?? 'http://localhost:7700',
   apiKey: process.env.MEILISEARCH_API_KEY,
 });
