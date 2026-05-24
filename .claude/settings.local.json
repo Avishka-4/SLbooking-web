@@ -1,0 +1,8 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(del \"c:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\\\\app\\\\lib\\\\supabaseClient.ts\")",
+      "Bash(pnpm remove *)"
+    ]
+  }
+}

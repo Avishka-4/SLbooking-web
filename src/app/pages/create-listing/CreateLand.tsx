@@ -6,11 +6,26 @@ import { MediaUploader } from '../../components/MediaUploader';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { TreePine, MapPin, DollarSign, ArrowLeft, Image } from 'lucide-react';
+import { TreePine, MapPin, DollarSign, ArrowLeft, Image, Loader2 } from 'lucide-react';
+import { api } from '../../lib/apiClient';
+import { toast } from 'sonner';
+
+const DISTRICTS = ['Colombo','Gampaha','Kalutara','Kandy','Matale','Nuwara Eliya','Galle','Matara','Hambantota','Anuradhapura','Polonnaruwa','Badulla','Monaragala','Ratnapura','Kegalle','Jaffna','Kilinochchi','Mannar','Vavuniya','Mullaitivu','Batticaloa','Ampara','Trincomalee','Kurunegala','Puttalam'];
+
+async function uploadFiles(files: File[]): Promise<string[]> {
+  const urls: string[] = [];
+  for (const file of files) {
+    const { uploadUrl, publicUrl } = await api.post<{ uploadUrl: string; publicUrl: string }>('/api/upload/presign', { filename: file.name, contentType: file.type, context: 'listing' });
+    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
+    urls.push(publicUrl);
+  }
+  return urls;
+}
 
 export default function CreateLand() {
   const { isLoggedIn } = useAuth();
   const router = useRouter();
+  const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -19,20 +34,30 @@ export default function CreateLand() {
     price: '',
     area: '',
     areaUnit: 'perches',
-    contactNumber: '',
     images: [] as File[],
   });
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, router]);
 
-  const districts = ['Colombo', 'Gampaha', 'Kalutara', 'Kandy', 'Matale', 'Nuwara Eliya', 'Galle', 'Matara', 'Hambantota', 'Anuradhapura', 'Polonnaruwa', 'Badulla', 'Monaragala', 'Ratnapura', 'Kegalle'];
-
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    alert('Land listing created successfully!');
-    router.push('/profile/hosted-by-me');
+    if (!formData.district) { toast.error('Please select a district'); return; }
+    setSubmitting(true);
+    try {
+      const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
+      await api.post('/api/listings', {
+        category: 'land', title: formData.title, description: formData.description,
+        price: formData.price ? parseFloat(formData.price) : null, price_unit: 'total',
+        district: formData.district, province: '', address: formData.town,
+        area_perches: formData.areaUnit === 'perches' ? parseFloat(formData.area) : parseFloat(formData.area) * 160,
+        images: imageUrls,
+      });
+      toast.success('Land listing created!');
+      router.push('/profile/hosted-by-me');
+    } catch { toast.error('Failed to create listing. Please try again.'); }
+    finally { setSubmitting(false); }
   };
 
   return (
@@ -59,7 +84,7 @@ export default function CreateLand() {
                 <label className="block text-sm font-semibold mb-2">District *</label>
                 <select required value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl bg-white">
                   <option value="">Select District</option>
-                  {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                  {DISTRICTS.map(d => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
               <div>

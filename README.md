@@ -1,103 +1,291 @@
-
 # SLbooking
 
+Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles, businesses, lifestyle services, and tutoring.
+
+---
+
 ## Tech Stack
-- **Framework**: Next.js 15 (App Router) + TypeScript
-- **Styling**: Tailwind CSS v4 + PostCSS
-- **UI Components**: shadcn/ui (Radix UI primitives), icons via `lucide-react`
-- **Forms/UX**: `react-hook-form`, `date-fns` + `react-day-picker`, `embla-carousel-react`
-- **State Management**: Context providers + `localStorage` (likes/reviews demo persistence)
-- **Backend**: Supabase (`@supabase/supabase-js` + `@supabase/ssr`) for Auth + Postgres
 
-## Run Locally
-- Install: `npm i`
-- Dev server: `npm run dev` (Next.js prints the URL, usually `http://localhost:3000/`)
+### Infrastructure
 
-## Backend (Supabase) — optional
-By default this repo is a static frontend. To enable real Auth + persistence:
-1. Create a Supabase project.
-2. Copy [.env.local.example](./.env.local.example) → `.env.local` and set:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-3. In Supabase SQL Editor, run: [supabase/setup.sql](./supabase/setup.sql)
-4. Restart dev server.
-Supabase provides: Postgres, Auth (with SSR support via `@supabase/ssr`), Storage (optional), RLS, Edge Functions (optional).
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Hosting** | Cloud VPS | Self-managed server |
+| **Web Server** | Nginx | Reverse proxy, SSL termination |
 
+### Core Applications
 
-## Hosting
-Frontend is built with Next.js; hosting options:
-- **Vercel** (recommended, native Next.js support)
-  - Build: `npm run build` | Output: `.next/`
-  - Set env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-  - Deploy via GitHub integration or CLI
-- **AWS** (Amplify, EC2, or S3 with CloudFront)
-  - Build: `npm run build` → `npm start` (for EC2) or upload `.next/` with static exports
-  - Set env vars in deployment platform
-- **Other**: Docker, DigitalOcean, Heroku, etc. (any Node.js hosting)
+| Layer | Technology | Purpose |
+|-------|-----------|---------|
+| **Web (Frontend + Backend)** | Next.js 15 | React UI + API Routes (SSR, App Router) |
+| **Mobile App** | React Native | iOS & Android *(planned)* |
+| **Language** | TypeScript | Type safety across all apps |
 
-The hosted Next.js app makes HTTPS calls to your Supabase project URL (e.g. `https://xyzcompany.supabase.co`).
+### Styling & UI
 
-## API Setup (recommended)
-There are two good paths; start with (1), add (2) when you need custom logic/caching.
+| Technology | Purpose |
+|-----------|---------|
+| **Tailwind CSS v4** | Utility-first CSS |
+| **shadcn/ui** | Accessible component primitives (Radix UI) |
+| **lucide-react** | Icon set |
 
-1) Direct Supabase APIs (recommended first)
-- Create tables (e.g. `listings`, `categories`, `messages`)
-- Enable RLS + policies (public read for browsing; restricted writes for owners)
-- Frontend reads/writes via `@supabase/supabase-js`
+### Data & Search
 
-2) Supabase Edge Functions (when you need custom endpoints)
-- Aggregated endpoints (home “featured listings”, complex joins)
-- Public browse endpoints with cache headers (CDN caching)
-- Rate limiting / validation around expensive search
-- Integrations (payments webhooks, email, etc.)
-Pattern: public browse → Edge Function; user-specific actions → Supabase client + RLS.
+| Technology | Purpose | Notes |
+|-----------|---------|-------|
+| **PostgreSQL** | Core database | All structured data — users, listings, payments, messages |
+| **Redis** | Caching | Optional — graceful fallback if unavailable |
+| **Meilisearch** | Full-text search | Fast listing search; falls back to PostgreSQL FTS |
 
+### Messaging & Storage
 
-## Redis caching (optional, faster public browse)
-Use Redis to cache **read-heavy public endpoints** (market browse, featured listings) for short TTLs.
-- Do not connect to Redis from the frontend (would expose credentials). Use Redis inside **Edge Functions** or **API Routes** (or another backend).
-- Recommended provider for edge/serverless: **Upstash Redis** (REST/HTTP).
+| Technology | Purpose | Notes |
+|-----------|---------|-------|
+| **Supabase Realtime** | Live chat | Broadcast channels only — no Supabase DB or auth used |
+| **Amazon S3** | File storage | Listing images, profile photos, documents, payment slips |
 
-Cache-aside flow (Edge Function or API Route):
-1. Build a cache key from request params
-2. Redis GET → if hit, return cached JSON
-3. If miss, query Supabase/Postgres → Redis SET with TTL (example 30–120s)
-4. Set HTTP caching when possible: `Cache-Control: public, s-maxage=60, stale-while-revalidate=300`
+### Auth & Email
 
-Secrets (store as Supabase Function secrets or Next.js env vars, not in `.env.local`):
-- `UPSTASH_REDIS_REST_URL`
-- `UPSTASH_REDIS_REST_TOKEN`
+| Technology | Purpose |
+|-----------|---------|
+| **Custom JWT** | httpOnly cookies (web) + Bearer header (mobile) |
+| **Nodemailer** | Transactional email via SMTP (Gmail, Outlook, custom) |
 
+### Payments
 
-## Roadmap (now → deployment)
-1. Freeze the UI (compare routes to Figma; fix spacing/typography/responsive)
-2. Supabase setup (tables + RLS; run [supabase/setup.sql](./supabase/setup.sql))
-3. Env vars (`NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`)
-4. Implement features (recommended order): Auth/Profile → Listings (paginated + filters) → Create listing flows → Likes → Reviews → Messages (optional realtime)
-5. Performance: indexes for filters, pagination everywhere, Edge Functions + cache headers; add Redis caching if traffic grows
-6. Deploy: Vercel (simplest), AWS, or other Node.js host + Supabase backend
+Bank transfer only — no payment gateway. Users upload a receipt photo/PDF which an admin manually verifies.
 
+---
 
-## Migration Notes (from Vite + React Router)
-- ✅ All components remain in `src/app/components/` and are reusable
-- ✅ Contexts stay in `src/app/contexts/` with no changes needed
-- ✅ Pages now live in `app/` directory following Next.js App Router structure
-- ✅ Routes automatically generated from file structure (no manual routing needed)
-- ✅ Supabase client updated to use `process.env.NEXT_PUBLIC_*` for Next.js
-- ✅ Added `middleware.ts` for Supabase SSR authentication support
-- ✅ Tailwind CSS v4 works natively with Next.js (no plugin needed)
-- ✅ shadcn/ui components are fully compatible with Next.js
-- ⚠️ Replace any `useNavigate()` with Next.js `useRouter` from `next/navigation`
-- ⚠️ Dynamic routes use `[param]` syntax instead of `:param`
+## Quick Start
 
+### 1. Install dependencies
 
-## Vercel Deployment (Quick Start)
-1. Push code to GitHub
-2. Connect repo to Vercel dashboard
-3. Add env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-4. Deploy (automatic on push)
+```bash
+npm install
+```
 
+### 2. Configure environment
 
-## Third‑Party Notices
-See [ATTRIBUTIONS.md](./ATTRIBUTIONS.md) for required third-party attributions (shadcn/ui and Unsplash).
-  
+Fill in `.env.local` — see the **Environment Variables** section below.
+
+### 3. Run database migrations
+
+```bash
+npm run migrate
+```
+
+### 4. Seed admin account and ad packages
+
+```bash
+npm run seed
+```
+
+Creates the admin user (`ADMIN_EMAIL` / `ADMIN_PASSWORD`) and 6 default ad packages.
+
+### 5. Start the dev server
+
+```bash
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## Commands
+
+| Command | Description |
+|---------|-------------|
+| `npm run dev` | Start dev server (port 3000) |
+| `npm run build` | Build for production |
+| `npm start` | Start production server |
+| `npm run migrate` | Apply pending database migrations |
+| `npm run seed` | Seed admin user + ad packages |
+| `npm run lint` | Run ESLint |
+
+---
+
+## Environment Variables
+
+All variables live in `.env.local`.
+
+### App
+
+```env
+NEXT_PUBLIC_DEV_MOCK=false         # true = use localStorage mocks, skip real API
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+PORT=3000
+```
+
+### Google Maps *(optional)*
+
+```env
+NEXT_PUBLIC_GOOGLE_MAPS_KEY=       # Maps JavaScript API + Maps Embed API
+```
+
+### PostgreSQL
+
+```env
+DATABASE_URL=postgresql://postgres:password@localhost:5432/slbooking
+```
+
+### Redis *(optional)*
+
+```env
+REDIS_URL=redis://localhost:6379
+```
+
+### Meilisearch *(optional)*
+
+```env
+MEILISEARCH_HOST=http://localhost:7700
+MEILISEARCH_API_KEY=your_meilisearch_master_key
+```
+
+### Amazon S3
+
+```env
+AWS_REGION=ap-south-1
+AWS_ACCESS_KEY_ID=
+AWS_SECRET_ACCESS_KEY=
+AWS_S3_BUCKET=slbooking-uploads
+```
+
+### JWT
+
+```env
+JWT_SECRET=     # Minimum 32 chars — generate: openssl rand -base64 32
+```
+
+### Email / SMTP
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=your-email@gmail.com
+SMTP_PASS=your-16-char-app-password
+SMTP_FROM=noreply@slbooking.com
+```
+
+**Gmail setup:** Enable 2FA → Google Account → Security → App Passwords → generate one for "Mail".
+
+### Supabase Realtime *(messaging)*
+
+```env
+NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
+```
+
+**Supabase setup:**
+1. Create a free project at [supabase.com](https://supabase.com)
+2. Go to **Project Settings → API**
+3. Copy **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
+4. Copy **anon public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
+5. Enable **Realtime** in the Supabase dashboard *(Database → Replication or Realtime tab)*
+
+> No tables, auth, or database configuration on Supabase is needed. Only Realtime Broadcast channels are used.
+
+### Admin seed
+
+```env
+ADMIN_EMAIL=admin@slbooking.com
+ADMIN_PASSWORD=change-me-in-production
+```
+
+---
+
+## Payment Flow
+
+1. User selects a package on the ad pricing page
+2. User is directed to `/ad-payment` — bank transfer details are shown
+3. User uploads a receipt photo/PDF of their bank transfer
+4. Receipt is stored in S3; payment record created with `status = pending_verification`
+5. Admin opens the dashboard → **Payments** tab → clicks **Verify**
+6. Listing activates with expiry from the package duration
+
+---
+
+## Project Structure
+
+```
+├── app/api/                   # Next.js API routes (backend)
+│   ├── auth/                  # register, login, logout, refresh, reset-password, me
+│   ├── users/                 # profile get/update
+│   ├── listings/              # CRUD for all 6 listing categories
+│   ├── conversations/         # chat conversation list + messages
+│   ├── payments/              # payment records
+│   ├── admin/                 # listings, users, payments, stats
+│   ├── likes/                 # saved listings
+│   ├── reviews/               # listing reviews
+│   ├── search/                # Meilisearch + PG FTS
+│   ├── packages/              # ad packages
+│   └── upload/presign/        # S3 presigned upload URLs
+├── src/app/
+│   ├── components/            # Shared UI components
+│   ├── contexts/              # AuthContext, AdminContext
+│   ├── lib/
+│   │   ├── db.ts              # PostgreSQL pool
+│   │   ├── redis.ts           # Redis client
+│   │   ├── search.ts          # Meilisearch client
+│   │   ├── s3.ts              # S3 presigned uploads
+│   │   ├── jwt.ts             # JWT sign/verify (jose)
+│   │   ├── tokens.ts          # Refresh token utilities
+│   │   ├── auth.ts            # getAuth() — cookie + Bearer header
+│   │   ├── supabaseRealtime.ts # Supabase client (Realtime only)
+│   │   └── apiClient.ts       # Frontend HTTP fetch wrapper
+│   └── pages/                 # Page components
+├── migrations/                # SQL migration files
+├── scripts/                   # migrate.ts, seed.ts
+├── docs/                      # Architecture, API, Database, Setup docs
+└── middleware.ts              # JWT route protection
+```
+
+---
+
+## Listing Categories
+
+| Category | Description |
+|----------|-------------|
+| Rental | Houses, apartments, rooms |
+| Land | Land plots for sale or lease |
+| Vehicle | Cars, bikes, vans |
+| Business | Business listings and services |
+| Lifestyle | Events, experiences, services |
+| Tutoring | Teachers and tutors |
+
+All 25 Sri Lanka districts are supported with province grouping.
+
+---
+
+## Development Modes
+
+**Mock mode** — no backend needed:
+```env
+NEXT_PUBLIC_DEV_MOCK=true
+```
+All API calls use `localStorage` mock data. Useful for UI-only development.
+
+**Real backend mode:**
+```env
+NEXT_PUBLIC_DEV_MOCK=false
+```
+Requires PostgreSQL + credentials in `.env.local`.
+
+---
+
+## Deployment
+
+See [docs/SETUP.md](docs/SETUP.md) for Nginx, SSL (Let's Encrypt), PM2, and CI/CD setup.
+
+---
+
+## Documentation
+
+| Doc | Description |
+|-----|-------------|
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture and data flows |
+| [docs/DATABASE.md](docs/DATABASE.md) | Full PostgreSQL schema reference |
+| [docs/API.md](docs/API.md) | All REST API endpoints |
+| [docs/SETUP.md](docs/SETUP.md) | VPS deployment guide |
+| [ROADMAP.md](ROADMAP.md) | Feature roadmap and progress tracker |

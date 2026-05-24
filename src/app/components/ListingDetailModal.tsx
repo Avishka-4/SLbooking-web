@@ -1,5 +1,6 @@
-import { X, MapPin, DollarSign, Star, Users, Home, Calendar, Wifi, Car, Building2, GraduationCap, Briefcase, LandPlot, Heart, Share2, MessageCircle, CheckCircle, Clock, Award, Phone, Mail, User, ExternalLink, Navigation, ChevronLeft, ChevronRight, Play, Image as ImageIcon } from 'lucide-react';
+import { X, MapPin, DollarSign, Star, Users, Home, Calendar, Wifi, Car, Building2, GraduationCap, Briefcase, LandPlot, Heart, Share2, MessageCircle, CheckCircle, Clock, Award, Phone, Mail, User, Navigation, ChevronLeft, ChevronRight, Play, Image as ImageIcon } from 'lucide-react';
 import { useState } from 'react';
+import { MapEmbed } from './MapEmbed';
 
 interface ListingDetail {
   id?: string | number;
@@ -755,15 +756,17 @@ export function ListingDetailModal({ isOpen, onClose, listing, listingType }: Li
 
             {/* Location Information */}
             {(listing.district || listing.location) && (
-              <div className="bg-blue-50 rounded-xl p-4">
+              <div>
                 <h3 className="text-lg font-bold text-gray-900 mb-3 flex items-center gap-2">
                   <MapPin className="h-5 w-5 text-blue-600" />
                   Location
                 </h3>
-                <div className="space-y-1">
-                  <p className="text-gray-700">{listing.location}</p>
-                  {listing.district && <p className="text-gray-600 text-sm">District: {listing.district}</p>}
-                </div>
+                {listing.district && (
+                  <p className="text-gray-600 text-sm mb-3">
+                    {listing.location}{listing.district ? ` · ${listing.district} District` : ''}
+                  </p>
+                )}
+                <MapEmbed location={listing.location} district={listing.district} height={260} />
               </div>
             )}
           </div>

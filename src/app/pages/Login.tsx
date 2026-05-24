@@ -1,5 +1,7 @@
 'use client'
 
+'use client'
+
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -147,7 +149,7 @@ export default function Login() {
 
               {mode === 'login' && (
                 <div className="text-right">
-                  <Link to="/forgot-password" className="text-sm text-primary hover:text-accent transition-colors">
+                  <Link href="/forgot-password" className="text-sm text-primary hover:text-accent transition-colors">
                     Forgot password?
                   </Link>
                 </div>
@@ -202,8 +204,8 @@ export default function Login() {
 
           <p className="text-center text-xs text-muted-foreground mt-6">
             By continuing, you agree to our{' '}
-            <Link to="/" className="text-primary hover:underline">Terms of Service</Link> and{' '}
-            <Link to="/" className="text-primary hover:underline">Privacy Policy</Link>
+            <Link href="/" className="text-primary hover:underline">Terms of Service</Link> and{' '}
+            <Link href="/" className="text-primary hover:underline">Privacy Policy</Link>
           </p>
         </div>
       </div>

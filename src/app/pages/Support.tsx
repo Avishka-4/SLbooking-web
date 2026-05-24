@@ -4,6 +4,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { HelpCircle, Shield, FileText, ChevronDown, DollarSign, RotateCcw, XCircle, Ticket } from 'lucide-react';
 import { useState } from 'react';
+import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_HOURS } from '../lib/config';
 
 export default function Support() {
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -38,7 +39,7 @@ export default function Support() {
     },
     {
       question: 'How do I contact customer support?',
-      answer: 'You can reach us via email at support@slbooking.lk, call us at +94 11 234 5678, or use the contact form in the footer. Our support team is available Monday to Friday, 9 AM to 6 PM.'
+      answer: `You can reach us via email at ${SUPPORT_EMAIL}, call us at ${SUPPORT_PHONE}, or use the contact form in the footer. Our support team is available ${SUPPORT_HOURS}.`
     },
     {
       question: 'Are the listings verified?',
