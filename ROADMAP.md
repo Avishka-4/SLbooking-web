@@ -130,7 +130,7 @@ This document tracks pending work, priority, and status across all layers of the
 | 9.1 | Configure Nginx reverse proxy (port 3000 + 3001) | 🔴 | ⏳ | Documented in architecture |
 | 9.2 | SSL certificate via Let's Encrypt / Certbot | 🔴 | ⏳ | |
 | 9.3 | Environment variable management (`.env.production`) | 🔴 | ✅ | `.env.production` created with all production placeholders; covered by `.gitignore` |
-| 9.4 | CI/CD pipeline (GitHub Actions — build, test, deploy) | 🟡 | ⏳ | |
+| 9.4 | CI/CD pipeline (GitHub Actions — build, test, deploy) | 🟡 | ✅ | `.github/workflows/ci.yml` (type-check + lint + build on every push/PR); `.github/workflows/deploy.yml` (SSH deploy to VPS via PM2 on main merge) |
 | 9.5 | PgBouncer connection pooling for PostgreSQL | 🟡 | ⏳ | Recommended in architecture docs |
 | 9.6 | Local dev environment via Docker Compose | 🔴 | ✅ | `docker-compose.yml` runs PostgreSQL 16 + Redis 7 + Meilisearch v1.7; `npm run migrate` seeds schema |
 | 9.7 | Redis + Meilisearch setup on VPS (production) | 🟡 | ⏳ | Will use `docker-compose.prod.yml` with no exposed DB ports + Nginx in front |
