@@ -20,6 +20,7 @@ export async function GET(
 
     const { searchParams } = new URL(request.url);
     const before = searchParams.get('before');
+    const since = searchParams.get('since'); // ISO timestamp — returns only messages newer than this
     const limit = Math.min(100, parseInt(searchParams.get('limit') ?? '50', 10));
 
     const { rows } = await db.query(
@@ -28,9 +29,10 @@ export async function GET(
        LEFT JOIN profiles p ON p.id = m.sender_id
        WHERE m.conversation_id = $1
        ${before ? 'AND m.created_at < $3' : ''}
+       ${since  ? 'AND m.created_at > $3' : ''}
        ORDER BY m.created_at DESC
        LIMIT $2`,
-      before ? [params.id, limit, before] : [params.id, limit],
+      (before || since) ? [params.id, limit, before ?? since] : [params.id, limit],
     );
 
     // Mark messages from other user as read

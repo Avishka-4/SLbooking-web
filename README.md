@@ -10,15 +10,20 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
-| **Hosting** | Cloud VPS | Self-managed server |
-| **Web Server** | Nginx | Reverse proxy, SSL termination |
+| **Hosting** | Vercel | Next.js hosting, auto-deploy from GitHub |
+| **Database** | Neon (PostgreSQL 16) | Managed serverless PostgreSQL |
+| **Cache** | Upstash (Redis) | Serverless Redis — optional, graceful fallback |
+| **Search** | Meilisearch Cloud | Managed full-text search |
+| **Storage** | Amazon S3 | Images, documents, payment slips |
+| **Email** | AWS SES | Transactional emails |
+| **CI/CD** | GitHub Actions | Build check on every push; Vercel deploys on main |
 
 ### Core Applications
 
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | **Web (Frontend + Backend)** | Next.js 15 | React UI + API Routes (SSR, App Router) |
-| **Mobile App** | React Native | iOS & Android *(planned)* |
+| **Mobile App** | React Native | iOS & Android *(planned — Phase 10)* |
 | **Language** | TypeScript | Type safety across all apps |
 
 ### Styling & UI
@@ -41,7 +46,7 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 
 | Technology | Purpose | Notes |
 |-----------|---------|-------|
-| **Supabase Realtime** | Live chat | Broadcast channels only — no Supabase DB or auth used |
+| **REST polling** | Live chat | Frontend polls `/api/conversations/[id]/messages?since=` every 4 s — no WebSocket or third-party required |
 | **Amazon S3** | File storage | Listing images, profile photos, documents, payment slips |
 
 ### Auth & Email
@@ -49,7 +54,7 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 | Technology | Purpose |
 |-----------|---------|
 | **Custom JWT** | httpOnly cookies (web) + Bearer header (mobile) |
-| **Nodemailer** | Transactional email via SMTP (Gmail, Outlook, custom) |
+| **AWS SES** | Transactional email (password reset, notifications) |
 
 ### Payments
 
@@ -67,7 +72,7 @@ npm install
 
 ### 2. Configure environment
 
-Fill in `.env.local` — see the **Environment Variables** section below.
+Copy and fill in `.env.local` — see the **Environment Variables** section below.
 
 ### 3. Run database migrations
 
@@ -102,26 +107,26 @@ Open [http://localhost:3000](http://localhost:3000).
 | `npm start` | Start production server |
 | `npm run migrate` | Apply pending database migrations |
 | `npm run seed` | Seed admin user + ad packages |
-| `npm run lint` | Run ESLint |
 
 ---
 
 ## Environment Variables
 
-All variables live in `.env.local`.
+All variables live in `.env.local` for development.  
+Production values are set in **Vercel → project → Settings → Environment Variables**.
 
 ### App
 
 ```env
 NEXT_PUBLIC_DEV_MOCK=false         # true = use localStorage mocks, skip real API
 NEXT_PUBLIC_APP_URL=http://localhost:3000
-PORT=3000
-```
-
-### Google Maps *(optional)*
-
-```env
-NEXT_PUBLIC_GOOGLE_MAPS_KEY=       # Maps JavaScript API + Maps Embed API
+NEXT_PUBLIC_API_URL=http://localhost:3000
+NEXT_PUBLIC_SUPPORT_EMAIL=support@slbooking.lk
+NEXT_PUBLIC_SUPPORT_PHONE=+94XXXXXXXXX
+NEXT_PUBLIC_SUPPORT_ADDRESS=Colombo, Sri Lanka
+NEXT_PUBLIC_SOCIAL_FACEBOOK=https://facebook.com/slbooking
+NEXT_PUBLIC_SOCIAL_INSTAGRAM=https://instagram.com/slbooking
+NEXT_PUBLIC_SOCIAL_TWITTER=https://twitter.com/slbooking
 ```
 
 ### PostgreSQL
@@ -130,11 +135,15 @@ NEXT_PUBLIC_GOOGLE_MAPS_KEY=       # Maps JavaScript API + Maps Embed API
 DATABASE_URL=postgresql://postgres:password@localhost:5432/slbooking
 ```
 
+> Production: use the connection string from [Neon](https://neon.tech).
+
 ### Redis *(optional)*
 
 ```env
 REDIS_URL=redis://localhost:6379
 ```
+
+> Production: use the connection string from [Upstash](https://upstash.com).
 
 ### Meilisearch *(optional)*
 
@@ -142,6 +151,8 @@ REDIS_URL=redis://localhost:6379
 MEILISEARCH_HOST=http://localhost:7700
 MEILISEARCH_API_KEY=your_meilisearch_master_key
 ```
+
+> Production: use credentials from [Meilisearch Cloud](https://cloud.meilisearch.com).
 
 ### Amazon S3
 
@@ -152,45 +163,38 @@ AWS_SECRET_ACCESS_KEY=
 AWS_S3_BUCKET=slbooking-uploads
 ```
 
+### AWS SES *(email)*
+
+```env
+SES_REGION=ap-south-1
+SES_FROM_EMAIL=noreply@slbooking.lk
+```
+
+> Uses the same `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` as S3.
+
 ### JWT
 
 ```env
 JWT_SECRET=     # Minimum 32 chars — generate: openssl rand -base64 32
 ```
 
-### Email / SMTP
-
-```env
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=587
-SMTP_USER=your-email@gmail.com
-SMTP_PASS=your-16-char-app-password
-SMTP_FROM=noreply@slbooking.com
-```
-
-**Gmail setup:** Enable 2FA → Google Account → Security → App Passwords → generate one for "Mail".
-
-### Supabase Realtime *(messaging)*
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://your-project-id.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your-supabase-anon-key
-```
-
-**Supabase setup:**
-1. Create a free project at [supabase.com](https://supabase.com)
-2. Go to **Project Settings → API**
-3. Copy **Project URL** → `NEXT_PUBLIC_SUPABASE_URL`
-4. Copy **anon public** key → `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-5. Enable **Realtime** in the Supabase dashboard *(Database → Replication or Realtime tab)*
-
-> No tables, auth, or database configuration on Supabase is needed. Only Realtime Broadcast channels are used.
-
 ### Admin seed
 
 ```env
 ADMIN_EMAIL=admin@slbooking.com
 ADMIN_PASSWORD=change-me-in-production
+```
+
+---
+
+## Local Development with Docker
+
+Run PostgreSQL, Redis, and Meilisearch locally via Docker Compose:
+
+```bash
+docker compose up -d   # starts PostgreSQL 16 + Redis 7 + Meilisearch v1.7
+npm run migrate        # apply schema
+npm run dev
 ```
 
 ---
@@ -209,11 +213,14 @@ ADMIN_PASSWORD=change-me-in-production
 ## Project Structure
 
 ```
+├── .github/workflows/
+│   ├── ci.yml                 # Type-check + build on every push/PR
+│   └── deploy.yml             # Triggers Vercel deploy after CI passes on main
 ├── app/api/                   # Next.js API routes (backend)
 │   ├── auth/                  # register, login, logout, refresh, reset-password, me
 │   ├── users/                 # profile get/update
 │   ├── listings/              # CRUD for all 6 listing categories
-│   ├── conversations/         # chat conversation list + messages
+│   ├── conversations/         # chat conversation list + messages (REST polling)
 │   ├── payments/              # payment records
 │   ├── admin/                 # listings, users, payments, stats
 │   ├── likes/                 # saved listings
@@ -226,18 +233,18 @@ ADMIN_PASSWORD=change-me-in-production
 │   ├── contexts/              # AuthContext, AdminContext
 │   ├── lib/
 │   │   ├── db.ts              # PostgreSQL pool
-│   │   ├── redis.ts           # Redis client
+│   │   ├── redis.ts           # Redis client (optional)
 │   │   ├── search.ts          # Meilisearch client
 │   │   ├── s3.ts              # S3 presigned uploads
 │   │   ├── jwt.ts             # JWT sign/verify (jose)
 │   │   ├── tokens.ts          # Refresh token utilities
 │   │   ├── auth.ts            # getAuth() — cookie + Bearer header
-│   │   ├── supabaseRealtime.ts # Supabase client (Realtime only)
 │   │   └── apiClient.ts       # Frontend HTTP fetch wrapper
 │   └── pages/                 # Page components
 ├── migrations/                # SQL migration files
 ├── scripts/                   # migrate.ts, seed.ts
 ├── docs/                      # Architecture, API, Database, Setup docs
+├── docker-compose.yml         # Local dev: PostgreSQL + Redis + Meilisearch
 └── middleware.ts              # JWT route protection
 ```
 
@@ -270,13 +277,13 @@ All API calls use `localStorage` mock data. Useful for UI-only development.
 ```env
 NEXT_PUBLIC_DEV_MOCK=false
 ```
-Requires PostgreSQL + credentials in `.env.local`.
+Requires PostgreSQL + credentials in `.env.local`. Use Docker Compose for local services.
 
 ---
 
 ## Deployment
 
-See [docs/SETUP.md](docs/SETUP.md) for Nginx, SSL (Let's Encrypt), PM2, and CI/CD setup.
+See [HOSTING.md](HOSTING.md) for the full hosting plan — Vercel + AWS services, managed database setup, CI/CD, cost estimates, and scale-up path.
 
 ---
 
@@ -284,8 +291,9 @@ See [docs/SETUP.md](docs/SETUP.md) for Nginx, SSL (Let's Encrypt), PM2, and CI/C
 
 | Doc | Description |
 |-----|-------------|
+| [HOSTING.md](HOSTING.md) | Hosting plan — Vercel + AWS, managed services, CI/CD |
+| [ROADMAP.md](ROADMAP.md) | Feature roadmap and progress tracker |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | System architecture and data flows |
 | [docs/DATABASE.md](docs/DATABASE.md) | Full PostgreSQL schema reference |
 | [docs/API.md](docs/API.md) | All REST API endpoints |
-| [docs/SETUP.md](docs/SETUP.md) | VPS deployment guide |
-| [ROADMAP.md](ROADMAP.md) | Feature roadmap and progress tracker |
+| [docs/SETUP.md](docs/SETUP.md) | Local development setup guide |

@@ -7,8 +7,6 @@ import { Search, Send, MoreVertical, Info, Paperclip, ArrowLeft, Loader2 } from 
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../lib/apiClient';
 import Link from 'next/link';
-import { supabaseRt } from '../lib/supabaseRealtime';
-import type { RealtimeChannel } from '@supabase/supabase-js';
 
 interface Conversation {
   id: string;
@@ -63,7 +61,8 @@ export default function Messages() {
   const [sending, setSending] = useState(false);
   const [searchQ, setSearchQ] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const channelRef = useRef<RealtimeChannel | null>(null);
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastMessageAtRef = useRef<string | null>(null);
 
   // Load conversation list from PostgreSQL
   const loadConversations = useCallback(async () => {
@@ -77,53 +76,66 @@ export default function Messages() {
     }
   }, []);
 
-  // Load historical messages from PostgreSQL, then subscribe to Supabase Realtime
-  const openConversation = useCallback(async (convId: string) => {
-    // Unsubscribe from previous channel
-    if (channelRef.current) {
-      supabaseRt.removeChannel(channelRef.current);
-      channelRef.current = null;
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) {
+      clearInterval(pollRef.current);
+      pollRef.current = null;
     }
+  }, []);
 
+  const openConversation = useCallback(async (convId: string) => {
+    stopPolling();
     setLoadingMsgs(true);
     setMessages([]);
+    lastMessageAtRef.current = null;
 
-    // 1. Load history from PostgreSQL
+    // Load history from PostgreSQL
     try {
       const res = await api.get<{ data: Message[] }>(`/api/conversations/${convId}/messages`);
       setMessages(res.data);
+      if (res.data.length > 0) {
+        lastMessageAtRef.current = res.data[res.data.length - 1].created_at;
+      }
     } catch {
       // silently handle
     } finally {
       setLoadingMsgs(false);
     }
 
-    // 2. Subscribe to Supabase Realtime for new messages
-    channelRef.current = supabaseRt
-      .channel(`conversation:${convId}`)
-      .on<Message>('broadcast', { event: 'new_message' }, ({ payload }) => {
-        setMessages((prev) => {
-          // Avoid duplicates (sender already appended optimistically)
-          if (prev.some((m) => m.id === payload.id)) return prev;
-          return [...prev, payload];
-        });
-        setConversations((prev) =>
-          prev.map((c) =>
-            c.id === convId
-              ? { ...c, last_message: payload.body, last_message_at: payload.created_at }
-              : c,
-          ),
-        );
-      })
-      .subscribe();
-  }, []);
+    // Poll for new messages every 4 seconds
+    pollRef.current = setInterval(async () => {
+      try {
+        const since = lastMessageAtRef.current;
+        const url = since
+          ? `/api/conversations/${convId}/messages?since=${encodeURIComponent(since)}`
+          : `/api/conversations/${convId}/messages`;
+        const res = await api.get<{ data: Message[] }>(url);
+        if (res.data.length > 0) {
+          setMessages((prev) => {
+            const existingIds = new Set(prev.map((m) => m.id));
+            const fresh = res.data.filter((m) => !existingIds.has(m.id));
+            if (fresh.length === 0) return prev;
+            lastMessageAtRef.current = fresh[fresh.length - 1].created_at;
+            setConversations((prevC) =>
+              prevC.map((c) =>
+                c.id === convId
+                  ? { ...c, last_message: fresh[fresh.length - 1].body, last_message_at: fresh[fresh.length - 1].created_at }
+                  : c,
+              ),
+            );
+            return [...prev, ...fresh];
+          });
+        }
+      } catch {
+        // silently handle — polling will retry
+      }
+    }, 4000);
+  }, [stopPolling]);
 
   // Cleanup on unmount
   useEffect(() => {
-    return () => {
-      if (channelRef.current) supabaseRt.removeChannel(channelRef.current);
-    };
-  }, []);
+    return () => stopPolling();
+  }, [stopPolling]);
 
   useEffect(() => {
     if (isLoggedIn) loadConversations();
@@ -153,6 +165,7 @@ export default function Messages() {
       const msg = await api.post<Message>(`/api/conversations/${selectedConvId}/messages`, { body });
 
       // Append locally (sender sees it immediately)
+      lastMessageAtRef.current = msg.created_at;
       setMessages((prev) => [...prev, msg]);
       setConversations((prev) =>
         prev.map((c) =>
@@ -162,12 +175,6 @@ export default function Messages() {
         ),
       );
 
-      // Broadcast to the other participant via Supabase Realtime
-      channelRef.current?.send({
-        type: 'broadcast',
-        event: 'new_message',
-        payload: msg,
-      });
     } catch {
       setNewMessage(body); // Restore on error
     } finally {

@@ -1,44 +1,29 @@
 name: Deploy
 
 on:
-  # Only deploy when the CI workflow passes on main
   workflow_run:
     workflows: [CI]
     types: [completed]
     branches: [main]
-  # Also allow a one-click manual deploy from the GitHub Actions UI
   workflow_dispatch:
 
 jobs:
   deploy:
-    name: Deploy to VPS
+    name: Trigger Amplify deployment
     runs-on: ubuntu-latest
-    # For workflow_run triggers, skip if CI failed
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
 
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.0
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
         with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USER }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          script: |
-            set -e
-            cd ${{ secrets.DEPLOY_PATH }}
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: ${{ secrets.AWS_REGION }}
 
-            echo "==> Pulling latest code"
-            git pull origin main
-
-            echo "==> Installing dependencies"
-            npm ci
-
-            echo "==> Building"
-            npm run build
-
-            echo "==> Restarting app (PM2)"
-            pm2 reload slbooking --update-env 2>/dev/null || \
-              pm2 start npm --name "slbooking" -- start
-
-            echo "==> Done"
+      - name: Trigger Amplify build
+        run: |
+          aws amplify start-job \
+            --app-id ${{ secrets.AMPLIFY_APP_ID }} \
+            --branch-name main \
+            --job-type RELEASE

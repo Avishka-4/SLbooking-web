@@ -5,11 +5,8 @@
 | Tool | Version | Install |
 |------|---------|---------|
 | Node.js | 20+ | https://nodejs.org |
-| pnpm | 9+ | `npm i -g pnpm` |
-| PostgreSQL | 16+ | https://postgresql.org |
-| Redis | 7+ | https://redis.io |
-| Meilisearch | 1.x | https://meilisearch.com |
-| Docker (optional) | 24+ | Easiest way to run Postgres + Redis + Meilisearch |
+| npm | 10+ | Included with Node.js |
+| Docker (optional) | 24+ | Easiest way to run Postgres + Redis + Meilisearch locally |
 
 ---
 
@@ -17,84 +14,53 @@
 
 ```bash
 # 1. Clone the repo
-git clone https://github.com/your-org/slbooking.git
+git clone https://github.com/Avishka-4/slbooking.git
 cd slbooking
 
 # 2. Install dependencies
-pnpm install
+npm install
 
 # 3. Start the dev server
-pnpm dev
+npm run dev
 ```
 
-`NEXT_PUBLIC_DEV_MOCK=true` is set in `.env.local` by default.  
+Set `NEXT_PUBLIC_DEV_MOCK=true` in `.env.local`.  
 All API calls return local mock data — no PostgreSQL, Redis, or Meilisearch needed.
 
 ---
 
-## Full Stack Setup
+## Full Stack Setup (Real Backend)
 
 ### 1. Run services with Docker
 
-```yaml
-# docker-compose.yml  (create this in the repo root)
-version: '3.9'
-services:
-  postgres:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_DB: slbooking
-      POSTGRES_USER: slb
-      POSTGRES_PASSWORD: slbpass
-    ports:
-      - "5432:5432"
-    volumes:
-      - pg_data:/var/lib/postgresql/data
-
-  redis:
-    image: redis:7-alpine
-    ports:
-      - "6379:6379"
-
-  meilisearch:
-    image: getmeili/meilisearch:v1.9
-    environment:
-      MEILI_MASTER_KEY: local_master_key
-    ports:
-      - "7700:7700"
-    volumes:
-      - meili_data:/meili_data
-
-volumes:
-  pg_data:
-  meili_data:
-```
+The repo includes a `docker-compose.yml` that starts all local services:
 
 ```bash
-docker-compose up -d
+docker compose up -d
 ```
+
+This starts:
+- **PostgreSQL 16** on port `5432`
+- **Redis 7** on port `6379`
+- **Meilisearch v1.7** on port `7700`
 
 ---
 
 ### 2. Configure environment
 
-Copy `.env.local` and fill in real values:
-
-```bash
-cp .env.local .env.local.full
-```
-
-Edit `.env.local.full`:
+Create `.env.local` in the project root:
 
 ```env
 NEXT_PUBLIC_DEV_MOCK=false
+NEXT_PUBLIC_APP_URL=http://localhost:3000
+NEXT_PUBLIC_API_URL=http://localhost:3000
 
-DATABASE_URL=postgresql://slb:slbpass@localhost:5432/slbooking
+DATABASE_URL=postgresql://postgres:password@localhost:5432/slbooking
 
 REDIS_URL=redis://localhost:6379
 
 MEILISEARCH_HOST=http://localhost:7700
-MEILISEARCH_API_KEY=local_master_key
+MEILISEARCH_API_KEY=your_meilisearch_master_key
 
 AWS_REGION=ap-south-1
 AWS_ACCESS_KEY_ID=your_key
@@ -103,12 +69,8 @@ AWS_S3_BUCKET=slbooking-uploads
 
 JWT_SECRET=replace_with_32_plus_char_random_string
 
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-```
-
-Then:
-```bash
-cp .env.local.full .env.local
+ADMIN_EMAIL=admin@slbooking.com
+ADMIN_PASSWORD=change-me
 ```
 
 ---
@@ -116,75 +78,32 @@ cp .env.local.full .env.local
 ### 3. Run database migrations
 
 ```bash
-# Apply schema (run the SQL in docs/DATABASE.md, or use your migration tool)
-psql $DATABASE_URL -f migrations/001_initial_schema.sql
+npm run migrate
 ```
 
-> Migrations live in `migrations/` using plain SQL files named `NNN_description.sql`.  
-> Run them in order. A simple migration runner script is at `scripts/migrate.ts`.
+Applies all SQL files in `migrations/` in order.
 
 ---
 
-### 4. Seed test data (optional)
+### 4. Seed admin user and ad packages
 
 ```bash
-pnpm seed
+npm run seed
 ```
 
 Creates:
-- 2 test users: `user@test.com / password123` and `admin@test.com / password123`
-- 30 sample listings across all categories and districts
+- Admin user: `ADMIN_EMAIL` / `ADMIN_PASSWORD`
+- 6 default ad packages
 
 ---
 
-### 5. Start everything
+### 5. Start the dev server
 
 ```bash
-# Terminal 1 — Next.js web app
-pnpm dev
-
-# Terminal 2 — Socket.IO server (once implemented)
-pnpm dev:socket
+npm run dev
 ```
 
 App runs at **http://localhost:3000**.
-
----
-
-## Project Structure
-
-```
-.
-├── app/                        # Next.js 15 App Router pages
-│   ├── (auth)/                 # Auth route group (login, register)
-│   ├── (marketing)/            # Public pages (home, market, services)
-│   ├── profile/                # Protected profile pages
-│   ├── admin/                  # Admin dashboard
-│   └── api/                    # API Routes (backend)
-│       ├── auth/
-│       ├── listings/
-│       ├── search/
-│       ├── messages/
-│       ├── payments/
-│       └── upload/
-├── src/app/
-│   ├── components/             # Shared React components
-│   ├── contexts/               # React Context providers
-│   ├── hooks/                  # Custom hooks
-│   ├── lib/
-│   │   └── apiClient.ts        # HTTP client (fetch wrapper)
-│   └── utils/                  # Helpers (districts, formatting)
-├── docs/                       # Developer documentation
-│   ├── ARCHITECTURE.md
-│   ├── DATABASE.md
-│   ├── API.md
-│   └── SETUP.md
-├── migrations/                 # SQL migration files
-├── public/                     # Static assets
-├── middleware.ts               # Next.js middleware (JWT check)
-├── .env.local                  # Environment variables
-└── package.json
-```
 
 ---
 
@@ -192,82 +111,50 @@ App runs at **http://localhost:3000**.
 
 | Command | Description |
 |---------|-------------|
-| `pnpm dev` | Start Next.js dev server |
-| `pnpm build` | Production build |
-| `pnpm start` | Start production server |
-| `pnpm lint` | ESLint |
-| `pnpm seed` | Seed test data |
-| `pnpm test` | Run Playwright e2e tests |
+| `npm run dev` | Start Next.js dev server |
+| `npm run build` | Production build |
+| `npm start` | Start production server |
+| `npm run migrate` | Apply pending database migrations |
+| `npm run seed` | Seed admin user + ad packages |
 
 ---
 
-## VPS Production Deployment
+## Project Structure
 
-### Nginx config
-
-```nginx
-server {
-    listen 80;
-    server_name slbooking.lk www.slbooking.lk;
-    return 301 https://$host$request_uri;
-}
-
-server {
-    listen 443 ssl http2;
-    server_name slbooking.lk www.slbooking.lk;
-
-    ssl_certificate     /etc/letsencrypt/live/slbooking.lk/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/slbooking.lk/privkey.pem;
-
-    # Static Next.js assets — served directly, no proxying
-    location /_next/static/ {
-        alias /var/www/slbooking/.next/static/;
-        expires 1y;
-        add_header Cache-Control "public, immutable";
-    }
-
-    # Socket.IO
-    location /socket.io/ {
-        proxy_pass         http://localhost:3001;
-        proxy_http_version 1.1;
-        proxy_set_header   Upgrade $http_upgrade;
-        proxy_set_header   Connection "upgrade";
-        proxy_set_header   Host $host;
-    }
-
-    # Next.js app
-    location / {
-        proxy_pass         http://localhost:3000;
-        proxy_http_version 1.1;
-        proxy_set_header   Host $host;
-        proxy_set_header   X-Real-IP $remote_addr;
-        proxy_set_header   X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header   X-Forwarded-Proto https;
-    }
-}
 ```
-
-### PM2 process manager
-
-```bash
-# Install PM2
-npm i -g pm2
-
-# Start Next.js
-pm2 start "pnpm start" --name slbooking-web
-
-# Start Socket.IO server
-pm2 start "node dist/socket.js" --name slbooking-socket
-
-# Save process list and enable auto-restart on reboot
-pm2 save
-pm2 startup
-```
-
-### SSL (Let's Encrypt)
-
-```bash
-certbot --nginx -d slbooking.lk -d www.slbooking.lk
+├── .github/workflows/
+│   ├── ci.yml                 # Build check — runs on every push
+│   └── deploy.yml             # Triggers Vercel deploy after CI passes on main
+├── app/api/                   # Next.js API routes (backend)
+│   ├── auth/                  # register, login, logout, refresh, me
+│   ├── users/                 # profile get/update
+│   ├── listings/              # CRUD — all 6 categories
+│   ├── conversations/         # chat list + messages (REST polling)
+│   ├── payments/              # payment records
+│   ├── admin/                 # admin endpoints
+│   ├── likes/                 # saved listings
+│   ├── reviews/               # listing reviews
+│   ├── search/                # Meilisearch + PG FTS fallback
+│   ├── packages/              # ad packages
+│   └── upload/presign/        # S3 presigned PUT URLs
+├── src/app/
+│   ├── components/            # Shared UI components
+│   ├── contexts/              # AuthContext, AdminContext
+│   ├── lib/
+│   │   ├── db.ts              # PostgreSQL pool
+│   │   ├── redis.ts           # Redis client (optional)
+│   │   ├── search.ts          # Meilisearch client
+│   │   ├── s3.ts              # S3 presigned uploads
+│   │   ├── jwt.ts             # JWT sign/verify (jose)
+│   │   ├── tokens.ts          # Refresh token utilities
+│   │   ├── auth.ts            # getAuth() helper
+│   │   └── apiClient.ts       # Frontend fetch wrapper
+│   └── pages/                 # Page components
+├── migrations/                # SQL migration files (run in order)
+├── scripts/                   # migrate.ts, seed.ts
+├── docs/                      # Developer documentation
+├── docker-compose.yml         # Local dev services
+└── middleware.ts              # JWT route protection
 ```
 
 ---
@@ -276,14 +163,32 @@ certbot --nginx -d slbooking.lk -d www.slbooking.lk
 
 | Variable | Required | Description |
 |----------|----------|-------------|
-| `NEXT_PUBLIC_DEV_MOCK` | Dev only | `true` to bypass real API calls |
+| `NEXT_PUBLIC_DEV_MOCK` | Dev only | `true` to use mock data, skip real API |
+| `NEXT_PUBLIC_APP_URL` | Both | Public base URL |
+| `NEXT_PUBLIC_API_URL` | Both | API base URL (same as app URL on Vercel) |
 | `DATABASE_URL` | Production | PostgreSQL connection string |
-| `REDIS_URL` | Production | Redis connection string |
-| `MEILISEARCH_HOST` | Production | Meilisearch base URL |
-| `MEILISEARCH_API_KEY` | Production | Meilisearch master key |
-| `AWS_REGION` | Production | S3 region |
-| `AWS_ACCESS_KEY_ID` | Production | S3 credentials |
-| `AWS_SECRET_ACCESS_KEY` | Production | S3 credentials |
+| `REDIS_URL` | Optional | Redis connection string |
+| `MEILISEARCH_HOST` | Optional | Meilisearch base URL |
+| `MEILISEARCH_API_KEY` | Optional | Meilisearch master key |
+| `AWS_REGION` | Production | S3 + SES region |
+| `AWS_ACCESS_KEY_ID` | Production | AWS credentials |
+| `AWS_SECRET_ACCESS_KEY` | Production | AWS credentials |
 | `AWS_S3_BUCKET` | Production | S3 bucket name |
-| `JWT_SECRET` | Production | Min 32-char secret for JWT signing |
-| `NEXT_PUBLIC_APP_URL` | Both | Public base URL of the app |
+| `SES_REGION` | Production | SES region (usually same as `AWS_REGION`) |
+| `SES_FROM_EMAIL` | Production | Sender address verified in SES |
+| `JWT_SECRET` | Production | Min 32-char secret |
+| `ADMIN_EMAIL` | Seed only | Initial admin account email |
+| `ADMIN_PASSWORD` | Seed only | Initial admin account password |
+
+---
+
+## Production Deployment
+
+Production runs on **Vercel + AWS managed services**.  
+See [HOSTING.md](../HOSTING.md) for the full setup guide including:
+- Vercel project configuration
+- Neon (PostgreSQL), Upstash (Redis), Meilisearch Cloud setup
+- AWS SES email setup
+- GitHub Actions CI/CD configuration
+- Environment variables checklist
+- Cost estimates

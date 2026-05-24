@@ -75,10 +75,10 @@ This document tracks pending work, priority, and status across all layers of the
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 5.1 | Real-time messaging via Supabase Realtime | 🟡 | ✅ | `Messages.tsx` uses Supabase Broadcast channels; Socket.IO removed; messages persisted in PostgreSQL |
-| 5.2 | Build chat API routes | 🟡 | ✅ | `GET/POST /api/conversations`, `GET/POST /api/conversations/[id]/messages` |
-| 5.3 | Persist messages to PostgreSQL | 🟡 | ✅ | POST saves message to DB; Supabase broadcasts it to the other participant |
-| 5.4 | Supabase Realtime config in `.env.local` | 🟡 | 🚧 | Template added; fill `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| 5.1 | Real-time messaging — REST polling (no WebSocket) | 🟡 | ✅ | `Messages.tsx` polls `GET /api/conversations/[id]/messages?since=` every 4 s; Supabase fully removed |
+| 5.2 | Build chat API routes | 🟡 | ✅ | `GET/POST /api/conversations`, `GET/POST /api/conversations/[id]/messages?since=&before=` |
+| 5.3 | Persist messages to PostgreSQL | 🟡 | ✅ | POST saves message to DB; polling picks it up on the other side within 4 s |
+| 5.4 | ~~Supabase Realtime config~~ | — | ❌ | Removed — Supabase dropped from project entirely; no external credentials needed |
 | 5.5 | Unread message badge / notification indicator | 🟢 | 🚧 | Unread count returned in `GET /api/conversations`; badge UI not wired yet |
 | 5.6 | Message search | 🟢 | ⏳ | |
 
@@ -127,15 +127,15 @@ This document tracks pending work, priority, and status across all layers of the
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 9.1 | Configure Nginx reverse proxy (port 3000 + 3001) | 🔴 | ⏳ | Documented in architecture |
-| 9.2 | SSL certificate via Let's Encrypt / Certbot | 🔴 | ⏳ | |
-| 9.3 | Environment variable management (`.env.production`) | 🔴 | ✅ | `.env.production` created with all production placeholders; covered by `.gitignore` |
-| 9.4 | CI/CD pipeline (GitHub Actions — build, test, deploy) | 🟡 | ✅ | `.github/workflows/ci.yml` (type-check + lint + build on every push/PR); `.github/workflows/deploy.yml` (SSH deploy to VPS via PM2 on main merge) |
-| 9.5 | PgBouncer connection pooling for PostgreSQL | 🟡 | ⏳ | Recommended in architecture docs |
+| 9.1 | ~~Nginx reverse proxy~~ | — | ❌ | Not needed — hosting moved to Vercel; Vercel handles SSL, CDN, and routing |
+| 9.2 | SSL certificate | 🔴 | ✅ | Automatic via Vercel (Let's Encrypt managed); custom domain configured in Vercel dashboard |
+| 9.3 | Environment variable management | 🔴 | ✅ | Dev: `.env.local`; Production: Vercel → project → Settings → Environment Variables |
+| 9.4 | CI/CD pipeline (GitHub Actions — build + deploy) | 🟡 | ✅ | `.github/workflows/ci.yml` (build check on every push); `.github/workflows/deploy.yml` (triggers Vercel on main merge) |
+| 9.5 | Connection pooling for PostgreSQL | 🟡 | ✅ | Neon serverless driver handles pooling automatically; no PgBouncer needed |
 | 9.6 | Local dev environment via Docker Compose | 🔴 | ✅ | `docker-compose.yml` runs PostgreSQL 16 + Redis 7 + Meilisearch v1.7; `npm run migrate` seeds schema |
-| 9.7 | Redis + Meilisearch setup on VPS (production) | 🟡 | ⏳ | Will use `docker-compose.prod.yml` with no exposed DB ports + Nginx in front |
-| 9.8 | Logging and error monitoring (e.g., Sentry) | 🟢 | ⏳ | |
-| 9.9 | Automated database backups | 🟡 | ⏳ | |
+| 9.7 | Managed services in production | 🟡 | 🚧 | Neon (PostgreSQL) + Upstash (Redis) + Meilisearch Cloud — see `HOSTING.md` Phase H1 |
+| 9.8 | Logging and error monitoring (Sentry) | 🟢 | ⏳ | HOSTING.md Phase H4 |
+| 9.9 | Automated database backups | 🟡 | ⏳ | Neon has daily backups on free tier; HOSTING.md Phase H4 |
 
 ---
 
@@ -197,4 +197,4 @@ Phases 8–9 should be ongoing alongside feature work, not left to the end.
 
 ---
 
-*Last updated: 2026-05-19 — Local dev Docker stack live (PostgreSQL + Redis + Meilisearch); .env.production created; Google Maps replaced with free link approach*
+*Last updated: 2026-05-24 — Supabase removed; messaging switched to REST polling (4 s interval); CI/CD live on GitHub Actions; hosting moved to Vercel + AWS managed services (see HOSTING.md)*
