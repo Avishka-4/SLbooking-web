@@ -55,15 +55,11 @@ const plans = [
 export default function TutoringSubscription() {
   const { user, isLoggedIn } = useAuth();
   const router = useRouter();
-  const [subscription, setSubscription] = useState<Subscription | null>(() => {
-    // Mock subscription - in real app this would come from backend
-    const stored = localStorage.getItem('tutoring_subscription');
-    return stored ? JSON.parse(stored) : null;
-  });
+  const [subscription, setSubscription] = useState<Subscription | null>(null);
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, router]);
 
   const calculateDaysRemaining = () => {
     if (!subscription || subscription.status !== 'active') return 0;
@@ -74,36 +70,12 @@ export default function TutoringSubscription() {
   };
 
   const handleSubscribe = (planId: '6months' | '1year') => {
+    if (!user) return;
     const plan = plans.find((p) => p.id === planId);
     if (!plan) return;
 
-    const startDate = new Date();
-    const endDate = new Date();
-    endDate.setMonth(endDate.getMonth() + (planId === '6months' ? 6 : 12));
-
-    const newSubscription: Subscription = {
-      id: `sub-${Date.now()}`,
-      plan: planId,
-      startDate: startDate.toISOString(),
-      endDate: endDate.toISOString(),
-      status: 'pending',
-      amount: plan.price,
-    };
-
-    setSubscription(newSubscription);
-    localStorage.setItem('tutoring_subscription', JSON.stringify(newSubscription));
-    
-    // Navigate to payment page (in real app)
-    toast.success('Proceeding to payment...');
-    // navigate('/payment/tutoring-subscription', { state: { subscription: newSubscription } });
-    
-    // Simulate payment completion after 2 seconds
-    setTimeout(() => {
-      const activeSub = { ...newSubscription, status: 'active' as const };
-      setSubscription(activeSub);
-      localStorage.setItem('tutoring_subscription', JSON.stringify(activeSub));
-      toast.success('Subscription activated successfully!');
-    }, 2000);
+    toast.success('Redirecting to pricing...');
+    router.push('/ad-pricing');
   };
 
   const daysRemaining = calculateDaysRemaining();

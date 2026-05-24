@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useState, ReactNode } from 'react';
+import { api } from '../lib/apiClient';
 
 export interface Review {
   id: string;
@@ -46,81 +47,26 @@ const ReviewsContext = createContext<ReviewsContextType | null>(null);
 
 export function ReviewsProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<Review[]>([]);
-  const [mounted, setMounted] = useState(false);
-
-  // Load from localStorage on mount
-  useEffect(() => {
-    const stored = localStorage.getItem('slbooking_reviews');
-    setReviews(stored ? JSON.parse(stored) : []);
-    setMounted(true);
-  }, []);
-
-  // Save to localStorage whenever reviews change
-  useEffect(() => {
-    if (mounted) {
-      localStorage.setItem('slbooking_reviews', JSON.stringify(reviews));
-    }
-  }, [reviews, mounted]);
-
-  const [transactions] = useState<Transaction[]>(() => {
-    // Mock transactions for demo - in real app these would come from backend
-    return [
-      {
-        id: '1',
-        paymentId: 'PAY001',
-        buyerId: '1',
-        sellerId: '2',
-        sellerName: 'Ashan Silva',
-        listingId: 'listing-001',
-        listingTitle: 'Luxury Villa in Colombo',
-        amount: 15000,
-        status: 'completed',
-        date: '2026-03-15',
-        verified: true,
-      },
-      {
-        id: '2',
-        paymentId: 'PAY002',
-        buyerId: '1',
-        sellerId: '3',
-        sellerName: 'Nirmala Fernando',
-        listingId: 'listing-002',
-        listingTitle: 'Mathematics Tutoring',
-        amount: 2500,
-        status: 'completed',
-        date: '2026-03-20',
-        verified: true,
-      },
-      {
-        id: '3',
-        paymentId: 'PAY003',
-        buyerId: '1',
-        sellerId: '4',
-        sellerName: 'Rajitha Perera',
-        listingId: 'listing-003',
-        listingTitle: 'Wedding Suit Rental',
-        amount: 5000,
-        status: 'completed',
-        date: '2026-03-25',
-        verified: true,
-      },
-    ];
-  });
-
-  useEffect(() => {
-    localStorage.setItem('slbooking_reviews', JSON.stringify(reviews));
-  }, [reviews]);
+  const [transactions] = useState<Transaction[]>([]);
 
   const addReview = (review: Omit<Review, 'id' | 'createdAt'>) => {
-    const newReview: Review = {
-      ...review,
-      id: `review-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
-      createdAt: new Date().toISOString(),
-    };
-    setReviews((prev) => [...prev, newReview]);
+    if (!review.listingId) return;
+    api.post('/api/reviews', {
+      listing_id: review.listingId,
+      rating: review.rating,
+      comment: review.description,
+    }).then(() => {
+      const newReview: Review = {
+        ...review,
+        id: `review-${Date.now()}`,
+        createdAt: new Date().toISOString(),
+      };
+      setReviews((prev) => [newReview, ...prev]);
+    }).catch(() => {});
   };
 
   const deleteReview = (reviewId: string) => {
+    api.delete(`/api/reviews/${reviewId}`).catch(() => {});
     setReviews((prev) => prev.filter((r) => r.id !== reviewId));
   };
 

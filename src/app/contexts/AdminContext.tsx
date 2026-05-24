@@ -1,6 +1,7 @@
 'use client'
 
-import { createContext, useContext, useState, ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { api } from '../lib/apiClient';
 
 interface AdminUser {
   id: string;
@@ -15,33 +16,66 @@ interface AdminContextType {
   adminLogin: (email: string, password: string) => Promise<boolean>;
   adminLogout: () => void;
   isAdminLoggedIn: boolean;
+  isReady: boolean;
 }
 
 const AdminContext = createContext<AdminContextType | null>(null);
 
 export function AdminProvider({ children }: { children: ReactNode }) {
   const [admin, setAdmin] = useState<AdminUser | null>(null);
+  const [isReady, setIsReady] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const init = async () => {
+      try {
+        const me = await api.get<{ id: string; name: string; email: string }>('/api/auth/me');
+        await api.get('/api/admin/stats');
+        if (!cancelled) {
+          setAdmin({
+            id: me.id,
+            name: me.name,
+            email: me.email,
+            role: 'Admin',
+          });
+        }
+      } catch {
+        if (!cancelled) setAdmin(null);
+      } finally {
+        if (!cancelled) setIsReady(true);
+      }
+    };
+
+    void init();
+    return () => { cancelled = true; };
+  }, []);
 
   const adminLogin = async (email: string, password: string): Promise<boolean> => {
-    // Mock admin credentials
-    if (email === 'admin@slbooking.com' && password === 'admin123') {
+    try {
+      const me = await api.post<{ id: string; name: string; email: string }>('/api/auth/login', { email, password });
+      await api.get('/api/admin/stats');
       setAdmin({
-        id: 'admin-1',
-        name: 'Super Admin',
-        email: 'admin@slbooking.com',
-        role: 'Administrator',
+        id: me.id,
+        name: me.name,
+        email: me.email,
+        role: 'Admin',
       });
       return true;
+    } catch {
+      await api.post('/api/auth/logout', {}).catch(() => {});
+      setAdmin(null);
+      return false;
     }
-    return false;
   };
 
   const adminLogout = () => {
+    api.post('/api/auth/logout', {}).catch(() => {});
     setAdmin(null);
   };
 
   return (
-    <AdminContext.Provider value={{ admin, adminLogin, adminLogout, isAdminLoggedIn: !!admin }}>
+    <AdminContext.Provider value={{ admin, adminLogin, adminLogout, isAdminLoggedIn: !!admin, isReady }}>
       {children}
     </AdminContext.Provider>
   );

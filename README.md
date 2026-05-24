@@ -62,6 +62,44 @@ Bank transfer only — no payment gateway. Users upload a receipt photo/PDF whic
 
 ---
 
+## Architecture
+
+### Local Development
+
+```
+Your App (Next.js dev server)
+          ↓
+┌─────────────────────────┐
+│  Docker Compose         │
+│  ├── PostgreSQL 16      │  ← port 5432
+│  ├── Redis 7            │  ← port 6379
+│  └── Meilisearch v1.7   │  ← port 7700
+└─────────────────────────┘
+```
+
+### Production
+
+```
+Your App (Vercel / Railway / VPS / Render)
+          ↓
+┌─────────────────────────┐
+│  Managed Cloud          │
+│  ├── Neon PostgreSQL    │  ← DATABASE_URL
+│  ├── Upstash Redis      │  ← REDIS_URL
+│  └── Meilisearch Cloud  │  ← MEILISEARCH_URL
+└─────────────────────────┘
+          ↓
+┌─────────────────────────┐
+│  AWS                    │
+│  ├── S3                 │  ← file storage
+│  └── SES               │  ← transactional email
+└─────────────────────────┘
+```
+
+Same `.env` variable names in both environments — swap the values, nothing else changes.
+
+---
+
 ## Quick Start
 
 ### 1. Install dependencies
@@ -110,82 +148,6 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ---
 
-## Environment Variables
-
-All variables live in `.env.local` for development.  
-Production values are set in **Vercel → project → Settings → Environment Variables**.
-
-### App
-
-```env
-NEXT_PUBLIC_DEV_MOCK=false         # true = use localStorage mocks, skip real API
-NEXT_PUBLIC_APP_URL=http://localhost:3000
-NEXT_PUBLIC_API_URL=http://localhost:3000
-NEXT_PUBLIC_SUPPORT_EMAIL=support@slbooking.lk
-NEXT_PUBLIC_SUPPORT_PHONE=+94XXXXXXXXX
-NEXT_PUBLIC_SUPPORT_ADDRESS=Colombo, Sri Lanka
-NEXT_PUBLIC_SOCIAL_FACEBOOK=https://facebook.com/slbooking
-NEXT_PUBLIC_SOCIAL_INSTAGRAM=https://instagram.com/slbooking
-NEXT_PUBLIC_SOCIAL_TWITTER=https://twitter.com/slbooking
-```
-
-### PostgreSQL
-
-```env
-DATABASE_URL=postgresql://postgres:password@localhost:5432/slbooking
-```
-
-> Production: use the connection string from [Neon](https://neon.tech).
-
-### Redis *(optional)*
-
-```env
-REDIS_URL=redis://localhost:6379
-```
-
-> Production: use the connection string from [Upstash](https://upstash.com).
-
-### Meilisearch *(optional)*
-
-```env
-MEILISEARCH_HOST=http://localhost:7700
-MEILISEARCH_API_KEY=your_meilisearch_master_key
-```
-
-> Production: use credentials from [Meilisearch Cloud](https://cloud.meilisearch.com).
-
-### Amazon S3
-
-```env
-AWS_REGION=ap-south-1
-AWS_ACCESS_KEY_ID=
-AWS_SECRET_ACCESS_KEY=
-AWS_S3_BUCKET=slbooking-uploads
-```
-
-### AWS SES *(email)*
-
-```env
-SES_REGION=ap-south-1
-SES_FROM_EMAIL=noreply@slbooking.lk
-```
-
-> Uses the same `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` as S3.
-
-### JWT
-
-```env
-JWT_SECRET=     # Minimum 32 chars — generate: openssl rand -base64 32
-```
-
-### Admin seed
-
-```env
-ADMIN_EMAIL=admin@slbooking.com
-ADMIN_PASSWORD=change-me-in-production
-```
-
----
 
 ## Local Development with Docker
 
@@ -196,6 +158,27 @@ docker compose up -d   # starts PostgreSQL 16 + Redis 7 + Meilisearch v1.7
 npm run migrate        # apply schema
 npm run dev
 ```
+
+---
+
+## Service Connections
+
+Each service reads a single env var — swap the value to switch between Docker and cloud.
+
+| Service | File | Env var | Local (Docker) |
+|---------|------|---------|----------------|
+| PostgreSQL | `src/app/lib/db.ts` | `DATABASE_URL` | `postgresql://postgres:password@localhost:5432/slbooking` |
+| Redis | `src/app/lib/redis.ts` | `REDIS_URL` | `redis://localhost:6379` |
+| Meilisearch | `src/app/lib/search.ts` | `MEILISEARCH_HOST` | `http://localhost:7700` |
+
+**When hosting on Vercel** — no code changes. Set these 4 env vars in Vercel → Project → Settings → Environment Variables:
+
+| Env var | Where to get it |
+|---------|----------------|
+| `DATABASE_URL` | Neon dashboard → Connection Details |
+| `REDIS_URL` | Upstash dashboard → your Redis instance |
+| `MEILISEARCH_HOST` | cloud.meilisearch.com → your instance URL |
+| `MEILISEARCH_API_KEY` | cloud.meilisearch.com → your instance API key |
 
 ---
 

@@ -1,10 +1,13 @@
 import { Heart, Star } from 'lucide-react';
 import { useLikedPosts } from '../contexts/LikedPostsContext';
+import { useAuth } from '../contexts/AuthContext';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { ProfileGateDialog } from './ProfileGateDialog';
 import { useProfileGate } from '../hooks/useProfileGate';
 
 interface ListingCardProps {
+  id: string;
   image: string;
   title: string;
   location: string;
@@ -20,6 +23,7 @@ interface ListingCardProps {
 }
 
 export function ListingCard({ 
+  id,
   image, 
   title, 
   location, 
@@ -32,18 +36,22 @@ export function ListingCard({
   onViewDetails
 }: ListingCardProps) {
   const { toggleLike, isLiked } = useLikedPosts();
+  const { isLoggedIn } = useAuth();
+  const router = useRouter();
   const { canMakeTransaction, missingFields } = useProfileGate();
   const [showProfileGate, setShowProfileGate] = useState(false);
   
-  // Create unique ID from title and location
-  const postId = `${title.replace(/\s+/g, '-').toLowerCase()}-${location.replace(/\s+/g, '-').toLowerCase()}`;
-  const liked = isLiked(postId);
+  const liked = isLiked(id);
 
   const handleLike = (e: React.MouseEvent) => {
     e.stopPropagation();
     e.preventDefault();
+    if (!isLoggedIn) {
+      router.push('/login');
+      return;
+    }
     toggleLike({
-      id: postId,
+      id,
       image,
       title,
       location,

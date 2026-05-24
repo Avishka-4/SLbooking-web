@@ -5,92 +5,25 @@ import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { api } from '../../lib/apiClient';
 import { 
   MapPin, Settings, GraduationCap, Briefcase, TreePine, Car, 
   Edit, Trash2, Clock, Eye, Plus, X, Home as HomeIcon
 } from 'lucide-react';
 
-// Mock hosted listings data
-const hostedListings = [
-  {
-    id: 'RENT-001',
-    type: 'rental',
-    title: 'Modern Apartment - Colombo 3',
-    image: 'https://images.unsplash.com/photo-1594873604892-b599f847e859?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBhcGFydG1lbnQlMjBpbnRlcmlvcnxlbnwxfHx8fDE3NzM4MzY0NDR8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    location: 'Colombo 3, Sri Lanka',
-    price: 'Rs 15,000/night',
-    rating: 4.9,
-    reviews: 128,
-    views: 1523,
-    expiresIn: '45 days',
-    status: 'active',
-  },
-  {
-    id: 'LIFE-002',
-    type: 'lifestyle',
-    title: 'Luxury Spa & Wellness Center',
-    image: 'https://images.unsplash.com/photo-1737352777897-e22953991a32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzcGElMjBtYXNzYWdlJTIwdGhlcmFweXxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    location: 'Kandy, Sri Lanka',
-    price: 'Rs 8,500/session',
-    rating: 5.0,
-    reviews: 89,
-    views: 892,
-    expiresIn: '12 days',
-    status: 'active',
-  },
-  {
-    id: 'TUT-003',
-    type: 'tutoring',
-    title: 'A/L Biology & Chemistry Classes',
-    image: 'https://images.unsplash.com/photo-1503676260728-1c00da094a0b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx0dXRvcmluZyUyMGNsYXNzfGVufDF8fHx8MTczOTk0NjM1MXww&ixlib=rb-4.1.0&q=80&w=1080',
-    location: 'Colombo 7, Sri Lanka',
-    price: 'Rs 2,500/month',
-    rating: 4.8,
-    reviews: 156,
-    views: 2341,
-    expiresIn: '88 days',
-    status: 'active',
-  },
-  {
-    id: 'BUS-004',
-    type: 'business',
-    title: 'Profitable Restaurant & Bar',
-    image: 'https://images.unsplash.com/photo-1517248135467-4c7edcad34c4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXN0YXVyYW50JTIwaW50ZXJpb3J8ZW58MXx8fHwxNzM5OTQ2MzUyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    location: 'Galle, Sri Lanka',
-    price: 'Rs 12,500,000',
-    rating: 4.7,
-    reviews: 67,
-    views: 534,
-    expiresIn: '5 days',
-    status: 'expiring',
-  },
-  {
-    id: 'LAND-005',
-    type: 'land',
-    title: 'Prime Beachfront Land',
-    image: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxiZWFjaCUyMGxhbmQlMjBwcm9wZXJ0eXxlbnwxfHx8fDE3Mzk5NDYzNTN8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    location: 'Bentota, Sri Lanka',
-    price: 'Rs 45,000,000',
-    rating: 4.9,
-    reviews: 23,
-    views: 1876,
-    expiresIn: '120 days',
-    status: 'active',
-  },
-  {
-    id: 'VEH-006',
-    type: 'vehicle',
-    title: 'Luxury SUV 2023 Model',
-    image: 'https://images.unsplash.com/photo-1615908397724-6dc711db34a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBjYXIlMjBTVVZ8ZW58MXx8fHwxNzczOTQ2MjUyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    location: 'Colombo, Sri Lanka',
-    price: 'Rs 18,000/day',
-    rating: 5.0,
-    reviews: 91,
-    views: 3421,
-    expiresIn: '60 days',
-    status: 'active',
-  },
-];
+interface HostedListing {
+  id: string;
+  type: string;
+  title: string;
+  image: string;
+  location: string;
+  price: string;
+  rating: number;
+  reviews: number;
+  views: number;
+  expiresIn: string;
+  status: string;
+}
 
 // Service type configuration
 const serviceTypes = [
@@ -103,14 +36,68 @@ const serviceTypes = [
 ];
 
 export default function HostedByMe() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, user } = useAuth();
   const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [showAddPopup, setShowAddPopup] = useState(false);
+  const [hostedListings, setHostedListings] = useState<HostedListing[]>([]);
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+    if (!isLoggedIn) {
+      router.push('/login');
+      return;
+    }
+    if (!user) return;
+
+    const load = async () => {
+      try {
+        const res = await api.get<{ data: Array<{
+          id: string;
+          category: string;
+          title: string;
+          district: string | null;
+          address: string | null;
+          price: number | string | null;
+          price_unit: string | null;
+          images: string[];
+          avg_rating?: string | number | null;
+          review_count?: string | number | null;
+          view_count?: number | null;
+          expires_at?: string | null;
+          status: string;
+        }> }>('/api/listings?status=all&user_id=' + user.id);
+
+        const mapped = res.data.map((item) => {
+          const priceLabel = item.price
+            ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+            : 'Price on request';
+          const expiresIn = item.expires_at
+            ? `${Math.max(0, Math.ceil((new Date(item.expires_at).getTime() - Date.now()) / 86400000))} days`
+            : '—';
+
+          return {
+            id: item.id,
+            type: item.category,
+            title: item.title,
+            image: item.images?.[0] ?? '',
+            location: item.address ?? item.district ?? '',
+            price: priceLabel,
+            rating: Number(item.avg_rating ?? 0),
+            reviews: Number(item.review_count ?? 0),
+            views: Number(item.view_count ?? 0),
+            expiresIn,
+            status: item.status ?? 'active',
+          } as HostedListing;
+        });
+
+        setHostedListings(mapped);
+      } catch {
+        setHostedListings([]);
+      }
+    };
+
+    void load();
+  }, [isLoggedIn, router, user]);
 
   const filteredListings = filter === 'all' ? hostedListings : hostedListings.filter((l) => l.type === filter);
 
@@ -133,7 +120,7 @@ export default function HostedByMe() {
     if (confirm('Are you sure you want to delete this listing?')) {
       // In real app, delete from backend
       console.log('Deleting listing:', id);
-      // Mock deletion - in real app would update state/refetch data
+      // TODO: Call backend delete and refresh list
     }
   };
 

@@ -1,6 +1,8 @@
 'use client'
 
-import { createContext, useContext, useState, ReactNode, useEffect } from 'react';
+import { createContext, useContext, useEffect, useState, ReactNode } from 'react';
+import { api } from '../lib/apiClient';
+import { useAuth } from './AuthContext';
 
 interface LikedPost {
   id: string;
@@ -24,33 +26,79 @@ const LikedPostsContext = createContext<LikedPostsContextType | undefined>(undef
 
 export function LikedPostsProvider({ children }: { children: ReactNode }) {
   const [likedPosts, setLikedPosts] = useState<LikedPost[]>([]);
-  const [mounted, setMounted] = useState(false);
+  const { isLoggedIn } = useAuth();
 
-  // Load from localStorage on mount
+  const mapLike = (item: {
+    listing_id: string;
+    title: string;
+    district: string | null;
+    price: number | string | null;
+    price_unit: string | null;
+    image: string | null;
+    avg_rating?: string | number | null;
+    review_count?: string | number | null;
+    liked_at?: string | null;
+  }): LikedPost => {
+    const priceLabel = item.price
+      ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+      : 'Price on request';
+
+    return {
+      id: item.listing_id,
+      image: item.image ?? '',
+      title: item.title,
+      location: item.district ?? '',
+      price: priceLabel,
+      rating: Number(item.avg_rating ?? 0),
+      reviews: Number(item.review_count ?? 0),
+      likedAt: item.liked_at ? new Date(item.liked_at).getTime() : Date.now(),
+    };
+  };
+
   useEffect(() => {
-    const saved = localStorage.getItem('slbooking_liked_posts');
-    setLikedPosts(saved ? JSON.parse(saved) : []);
-    setMounted(true);
-  }, []);
+    let cancelled = false;
 
-  // Save to localStorage whenever likedPosts changes
-  useEffect(() => {
-    if (mounted) {
-      localStorage.setItem('slbooking_liked_posts', JSON.stringify(likedPosts));
-    }
-  }, [likedPosts, mounted]);
-
-  const toggleLike = (post: LikedPost) => {
-    setLikedPosts((prev) => {
-      const isAlreadyLiked = prev.some((p) => p.id === post.id);
-      if (isAlreadyLiked) {
-        // Remove from liked
-        return prev.filter((p) => p.id !== post.id);
-      } else {
-        // Add to liked with timestamp
-        return [...prev, { ...post, likedAt: Date.now() }];
+    const load = async () => {
+      if (!isLoggedIn) {
+        if (!cancelled) setLikedPosts([]);
+        return;
       }
-    });
+
+      try {
+        const res = await api.get<{ data: Array<{
+          listing_id: string;
+          title: string;
+          district: string | null;
+          price: number | string | null;
+          price_unit: string | null;
+          image: string | null;
+          avg_rating?: string | number | null;
+          review_count?: string | number | null;
+          liked_at?: string | null;
+        }> }>('/api/likes');
+        if (!cancelled) setLikedPosts(res.data.map(mapLike));
+      } catch {
+        if (!cancelled) setLikedPosts([]);
+      }
+    };
+
+    void load();
+    return () => { cancelled = true; };
+  }, [isLoggedIn]);
+
+  const toggleLike = async (post: LikedPost) => {
+    if (!isLoggedIn) return;
+    try {
+      const res = await api.post<{ liked: boolean }>('/api/likes', { listing_id: post.id });
+      setLikedPosts((prev) => {
+        if (res.liked) {
+          return [{ ...post, likedAt: Date.now() }, ...prev.filter((p) => p.id !== post.id)];
+        }
+        return prev.filter((p) => p.id !== post.id);
+      });
+    } catch {
+      // Ignore toggle failures for now
+    }
   };
 
   const isLiked = (postId: string) => {

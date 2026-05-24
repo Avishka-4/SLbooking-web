@@ -26,7 +26,7 @@ export default function AdminLogin() {
     if (success) {
       router.push('/admin/dashboard');
     } else {
-      setError('Invalid credentials. Use admin@slbooking.com / admin123');
+      setError('Invalid credentials. Please try again.');
     }
   };
 
@@ -141,12 +141,6 @@ export default function AdminLogin() {
                 )}
               </button>
             </form>
-
-            <div className="mt-6 p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
-              <p className="text-xs text-emerald-700 text-center">
-                <span style={{ fontWeight: 600 }}>Demo:</span> admin@slbooking.com · admin123
-              </p>
-            </div>
 
             <div className="mt-6 text-center">
               <a href="/" className="text-sm text-gray-400 hover:text-emerald-600 transition-colors">

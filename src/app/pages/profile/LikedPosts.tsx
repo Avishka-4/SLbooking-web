@@ -15,7 +15,7 @@ export default function LikedPosts() {
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, router]);
 
   const sortedPosts = [...likedPosts].sort((a, b) => b.likedAt - a.likedAt);
 
@@ -63,7 +63,7 @@ export default function LikedPosts() {
             <p className="text-muted-foreground text-lg mb-2">No liked posts yet</p>
             <p className="text-sm text-muted-foreground/60 mb-6">Start exploring and save your favorite listings!</p>
             <button
-              onClick={() => navigate('/')}
+              onClick={() => router.push('/')}
               className="px-6 py-3 bg-primary text-white rounded-xl hover:bg-accent transition-colors font-semibold"
             >
               Browse Listings

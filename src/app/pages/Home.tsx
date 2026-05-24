@@ -1,4 +1,4 @@
-'use client'
+﻿'use client'
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -9,170 +9,10 @@ import { ListingDetailModal } from '../components/ListingDetailModal';
 import { ArrowRight, Search, MapPin, Briefcase, GraduationCap, Car, Building2, TreePine, Settings, Upload, PlusCircle } from 'lucide-react';
 import { useState } from 'react';
 
-const featuredRentals = [
-  {
-    image: 'https://images.unsplash.com/photo-1594873604892-b599f847e859?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBhcGFydG1lbnQlMjBpbnRlcmlvcnxlbnwxfHx8fDE3NzM4MzY0NDR8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Modern Apartment in City Center',
-    location: 'Colombo, Sri Lanka',
-    price: 'Rs 15,000/night',
-    rating: 4.9,
-    reviews: 128,
-    type: 'Apartment',
-    maxGuests: 4,
-    bedrooms: 2,
-    bathrooms: 2,
-    amenities: ['WiFi', 'AC', 'Kitchen', 'Parking', 'TV', 'Hot Water'],
-    description: 'Beautiful modern apartment in the heart of Colombo with stunning city views. Perfect for business travelers and families.',
-    checkInTime: '2:00 PM',
-    checkOutTime: '11:00 AM',
-    hostName: 'Saman Perera',
-    hostPhone: '+94 77 123 4567',
-    hostEmail: 'saman@example.com',
-    hostRating: 4.8,
-    hostListings: 3,
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1598635031829-4bfae29d33eb?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjB2aWxsYSUyMGV4dGVyaW9yfGVufDF8fHx8MTc3Mzk0NjI0OHww&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Luxury Villa with Ocean View',
-    location: 'Galle, Sri Lanka',
-    price: 'Rs 45,000/night',
-    rating: 5.0,
-    reviews: 89,
-    type: 'Villa',
-    maxGuests: 8,
-    bedrooms: 4,
-    bathrooms: 3,
-    amenities: ['WiFi', 'AC', 'Kitchen', 'Pool', 'Garden', 'Security', 'Balcony'],
-    description: 'Stunning luxury villa with breathtaking ocean views. Features private pool, garden, and modern amenities.',
-    checkInTime: '1:00 PM',
-    checkOutTime: '12:00 PM',
-    hostName: 'Nimali Fernando',
-    hostPhone: '+94 71 987 6543',
-    hostEmail: 'nimali@example.com',
-    hostRating: 5.0,
-    hostListings: 5,
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1654024439475-c12d4c218582?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb3p5JTIwYmVhY2glMjBob3VzZXxlbnwxfHx8fDE3NzM5NDYyNDh8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Cozy Beach House',
-    location: 'Bentota, Sri Lanka',
-    price: 'Rs 25,000/night',
-    rating: 4.8,
-    reviews: 156,
-    type: 'House',
-    maxGuests: 6,
-    bedrooms: 3,
-    bathrooms: 2,
-    amenities: ['WiFi', 'Kitchen', 'Parking', 'Garden', 'Hot Water'],
-    description: 'Charming beach house just steps from the ocean. Perfect for a relaxing getaway.',
-    checkInTime: '3:00 PM',
-    checkOutTime: '10:00 AM',
-    hostName: 'Kamal Silva',
-    hostPhone: '+94 76 555 1234',
-    hostEmail: 'kamal@example.com',
-    hostRating: 4.7,
-    hostListings: 2,
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1598635031829-4bfae29d33eb?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjB2aWxsYSUyMGV4dGVyaW9yfGVufDF8fHx8MTc3Mzk0NjI0OHww&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Hillside Villa Retreat',
-    location: 'Nuwara Eliya, Sri Lanka',
-    price: 'Rs 38,000/night',
-    rating: 4.9,
-    reviews: 112,
-    type: 'Villa',
-    maxGuests: 10,
-    bedrooms: 5,
-    bathrooms: 4,
-    amenities: ['WiFi', 'Kitchen', 'Parking', 'Garden', 'Hot Water', 'Balcony'],
-    description: 'Spacious hillside villa with stunning mountain views.',
-    checkInTime: '1:00 PM',
-    checkOutTime: '11:00 AM',
-    hostName: 'Dilini Rajapakse',
-    hostPhone: '+94 75 222 3333',
-    hostEmail: 'dilini@example.com',
-    hostRating: 4.9,
-    hostListings: 4,
-  },
-];
+const featuredRentals: any[] = [];
+const featuredLifestyle: any[] = [];
+const featuredVehicles: any[] = [];
 
-const featuredLifestyle = [
-  {
-    image: 'https://images.unsplash.com/photo-1737352777897-e22953991a32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzcGElMjBtYXNzYWdlJTIwdGhlcmFweXxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Luxury Spa & Massage',
-    location: 'Kandy, Sri Lanka',
-    price: 'Rs 8,500',
-    rating: 4.9,
-    reviews: 234,
-    category: 'Spa',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1648243652780-c7f10cf8d33a?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxoYWlyJTIwc2Fsb24lMjBzdHlsaW5nfGVufDF8fHx8MTc3Mzg4NzkzNnww&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Premium Hair Styling',
-    location: 'Colombo 7, Sri Lanka',
-    price: 'Rs 3,500',
-    rating: 4.7,
-    reviews: 178,
-    category: 'Hair',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1768489038903-b9f420a81b8d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxmb3JtYWwlMjBzdWl0JTIwdGFpbG9yaW5nfGVufDF8fHx8MTc3Mzk0NjI1MHww&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Bespoke Suit Tailoring',
-    location: 'Mount Lavinia, Sri Lanka',
-    price: 'Rs 12,000',
-    rating: 5.0,
-    reviews: 92,
-    category: 'Tailoring',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1737352777897-e22953991a32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzcGElMjBtYXNzYWdlJTIwdGhlcmFweXxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Thai Massage Center',
-    location: 'Negombo, Sri Lanka',
-    price: 'Rs 6,000',
-    rating: 4.8,
-    reviews: 167,
-    category: 'Spa',
-  },
-];
-
-const featuredVehicles = [
-  {
-    image: 'https://images.unsplash.com/photo-1615908397724-6dc711db34a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBjYXIlMjBTVVZ8ZW58MXx8fHwxNzczOTQ2MjUyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Luxury SUV 2024',
-    location: 'Colombo, Sri Lanka',
-    price: 'Rs 18,000',
-    rating: 4.8,
-    reviews: 67,
-    category: 'SUV',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1758990090475-5d2da7be129c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RvcmN5Y2xlJTIwYmlrZSUyMHRyYW5zcG9ydHxlbnwxfHx8fDE3NzM5NDYyNTN8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Sport Motorcycle',
-    location: 'Negombo, Sri Lanka',
-    price: 'Rs 5,000',
-    rating: 4.9,
-    reviews: 143,
-    category: 'Bike',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1615908397724-6dc711db34a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBjYXIlMjBTVVZ8ZW58MXx8fHwxNzczOTQ2MjUyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Family Sedan 2023',
-    location: 'Kandy, Sri Lanka',
-    price: 'Rs 12,000',
-    rating: 4.7,
-    reviews: 89,
-    category: 'Car',
-  },
-  {
-    image: 'https://images.unsplash.com/photo-1758990090475-5d2da7be129c?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb3RvcmN5Y2xlJTIwYmlrZSUyMHRyYW5zcG9ydHxlbnwxfHx8fDE3NzM5NDYyNTN8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    title: 'Scooter – City Ride',
-    location: 'Colombo 7, Sri Lanka',
-    price: 'Rs 2,500',
-    rating: 4.6,
-    reviews: 234,
-    category: 'Bike',
-  },
-];
 
 export default function Home() {
   const [activeTab, setActiveTab] = useState<'services' | 'market'>('services');
@@ -206,7 +46,7 @@ export default function Home() {
             </h1>
             <p className="text-2xl text-white/80 mb-2">Experience Sri Lanka.</p>
             <p className="text-white/60 mb-10 max-w-2xl mx-auto">
-              Book stays, lifestyle services, and tutoring — all from one trusted platform.
+              Book stays, lifestyle services, and tutoring â€” all from one trusted platform.
             </p>
             {/* Search Bar */}
             <div className="group max-w-3xl mx-auto">
@@ -505,7 +345,6 @@ export default function Home() {
                   </Link>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {/* Reuse some listings as mock */}
                   {featuredRentals.slice(0,3).map((item, i) => (
                     <ListingCard key={i} {...item} onViewDetails={() => handleViewDetails(item, 'business')} />
                   ))}

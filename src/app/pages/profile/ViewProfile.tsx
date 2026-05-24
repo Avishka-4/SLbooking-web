@@ -23,7 +23,7 @@ export default function ViewProfile() {
 
   useEffect(() => {
     if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+  }, [isLoggedIn, router]);
 
   if (!user) return null;
 

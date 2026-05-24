@@ -4,10 +4,9 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { useAuth } from '../contexts/AuthContext';
 import { useReviews } from '../contexts/ReviewsContext';
-import { Star, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Star } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface AddReviewDialogProps {
@@ -17,42 +16,14 @@ interface AddReviewDialogProps {
 
 export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
   const { user } = useAuth();
-  const { addReview, canUserReview, getVerifiedTransactions } = useReviews();
-  const [paymentId, setPaymentId] = useState('');
-  const [selectedTransaction, setSelectedTransaction] = useState<any>(null);
+  const { addReview } = useReviews();
+  const [listingId, setListingId] = useState('');
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [description, setDescription] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [isVerified, setIsVerified] = useState(false);
-
-  const verifiedTransactions = user ? getVerifiedTransactions(user.id) : [];
-
-  const handleVerify = () => {
-    if (!user) return;
-
-    setIsVerifying(true);
-    // Simulate verification delay
-    setTimeout(() => {
-      const transaction = verifiedTransactions.find((t) => t.paymentId === paymentId);
-      
-      if (transaction && canUserReview(user.id, paymentId)) {
-        setSelectedTransaction(transaction);
-        setIsVerified(true);
-        toast.success('Payment ID verified successfully!');
-      } else if (transaction && !canUserReview(user.id, paymentId)) {
-        toast.error('You have already reviewed this transaction');
-        setIsVerified(false);
-      } else {
-        toast.error('Invalid Payment ID or transaction not found');
-        setIsVerified(false);
-      }
-      setIsVerifying(false);
-    }, 1000);
-  };
 
   const handlePublish = () => {
-    if (!user || !selectedTransaction || !isVerified || rating === 0) {
+    if (!user || !listingId || rating === 0) {
       toast.error('Please complete all required fields');
       return;
     }
@@ -65,12 +36,12 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
     addReview({
       reviewerId: user.id,
       reviewerName: user.name,
-      recipientId: selectedTransaction.sellerId,
-      recipientName: selectedTransaction.sellerName,
+      recipientId: '',
+      recipientName: '',
       rating,
       description: description.trim(),
-      paymentId,
-      listingId: selectedTransaction.listingId,
+      paymentId: '',
+      listingId: listingId.trim(),
     });
 
     toast.success('Review published successfully!');
@@ -78,12 +49,10 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
   };
 
   const handleClose = () => {
-    setPaymentId('');
-    setSelectedTransaction(null);
+    setListingId('');
     setRating(0);
     setHoveredRating(0);
     setDescription('');
-    setIsVerified(false);
     onOpenChange(false);
   };
 
@@ -98,67 +67,20 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
         </DialogHeader>
 
         <div className="space-y-5 py-4">
-          {/* Auto-filled fields */}
           <div className="grid grid-cols-2 gap-4">
             <div>
               <Label className="text-xs text-muted-foreground">From (You)</Label>
               <Input value={user?.name || ''} disabled className="mt-1.5 bg-muted/50" />
             </div>
             <div>
-              <Label className="text-xs text-muted-foreground">To (Service Provider)</Label>
+              <Label className="text-xs text-muted-foreground">Listing ID</Label>
               <Input
-                value={selectedTransaction?.sellerName || 'Will auto-fill after verification'}
-                disabled
-                className="mt-1.5 bg-muted/50"
+                value={listingId}
+                onChange={(e) => setListingId(e.target.value)}
+                placeholder="Enter listing id"
+                className="mt-1.5"
               />
             </div>
-          </div>
-
-          {/* Payment ID Selection */}
-          <div>
-            <Label htmlFor="payment-id">
-              Payment ID related to transaction <span className="text-red-500">*</span>
-            </Label>
-            <div className="flex gap-2 mt-1.5">
-              <Select value={paymentId} onValueChange={(value) => {
-                setPaymentId(value);
-                setIsVerified(false);
-                setSelectedTransaction(null);
-              }}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a transaction" />
-                </SelectTrigger>
-                <SelectContent>
-                  {verifiedTransactions.map((transaction) => (
-                    <SelectItem key={transaction.id} value={transaction.paymentId}>
-                      {transaction.paymentId} - {transaction.listingTitle} (LKR {transaction.amount})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={handleVerify}
-                disabled={!paymentId || isVerifying || isVerified}
-                className={isVerified ? 'border-green-500 bg-green-50' : ''}
-              >
-                {isVerifying ? (
-                  <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-                ) : isVerified ? (
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                ) : (
-                  <AlertCircle className="h-4 w-4" />
-                )}
-              </Button>
-            </div>
-            {isVerified && (
-              <p className="text-xs text-green-600 mt-1.5 flex items-center gap-1">
-                <CheckCircle2 className="h-3 w-3" />
-                Transaction verified - {selectedTransaction?.listingTitle}
-              </p>
-            )}
           </div>
 
           {/* Rating */}
@@ -174,7 +96,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
                   onClick={() => setRating(star)}
                   onMouseEnter={() => setHoveredRating(star)}
                   onMouseLeave={() => setHoveredRating(0)}
-                  disabled={!isVerified}
+                  disabled={!listingId}
                   className="transition-transform hover:scale-110 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Star
@@ -204,7 +126,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
               placeholder="Share details about your experience..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              disabled={!isVerified}
+              disabled={!listingId}
               className="mt-1.5 min-h-[100px]"
             />
             <p className="text-xs text-muted-foreground mt-1.5">
@@ -220,7 +142,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
           </Button>
           <Button
             onClick={handlePublish}
-            disabled={!isVerified || rating === 0 || !description.trim()}
+            disabled={!listingId || rating === 0 || !description.trim()}
             className="bg-primary hover:bg-primary/90"
           >
             Publish Review

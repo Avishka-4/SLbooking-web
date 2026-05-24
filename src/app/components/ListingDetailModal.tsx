@@ -1,5 +1,8 @@
 import { X, MapPin, DollarSign, Star, Users, Home, Calendar, Wifi, Car, Building2, GraduationCap, Briefcase, LandPlot, Heart, Share2, MessageCircle, CheckCircle, Clock, Award, Phone, Mail, User, Navigation, ChevronLeft, ChevronRight, Play, Image as ImageIcon } from 'lucide-react';
 import { useState } from 'react';
+import { useAuth } from '../contexts/AuthContext';
+import { useLikedPosts } from '../contexts/LikedPostsContext';
+import { useRouter } from 'next/navigation';
 import { MapEmbed } from './MapEmbed';
 
 interface ListingDetail {
@@ -80,8 +83,10 @@ interface ListingDetailModalProps {
 }
 
 export function ListingDetailModal({ isOpen, onClose, listing, listingType }: ListingDetailModalProps) {
-  const [liked, setLiked] = useState(false);
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
+  const { isLoggedIn } = useAuth();
+  const { toggleLike, isLiked } = useLikedPosts();
+  const router = useRouter();
   
   if (!isOpen || !listing) return null;
 
@@ -101,6 +106,8 @@ export function ListingDetailModal({ isOpen, onClose, listing, listingType }: Li
   };
 
   const currentMedia = allMedia[currentMediaIndex];
+  const listingId = listing?.id ? String(listing.id) : '';
+  const liked = listingId ? isLiked(listingId) : false;
 
   const getCategoryIcon = () => {
     switch (listingType) {
@@ -157,7 +164,24 @@ export function ListingDetailModal({ isOpen, onClose, listing, listingType }: Li
           {/* Quick Actions */}
           <div className="absolute top-4 left-4 flex gap-2 z-20">
             <button
-              onClick={() => setLiked(!liked)}
+              onClick={() => {
+                if (!isLoggedIn) {
+                  router.push('/login');
+                  return;
+                }
+                if (!listingId) return;
+                toggleLike({
+                  id: listingId,
+                  image: listing.image,
+                  title: listing.title,
+                  location: listing.location,
+                  price: listing.price,
+                  rating: listing.rating ?? 0,
+                  reviews: listing.reviews ?? 0,
+                  type: listing.type,
+                  likedAt: Date.now(),
+                });
+              }}
               className="p-2 bg-white/90 hover:bg-white rounded-full transition-all hover:scale-110 shadow-lg"
             >
               <Heart className={`h-5 w-5 ${liked ? 'fill-red-500 text-red-500' : 'text-gray-700'}`} />

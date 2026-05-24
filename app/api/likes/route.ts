@@ -9,12 +9,14 @@ export async function GET(request: NextRequest) {
 
   try {
     const { rows } = await db.query(
-      `SELECT ll.listing_id,
+      `SELECT ll.listing_id, ll.created_at AS liked_at,
          l.title, l.category, l.district, l.price, l.price_unit, l.status,
          COALESCE(
            (SELECT url FROM listing_images li WHERE li.listing_id = l.id ORDER BY li.sort_order LIMIT 1),
            NULL
-         ) AS image
+         ) AS image,
+         COALESCE((SELECT AVG(r.rating)::NUMERIC(3,2) FROM reviews r WHERE r.listing_id = l.id), 0) AS avg_rating,
+         (SELECT COUNT(*) FROM reviews r WHERE r.listing_id = l.id) AS review_count
        FROM liked_listings ll
        JOIN listings l ON l.id = ll.listing_id
        WHERE ll.user_id = $1

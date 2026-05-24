@@ -12,7 +12,7 @@ async function seed() {
 
   // ── Admin user ────────────────────────────────────────────────────────────
   const adminEmail    = process.env.ADMIN_EMAIL    ?? 'admin@slbooking.com';
-  const adminPassword = process.env.ADMIN_PASSWORD ?? 'Admin@1234!';
+  const adminPassword = process.env.ADMIN_PASSWORD ?? 'admin';
   const hash = await bcrypt.hash(adminPassword, 12);
 
   const { rows: [existing] } = await db.query(
