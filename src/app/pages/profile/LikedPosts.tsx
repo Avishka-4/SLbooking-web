@@ -9,13 +9,13 @@ import { useEffect } from 'react';
 import { Heart, Star, Trash2, Calendar } from 'lucide-react';
 
 export default function LikedPosts() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isReady } = useAuth();
   const { likedPosts, toggleLike } = useLikedPosts();
   const router = useRouter();
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, router]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
   const sortedPosts = [...likedPosts].sort((a, b) => b.likedAt - a.likedAt);
 

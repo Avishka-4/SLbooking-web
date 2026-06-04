@@ -23,7 +23,7 @@ async function uploadFiles(files: File[]): Promise<string[]> {
 }
 
 export default function CreateLand() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isReady } = useAuth();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -38,8 +38,8 @@ export default function CreateLand() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, router]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -47,15 +47,17 @@ export default function CreateLand() {
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
-      await api.post('/api/listings', {
+      const listing = await api.post<{ id: string }>('/api/listings', {
         category: 'land', title: formData.title, description: formData.description,
         price: formData.price ? parseFloat(formData.price) : null, price_unit: 'total',
         district: formData.district, province: '', address: formData.town,
         area_perches: formData.areaUnit === 'perches' ? parseFloat(formData.area) : parseFloat(formData.area) * 160,
         images: imageUrls,
       });
-      toast.success('Land listing created!');
-      router.push('/profile/hosted-by-me');
+      sessionStorage.setItem('listing_id', listing.id);
+      sessionStorage.setItem('adFileType', 'image');
+      toast.success('Listing created! Proceed to choose your ad package.');
+      router.push('/ad-pricing');
     } catch { toast.error('Failed to create listing. Please try again.'); }
     finally { setSubmitting(false); }
   };

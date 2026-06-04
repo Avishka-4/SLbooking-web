@@ -1,4 +1,7 @@
+'use client'
+
 import { createContext, useContext, useEffect, useMemo, useState, ReactNode } from 'react';
+import { getSupabaseBrowserClient } from '../lib/supabase-browser';
 import { api } from '../lib/apiClient';
 
 export interface User {
@@ -10,6 +13,7 @@ export interface User {
   bio?: string;
   avatar?: string;
   joinedDate: string;
+  isVerified: boolean;
 }
 
 interface AuthContextType {
@@ -18,6 +22,8 @@ interface AuthContextType {
   register: (params: { email: string; password: string; name: string; phone: string }) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
   updateProfile: (updates: Partial<Pick<User, 'name' | 'phone' | 'location' | 'bio' | 'avatar'>>) => Promise<void>;
+  resendVerifyEmail: () => Promise<void>;
+  confirmVerifyEmail: (code: string) => Promise<void>;
   logout: () => Promise<void>;
   isLoggedIn: boolean;
   isReady: boolean;
@@ -26,25 +32,46 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(null);
-  const [isReady, setIsReady] = useState(false);
+  const [user, setUser]     = useState<User | null>(null);
+  const [isReady, setReady] = useState(false);
 
   useEffect(() => {
+    const supabase = getSupabaseBrowserClient();
     let cancelled = false;
 
-    const init = async () => {
+    const fetchMe = async () => {
       try {
         const me = await api.get<User>('/api/auth/me');
         if (!cancelled) setUser(me);
       } catch {
         if (!cancelled) setUser(null);
       } finally {
-        if (!cancelled) setIsReady(true);
+        if (!cancelled) setReady(true);
       }
     };
 
-    void init();
-    return () => { cancelled = true; };
+    if (supabase) {
+      // onAuthStateChange fires INITIAL_SESSION immediately on mount — no need for a separate fetchMe() call.
+      // Unauthenticated users get setUser(null)+setReady(true) here without hitting /api/auth/me at all.
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (cancelled) return;
+        if (session) {
+          fetchMe();
+        } else {
+          setUser(null);
+          setReady(true);
+        }
+      });
+
+      return () => {
+        cancelled = true;
+        subscription.unsubscribe();
+      };
+    } else {
+      // No Supabase — rely solely on JWT cookie via /api/auth/me
+      fetchMe();
+      return () => { cancelled = true; };
+    }
   }, []);
 
   const login = async (email: string, password: string) => {
@@ -63,36 +90,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const updateProfile = async (updates: Partial<Pick<User, 'name' | 'phone' | 'location' | 'bio' | 'avatar'>>) => {
     if (!user) return;
-
     const updated = await api.patch<User>('/api/users/me', updates);
     setUser(updated);
   };
 
+  const resendVerifyEmail = async () => {
+    await api.post('/api/auth/verify-email', {});
+  };
+
+  const confirmVerifyEmail = async (code: string) => {
+    await api.post('/api/auth/verify-email/confirm', { code });
+    const me = await api.get<User>('/api/auth/me');
+    setUser(me);
+  };
+
   const logout = async () => {
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) await supabase.auth.signOut().catch(() => {});
     await api.post('/api/auth/logout', {}).catch(() => {});
     setUser(null);
-    setIsReady(true);
+    setReady(true);
   };
 
   const value = useMemo(
-    () => ({
-      user,
-      login,
-      register,
-      resetPassword,
-      updateProfile,
-      logout,
-      isLoggedIn: !!user,
-      isReady,
-    }),
-    [user, isReady]
+    () => ({ user, login, register, resetPassword, updateProfile, resendVerifyEmail, confirmVerifyEmail, logout, isLoggedIn: !!user, isReady }),
+    [user, isReady],
   );
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {

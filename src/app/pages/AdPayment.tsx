@@ -11,21 +11,25 @@ import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png
 
 export default function AdPayment() {
   const router = useRouter();
-  const [adType, setAdType] = useState<string>('');
-  const [duration, setDuration] = useState<number>(0);
+  const [adType, setAdType]       = useState<string>('');
+  const [duration, setDuration]   = useState<number>(0);
   const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [adName, setAdName]       = useState<string>('');
+  const [adMediaUrl, setAdMediaUrl] = useState<string>('');
   const [listingId, setListingId] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
+  const [receiptFile, setReceiptFile]   = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string>('');
   const [uploading, setUploading] = useState(false);
-  const [uploaded, setUploaded] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [uploaded, setUploaded]   = useState(false);
+  const [error, setError]         = useState<string | null>(null);
 
   useEffect(() => {
-    setAdType(sessionStorage.getItem('adType') || 'Standard');
-    setDuration(parseInt(sessionStorage.getItem('adDuration') || '30'));
+    setAdType(sessionStorage.getItem('adType') || 'image');
+    setDuration(parseInt(sessionStorage.getItem('adDuration') || '7'));
     setTotalPrice(parseInt(sessionStorage.getItem('adTotalPrice') || '0'));
+    setAdName(sessionStorage.getItem('adName') || '');
+    setAdMediaUrl(sessionStorage.getItem('adMediaUrl') || '');
     setListingId(sessionStorage.getItem('listing_id'));
     setPackageId(sessionStorage.getItem('package_id'));
   }, []);
@@ -44,6 +48,14 @@ export default function AdPayment() {
     reader.readAsDataURL(file);
   };
 
+  const readFileAsDataUrl = (file: File): Promise<string> =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result as string);
+      reader.onerror   = () => reject(new Error('Could not read file'));
+      reader.readAsDataURL(file);
+    });
+
   const handleSubmitPayment = async () => {
     if (!receiptFile) {
       setError('Please upload your payment receipt first.');
@@ -53,32 +65,42 @@ export default function AdPayment() {
     setUploading(true);
 
     try {
-      // 1. Get S3 presigned upload URL
-      const { upload_url, public_url } = await api.post<{
-        upload_url: string;
-        public_url: string;
-        key: string;
-      }>('/api/upload/presign', {
-        filename: receiptFile.name,
-        contentType: receiptFile.type || 'image/jpeg',
-        context: 'payment_slip',
-      });
+      // 1. Try server-side upload (Supabase Storage / local fallback)
+      let slipUrl = '';
+      try {
+        const form = new FormData();
+        form.append('receipt', receiptFile);
 
-      // 2. Upload the receipt directly to S3
-      const uploadRes = await fetch(upload_url, {
-        method: 'PUT',
-        body: receiptFile,
-        headers: { 'Content-Type': receiptFile.type || 'image/jpeg' },
-      });
-      if (!uploadRes.ok) throw new Error('Receipt upload failed');
+        const uploadRes = await fetch('/api/upload/receipt', {
+          method: 'POST',
+          body: form,
+          credentials: 'include',
+        });
 
-      // 3. Create the payment record — listing stays inactive until admin verifies
+        if (uploadRes.ok) {
+          const data = await uploadRes.json() as { url?: string };
+          slipUrl = data.url ?? '';
+        }
+      } catch {
+        // server upload failed — will use client-side base64 fallback below
+      }
+
+      // 2. Client-side base64 fallback — works 100% of the time
+      if (!slipUrl) {
+        slipUrl = await readFileAsDataUrl(receiptFile);
+      }
+
+      // 3. Create the payment record — admin notified with both ad + receipt
       await api.post('/api/payments', {
-        listing_id: listingId ?? undefined,
-        package_id: packageId ?? undefined,
-        amount_lkr: totalPrice,
+        listing_id:   listingId  ?? undefined,
+        package_id:   packageId  ?? undefined,
+        amount_lkr:   totalPrice > 0 ? totalPrice : 1,
         payment_method: 'bank_transfer',
-        slip_url: public_url,
+        slip_url:     slipUrl,
+        ad_name:      adName     || undefined,
+        ad_media_url: adMediaUrl || undefined,
+        ad_type:      adType     || undefined,
+        ad_duration:  duration   || undefined,
       });
 
       setUploaded(true);

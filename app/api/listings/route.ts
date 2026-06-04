@@ -1,70 +1,41 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 import { indexListing } from '@/lib/search';
 
-// GET /api/listings?category=&district=&status=&q=&page=&limit=&user_id=&featured=
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const category  = searchParams.get('category');
-  const district  = searchParams.get('district');
-  const status    = searchParams.get('status') ?? 'active';
-  const q         = searchParams.get('q');
-  const userId    = searchParams.get('user_id');
-  const featured  = searchParams.get('featured');
-  const page      = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10));
-  const limit     = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') ?? '20', 10)));
-  const offset    = (page - 1) * limit;
+  const category = searchParams.get('category');
+  const district = searchParams.get('district');
+  const status   = searchParams.get('status') ?? 'active';
+  const q        = searchParams.get('q');
+  const userId   = searchParams.get('user_id');
+  const featured = searchParams.get('featured');
+  const page     = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10));
+  const limit    = Math.min(50, Math.max(1, parseInt(searchParams.get('limit') ?? '20', 10)));
+  const offset   = (page - 1) * limit;
 
   try {
-    const conditions: string[] = [];
-    const params: (string | number | boolean)[] = [];
-    let idx = 1;
+    let query = supabase.from('listings_with_stats').select('*', { count: 'exact' });
 
-    if (category) { conditions.push(`l.category = $${idx++}`); params.push(category); }
-    if (district) { conditions.push(`l.district = $${idx++}`); params.push(district); }
-    if (status !== 'all') { conditions.push(`l.status = $${idx++}`); params.push(status); }
-    if (userId)   { conditions.push(`l.user_id = $${idx++}`); params.push(userId); }
-    if (featured === 'true') { conditions.push(`l.is_featured = true`); }
-    if (q) {
-      conditions.push(`to_tsvector('english', l.title || ' ' || COALESCE(l.description,'')) @@ plainto_tsquery('english', $${idx++})`);
-      params.push(q);
-    }
+    if (category) query = query.eq('category', category);
+    if (district) query = query.eq('district', district);
+    if (status !== 'all') query = query.eq('status', status);
+    if (userId)  query = query.eq('user_id', userId);
+    if (featured === 'true') query = query.eq('is_featured', true);
+    if (q) query = query.or(`title.ilike.%${q}%,description.ilike.%${q}%`);
 
-    const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : '';
+    query = query
+      .order('is_featured', { ascending: false })
+      .order('created_at', { ascending: false })
+      .range(offset, offset + limit - 1);
 
-    const countRes = await db.query<{ total: string }>(
-      `SELECT COUNT(*) AS total FROM listings l ${where}`,
-      params,
-    );
-    const total = parseInt(countRes.rows[0]?.total ?? '0', 10);
+    const { data, count, error } = await query;
+    if (error) throw error;
 
-    params.push(limit, offset);
-    const { rows } = await db.query(
-      `SELECT
-         l.id, l.user_id, l.category, l.title, l.description, l.price, l.price_unit,
-         l.district, l.province, l.address, l.status, l.is_featured, l.expires_at,
-         l.view_count, l.created_at, l.updated_at,
-         p.name AS host_name, p.phone AS host_phone, p.avatar_url AS host_avatar,
-         COALESCE(
-           (SELECT json_agg(li.url ORDER BY li.sort_order) FROM listing_images li WHERE li.listing_id = l.id),
-           '[]'
-         ) AS images,
-         COALESCE(
-           (SELECT AVG(r.rating)::NUMERIC(3,2) FROM reviews r WHERE r.listing_id = l.id),
-           0
-         ) AS avg_rating,
-         (SELECT COUNT(*) FROM reviews r WHERE r.listing_id = l.id) AS review_count
-       FROM listings l
-       JOIN profiles p ON p.id = l.user_id
-       ${where}
-       ORDER BY l.is_featured DESC, l.created_at DESC
-       LIMIT $${idx++} OFFSET $${idx++}`,
-      params,
-    );
-
+    const total = count ?? 0;
     return NextResponse.json({
-      data: rows,
+      data: data ?? [],
       meta: { page, limit, total, pages: Math.ceil(total / limit) },
     });
   } catch (err) {
@@ -73,7 +44,6 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/listings
 export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
@@ -82,9 +52,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json() as Record<string, unknown>;
     const {
       category, title, description, price, price_unit,
-      district, province, address,
-      images = [],
-      // category-specific fields
+      district, province, address, images = [],
       property_type, bedrooms, bathrooms, area_sqft, furnished, parking,
       land_type, area_perches, road_access, deed_type,
       vehicle_type, make, model, year, mileage_km, fuel_type, transmission, condition,
@@ -100,83 +68,43 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
+    const { data: listing, error: listingErr } = await supabase
+      .from('listings')
+      .insert({
+        user_id: auth.sub, category, title, description: description ?? null,
+        price: price ?? null, price_unit: price_unit ?? null,
+        district, province: province ?? '', address: address ?? null, status: 'active',
+      })
+      .select()
+      .single();
+    if (listingErr || !listing) throw listingErr ?? new Error('Listing insert failed');
 
-      const { rows: [listing] } = await client.query(
-        `INSERT INTO listings (user_id, category, title, description, price, price_unit, district, province, address, status)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'active')
-         RETURNING *`,
-        [auth.sub, category, title, description ?? null, price ?? null, price_unit ?? null,
-         district, province ?? '', address ?? null],
-      );
-
-      // Insert category-specific data
-      if (category === 'rental') {
-        await client.query(
-          `INSERT INTO listing_rentals (listing_id, property_type, bedrooms, bathrooms, area_sqft, furnished, parking)
-           VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-          [listing.id, property_type ?? null, bedrooms ?? null, bathrooms ?? null,
-           area_sqft ?? null, furnished ?? null, parking ?? null],
-        );
-      } else if (category === 'land') {
-        await client.query(
-          `INSERT INTO listing_lands (listing_id, land_type, area_perches, road_access, deed_type)
-           VALUES ($1,$2,$3,$4,$5)`,
-          [listing.id, land_type ?? null, area_perches ?? null, road_access ?? null, deed_type ?? null],
-        );
-      } else if (category === 'vehicle') {
-        await client.query(
-          `INSERT INTO listing_vehicles (listing_id, vehicle_type, make, model, year, mileage_km, fuel_type, transmission, condition)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-          [listing.id, vehicle_type ?? null, make ?? null, model ?? null, year ?? null,
-           mileage_km ?? null, fuel_type ?? null, transmission ?? null, condition ?? null],
-        );
-      } else if (category === 'business') {
-        await client.query(
-          `INSERT INTO listing_businesses (listing_id, business_type, industry, employees, annual_revenue, established_year)
-           VALUES ($1,$2,$3,$4,$5,$6)`,
-          [listing.id, business_type ?? null, industry ?? null, employees ?? null,
-           annual_revenue ?? null, established_year ?? null],
-        );
-      } else if (category === 'lifestyle') {
-        await client.query(
-          `INSERT INTO listing_lifestyle (listing_id, service_type, availability)
-           VALUES ($1,$2,$3)`,
-          [listing.id, service_type ?? null, availability ? JSON.stringify(availability) : null],
-        );
-      } else if (category === 'tutoring') {
-        await client.query(
-          `INSERT INTO listing_tutoring (listing_id, subject, level, mode, languages)
-           VALUES ($1,$2,$3,$4,$5)`,
-          [listing.id, subject ?? null, level ?? null, mode ?? null, languages ?? null],
-        );
-      }
-
-      // Insert images
-      if (Array.isArray(images) && images.length > 0) {
-        for (let i = 0; i < images.length; i++) {
-          await client.query(
-            `INSERT INTO listing_images (listing_id, url, sort_order) VALUES ($1,$2,$3)`,
-            [listing.id, images[i], i],
-          );
-        }
-      }
-
-      await client.query('COMMIT');
-
-      // Index in Meilisearch (non-blocking)
-      indexListing({ id: listing.id, title: listing.title, description: listing.description,
-        category: listing.category, district: listing.district }).catch(() => {});
-
-      return NextResponse.json(listing, { status: 201 });
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
+    const catInserts: Record<string, object> = {
+      rental:    { listing_id: listing.id, property_type: property_type ?? null, bedrooms: bedrooms ?? null, bathrooms: bathrooms ?? null, area_sqft: area_sqft ?? null, furnished: furnished ?? null, parking: parking ?? null },
+      land:      { listing_id: listing.id, land_type: land_type ?? null, area_perches: area_perches ?? null, road_access: road_access ?? null, deed_type: deed_type ?? null },
+      vehicle:   { listing_id: listing.id, vehicle_type: vehicle_type ?? null, make: make ?? null, model: model ?? null, year: year ?? null, mileage_km: mileage_km ?? null, fuel_type: fuel_type ?? null, transmission: transmission ?? null, condition: condition ?? null },
+      business:  { listing_id: listing.id, business_type: business_type ?? null, industry: industry ?? null, employees: employees ?? null, annual_revenue: annual_revenue ?? null, established_year: established_year ?? null },
+      lifestyle: { listing_id: listing.id, service_type: service_type ?? null, availability: availability ? JSON.stringify(availability) : null },
+      tutoring:  { listing_id: listing.id, subject: subject ?? null, level: level ?? null, mode: mode ?? null, languages: languages ?? null },
+    };
+    const catTable: Record<string, string> = {
+      rental: 'listing_rentals', land: 'listing_lands', vehicle: 'listing_vehicles',
+      business: 'listing_businesses', lifestyle: 'listing_lifestyle', tutoring: 'listing_tutoring',
+    };
+    if (catInserts[category as string]) {
+      await supabase.from(catTable[category as string] as any).insert(catInserts[category as string]);
     }
+
+    if (Array.isArray(images) && images.length > 0) {
+      await supabase.from('listing_images').insert(
+        (images as string[]).map((url, i) => ({ listing_id: listing.id, url, sort_order: i })),
+      );
+    }
+
+    indexListing({ id: listing.id, title: listing.title, description: listing.description,
+      category: listing.category, district: listing.district }).catch(() => {});
+
+    return NextResponse.json(listing, { status: 201 });
   } catch (err) {
     console.error('[POST /api/listings]', err);
     return NextResponse.json({ error: { message: 'Failed to create listing' } }, { status: 500 });

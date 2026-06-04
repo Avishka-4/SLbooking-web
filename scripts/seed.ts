@@ -1,68 +1,73 @@
 /**
- * Seed script — run once after migration:
+ * Seed script — run once after migrations:
  *   npm run seed
  */
-import { Pool } from 'pg';
+import { createClient } from '@supabase/supabase-js';
 import bcrypt from 'bcryptjs';
+import { randomUUID } from 'crypto';
 
-const db = new Pool({ connectionString: process.env.DATABASE_URL });
+const supabase = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+);
 
 async function seed() {
   console.log('🌱 Seeding database…');
 
-  // ── Admin user ────────────────────────────────────────────────────────────
   const adminEmail    = process.env.ADMIN_EMAIL    ?? 'admin@slbooking.com';
-  const adminPassword = process.env.ADMIN_PASSWORD ?? 'admin';
-  const hash = await bcrypt.hash(adminPassword, 12);
+  const adminPassword = process.env.ADMIN_PASSWORD ?? 'admin123';
 
-  const { rows: [existing] } = await db.query(
-    'SELECT id FROM users WHERE email = $1',
-    [adminEmail],
-  );
+  // ── Admin user (bcrypt + JWT auth, no Supabase Auth) ─────────────────────
+  const { data: existing } = await supabase
+    .from('users')
+    .select('id')
+    .eq('email', adminEmail)
+    .maybeSingle();
+
+  const passwordHash = await bcrypt.hash(adminPassword, 12);
 
   if (!existing) {
-    const { rows: [admin] } = await db.query(
-      `INSERT INTO users (email, password_hash, role, is_verified)
-       VALUES ($1, $2, 'admin', true)
-       RETURNING id`,
-      [adminEmail, hash],
-    );
-    await db.query(
-      `INSERT INTO profiles (id, name) VALUES ($1, 'SLbooking Admin')`,
-      [admin.id],
-    );
-    console.log(`✅ Admin created: ${adminEmail}`);
+    const id = randomUUID();
+    const { error: userErr } = await supabase.from('users').insert({
+      id,
+      email: adminEmail,
+      password_hash: passwordHash,
+      role: 'admin',
+      is_verified: true,
+    });
+    if (userErr) {
+      console.error('❌ Failed to create admin user:', userErr.message);
+    } else {
+      await supabase.from('profiles').insert({ id, name: 'SLbooking Admin' });
+      console.log(`✅ Admin created: ${adminEmail}`);
+    }
   } else {
-    console.log(`ℹ️  Admin already exists: ${adminEmail}`);
+    await supabase
+      .from('users')
+      .update({ password_hash: passwordHash, role: 'admin' })
+      .eq('email', adminEmail);
+    console.log(`✅ Admin password updated: ${adminEmail}`);
   }
 
   // ── Ad packages ───────────────────────────────────────────────────────────
   const packages = [
-    { name: 'Basic 7-Day',      category: null,      days: 7,   price: 500,   featured: false },
-    { name: 'Standard 15-Day',  category: null,      days: 15,  price: 1000,  featured: false },
-    { name: 'Premium 30-Day',   category: null,      days: 30,  price: 1800,  featured: false },
-    { name: 'Featured 30-Day',  category: null,      days: 30,  price: 3500,  featured: true  },
-    { name: 'Tutoring 6-Month', category: 'tutoring', days: 180, price: 5000,  featured: false },
-    { name: 'Tutoring 1-Year',  category: 'tutoring', days: 365, price: 8500,  featured: true  },
+    { name: 'Basic 7-Day',      category: null,       duration_days: 7,   price_lkr: 500,  is_featured: false },
+    { name: 'Standard 15-Day',  category: null,       duration_days: 15,  price_lkr: 1000, is_featured: false },
+    { name: 'Premium 30-Day',   category: null,       duration_days: 30,  price_lkr: 1800, is_featured: false },
+    { name: 'Featured 30-Day',  category: null,       duration_days: 30,  price_lkr: 3500, is_featured: true  },
+    { name: 'Tutoring 6-Month', category: 'tutoring', duration_days: 180, price_lkr: 5000, is_featured: false },
+    { name: 'Tutoring 1-Year',  category: 'tutoring', duration_days: 365, price_lkr: 8500, is_featured: true  },
   ];
 
   for (const pkg of packages) {
-    const { rows: [ex] } = await db.query(
-      'SELECT id FROM ad_packages WHERE name = $1',
-      [pkg.name],
-    );
+    const { data: ex } = await supabase.from('ad_packages').select('id').eq('name', pkg.name).maybeSingle();
     if (!ex) {
-      await db.query(
-        `INSERT INTO ad_packages (name, category, duration_days, price_lkr, is_featured, is_active)
-         VALUES ($1, $2, $3, $4, $5, true)`,
-        [pkg.name, pkg.category, pkg.days, pkg.price, pkg.featured],
-      );
+      await supabase.from('ad_packages').insert({ ...pkg, is_active: true });
       console.log(`✅ Package: ${pkg.name}`);
     }
   }
 
   console.log('🎉 Seed complete.');
-  await db.end();
 }
 
 seed().catch((err) => { console.error(err); process.exit(1); });

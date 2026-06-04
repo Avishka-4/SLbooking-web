@@ -23,7 +23,7 @@ async function uploadFiles(files: File[]): Promise<string[]> {
 }
 
 export default function CreateTutoring() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isReady } = useAuth();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -34,13 +34,14 @@ export default function CreateTutoring() {
     medium: 'physical',
     location: '',
     district: '',
+    contactNumber: '',
     price: '',
     images: [] as File[],
   });
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, router]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -48,7 +49,7 @@ export default function CreateTutoring() {
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
-      await api.post('/api/listings', {
+      const listing = await api.post<{ id: string }>('/api/listings', {
         category: 'tutoring', title: formData.title, description: formData.description,
         price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per month',
         district: formData.district, province: '', address: formData.location,
@@ -56,8 +57,10 @@ export default function CreateTutoring() {
         mode: formData.medium === 'physical' ? 'in-person' : formData.medium === 'online' ? 'online' : 'both',
         images: imageUrls,
       });
-      toast.success('Tutoring listing created!');
-      router.push('/profile/hosted-by-me');
+      sessionStorage.setItem('listing_id', listing.id);
+      sessionStorage.setItem('adFileType', 'image');
+      toast.success('Listing created! Proceed to choose your ad package.');
+      router.push('/ad-pricing');
     } catch { toast.error('Failed to create listing. Please try again.'); }
     finally { setSubmitting(false); }
   };
@@ -111,12 +114,21 @@ export default function CreateTutoring() {
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
-                <label className="block text-sm font-semibold mb-2">Monthly Fee (LKR) *</label>
-                <input type="number" required value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="e.g., 2500" className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />
+                <label className="block text-sm font-semibold mb-2">District *</label>
+                <select required value={formData.district} onChange={(e) => setFormData({ ...formData, district: e.target.value })} className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary bg-white">
+                  <option value="">Select district</option>
+                  {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
+                </select>
               </div>
               <div>
                 <label className="block text-sm font-semibold mb-2">Contact Number *</label>
                 <input type="tel" required value={formData.contactNumber} onChange={(e) => setFormData({ ...formData, contactNumber: e.target.value })} placeholder="+94 77 123 4567" className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />
+              </div>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-sm font-semibold mb-2">Monthly Fee (LKR) *</label>
+                <input type="number" required value={formData.price} onChange={(e) => setFormData({ ...formData, price: e.target.value })} placeholder="e.g., 2500" className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />
               </div>
             </div>
             <div>

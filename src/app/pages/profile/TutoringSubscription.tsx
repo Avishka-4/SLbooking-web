@@ -53,13 +53,13 @@ const plans = [
 ];
 
 export default function TutoringSubscription() {
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, isReady } = useAuth();
   const router = useRouter();
   const [subscription, setSubscription] = useState<Subscription | null>(null);
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, router]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
   const calculateDaysRemaining = () => {
     if (!subscription || subscription.status !== 'active') return 0;

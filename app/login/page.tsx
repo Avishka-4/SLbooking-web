@@ -1,9 +1,5 @@
-﻿import Login from '@/app/pages/Login'
-
-export const dynamic = 'force-dynamic'
-
+import Login from '@/app/pages/Login'
 
 export default function Page() {
   return <Login />
 }
-

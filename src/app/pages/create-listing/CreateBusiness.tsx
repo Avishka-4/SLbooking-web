@@ -23,7 +23,7 @@ async function uploadFiles(files: File[]): Promise<string[]> {
 }
 
 export default function CreateBusiness() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isReady } = useAuth();
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -40,8 +40,8 @@ export default function CreateBusiness() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, router]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
   const AMENITIES = ['AC', 'Non-AC', 'Parking', 'Poolside', 'WiFi', 'Bar', 'Garden', 'Sea View'];
 
@@ -55,14 +55,16 @@ export default function CreateBusiness() {
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
-      await api.post('/api/listings', {
+      const listing = await api.post<{ id: string }>('/api/listings', {
         category: 'business', title: formData.title, description: formData.description,
         price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per event',
         district: formData.district, province: '', address: formData.town,
         business_type: formData.type, images: imageUrls,
       });
-      toast.success('Business listing created!');
-      router.push('/profile/hosted-by-me');
+      sessionStorage.setItem('listing_id', listing.id);
+      sessionStorage.setItem('adFileType', 'image');
+      toast.success('Listing created! Proceed to choose your ad package.');
+      router.push('/ad-pricing');
     } catch { toast.error('Failed to create listing. Please try again.'); }
     finally { setSubmitting(false); }
   };

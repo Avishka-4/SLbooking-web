@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { generateToken, hashToken } from '@/lib/tokens';
-import { sendPasswordResetEmail } from '@/lib/mailer';
+import { createServerClient } from '@supabase/ssr';
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,21 +12,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Always return 202 — don't reveal whether the email exists
-    const { rows } = await db.query<{ id: string }>('SELECT id FROM users WHERE email = $1', [email]);
-    if (rows.length) {
-      const raw = generateToken();
-      const expiresAt = new Date(Date.now() + 3_600_000); // 1 hour
-      await db.query(
-        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-         VALUES ($1, $2, $3)
-         ON CONFLICT DO NOTHING`,
-        [rows[0].id, hashToken(raw), expiresAt],
-      );
-      await sendPasswordResetEmail(email, raw).catch((err) => {
-        console.error('[reset-password] email send failed:', err);
-      });
-    }
+    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      { cookies: { getAll: () => request.cookies.getAll(), setAll: () => {} } },
+    );
+
+    // Supabase sends the reset email — always return 202 to avoid leaking existence
+    await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${appUrl}/forgot-password?step=reset`,
+    });
 
     return NextResponse.json({ ok: true }, { status: 202 });
   } catch (err) {

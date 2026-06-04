@@ -36,13 +36,13 @@ const StatusBadge = ({ status }: { status: string }) => {
 };
 
 export default function Payments() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, isReady } = useAuth();
   const router = useRouter();
   const [filter, setFilter] = useState('all');
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
   const filtered = filter === 'all' ? transactions : transactions.filter((t) => t.type === filter);
 

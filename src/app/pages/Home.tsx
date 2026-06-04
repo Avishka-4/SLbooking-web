@@ -44,9 +44,9 @@ export default function Home() {
               Explore local.<br />
               <span className="text-primary">Enjoy deals.</span>
             </h1>
-            <p className="text-2xl text-white/80 mb-2">Experience Sri Lanka.</p>
-            <p className="text-white/60 mb-10 max-w-2xl mx-auto">
-              Book stays, lifestyle services, and tutoring â€” all from one trusted platform.
+            <p className="text-2xl text-white/80 mb-2" suppressHydrationWarning>Experience Sri Lanka.</p>
+            <p className="text-white/60 mb-10 max-w-2xl mx-auto" suppressHydrationWarning>
+              Book stays, lifestyle services, and tutoring all from one trusted platform.
             </p>
             {/* Search Bar */}
             <div className="group max-w-3xl mx-auto">
@@ -105,8 +105,8 @@ export default function Home() {
               Explore the island.<br />
               <span className="text-primary">Enjoy the comfort.</span>
             </h1>
-            <p className="text-2xl text-white/80 mb-2">Experience Sri Lanka.</p>
-            <p className="text-white/60 mb-10 max-w-2xl mx-auto">
+            <p className="text-2xl text-white/80 mb-2" suppressHydrationWarning>Experience Sri Lanka.</p>
+            <p className="text-white/60 mb-10 max-w-2xl mx-auto" suppressHydrationWarning>
               Discover businesses, lands, and vehicles across the island.
             </p>
             {/* Search Bar */}
@@ -237,7 +237,7 @@ export default function Home() {
           <div className="mt-6">
             <div className="bg-white rounded-2xl p-5 border border-border shadow-sm">
               <button
-                onClick={() => router.push('/ad-pricing')}
+                onClick={() => router.push('/profile/create-ad')}
                 className="w-full group relative overflow-hidden rounded-2xl p-6 text-center transition-all duration-300 hover:scale-[1.02] shadow-lg hover:shadow-xl"
                 style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
               >
@@ -247,7 +247,7 @@ export default function Home() {
                     <Upload className="h-8 w-8 text-white" />
                   </div>
                   <h3 className="text-white mb-1" style={{ fontWeight: 700, fontSize: '1.125rem' }}>Post an Ad</h3>
-                  <p className="text-white/90 text-xs">Share your listing with thousands</p>
+                  <p className="text-white/90 text-xs" suppressHydrationWarning>Share your listing with thousands</p>
                   <div className="flex items-center justify-center gap-2 mt-4 text-white/80 text-xs">
                     <PlusCircle className="h-4 w-4" />
                     <span>Click to get started</span>
@@ -270,7 +270,7 @@ export default function Home() {
                       <MapPin className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
                       Rentals
                     </h2>
-                    <p className="text-muted-foreground mt-2">Holiday stays and short-term properties</p>
+                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Holiday stays and short-term properties</p>
                   </div>
                   <Link href="/services/rentals" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
@@ -291,7 +291,7 @@ export default function Home() {
                       <Settings className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
                       Lifestyle Services
                     </h2>
-                    <p className="text-muted-foreground mt-2">Spas, salons, tailoring & more</p>
+                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Spas, salons, tailoring & more</p>
                   </div>
                   <Link href="/services/lifestyle" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
@@ -314,7 +314,7 @@ export default function Home() {
                     </div>
                     <h2 className="text-3xl font-extrabold tracking-tight">Tutoring Services</h2>
                   </div>
-                  <p className="text-white/90 text-lg max-w-lg leading-relaxed">
+                  <p className="text-white/90 text-lg max-w-lg leading-relaxed" suppressHydrationWarning>
                     Expert tutors for O/L, A/L, and Spoken English. Learn from the best, wherever you are in Sri Lanka.
                   </p>
                 </div>
@@ -338,7 +338,7 @@ export default function Home() {
                       <Briefcase className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
                       Businesses for Sale
                     </h2>
-                    <p className="text-muted-foreground mt-2">Established businesses looking for new owners</p>
+                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Established businesses looking for new owners</p>
                   </div>
                   <Link href="/market/businesses" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
@@ -359,7 +359,7 @@ export default function Home() {
                       <TreePine className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
                       Lands
                     </h2>
-                    <p className="text-muted-foreground mt-2">Prime real estate across Sri Lanka</p>
+                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Prime real estate across Sri Lanka</p>
                   </div>
                   <Link href="/market/lands" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />
@@ -380,7 +380,7 @@ export default function Home() {
                       <Car className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
                       Vehicles
                     </h2>
-                    <p className="text-muted-foreground mt-2">Cars, SUVs, and vans</p>
+                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Cars, SUVs, and vans</p>
                   </div>
                   <Link href="/market/vehicles" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
                     View all <ArrowRight className="h-4 w-4" />

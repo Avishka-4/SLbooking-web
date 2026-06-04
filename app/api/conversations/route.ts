@@ -1,44 +1,96 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 
-// GET /api/conversations — list conversations for current user
 export async function GET(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
   try {
-    const { rows } = await db.query(
-      `SELECT
-         c.id, c.listing_id, c.created_at, c.last_message_at,
-         l.title AS listing_title, l.category AS listing_category,
-         CASE WHEN c.participant_a = $1 THEN c.participant_b ELSE c.participant_a END AS other_user_id,
-         op.name AS other_user_name, op.avatar_url AS other_user_avatar,
-         (SELECT m.body FROM messages m WHERE m.conversation_id = c.id ORDER BY m.created_at DESC LIMIT 1) AS last_message,
-         (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id AND m.sender_id != $1 AND m.read_at IS NULL) AS unread_count
-       FROM conversations c
-       JOIN profiles op ON op.id = CASE WHEN c.participant_a = $1 THEN c.participant_b ELSE c.participant_a END
-       LEFT JOIN listings l ON l.id = c.listing_id
-       WHERE c.participant_a = $1 OR c.participant_b = $1
-       ORDER BY COALESCE(c.last_message_at, c.created_at) DESC`,
-      [auth.sub],
-    );
-    return NextResponse.json({ data: rows });
+    // 1. All conversations this user participates in
+    const { data: convs, error: convErr } = await supabase
+      .from('conversations')
+      .select('id, listing_id, participant_a, participant_b')
+      .or(`participant_a.eq.${auth.sub},participant_b.eq.${auth.sub}`);
+
+    if (convErr) throw convErr;
+    if (!convs?.length) return NextResponse.json({ data: [] });
+
+    // 2. Other-user profiles
+    const otherIds = [...new Set(
+      convs.map((c) => (c.participant_a === auth.sub ? c.participant_b : c.participant_a)),
+    )];
+    const { data: profiles } = await supabase
+      .from('profiles')
+      .select('id, name, avatar_url')
+      .in('id', otherIds);
+    const profileMap = new Map(profiles?.map((p) => [p.id, p]) ?? []);
+
+    // 3. All messages for these conversations (for last message + unread)
+    const convIds = convs.map((c) => c.id);
+    const { data: msgs } = await supabase
+      .from('messages')
+      .select('id, conversation_id, body, attachment_url, created_at, sender_id, read_at')
+      .in('conversation_id', convIds)
+      .order('created_at', { ascending: false });
+
+    // last message and unread count per conversation
+    const lastMsgMap = new Map<string, any>();
+    const unreadMap = new Map<string, number>();
+    for (const m of msgs ?? []) {
+      if (!lastMsgMap.has(m.conversation_id)) lastMsgMap.set(m.conversation_id, m);
+      if (m.sender_id !== auth.sub && !m.read_at) {
+        unreadMap.set(m.conversation_id, (unreadMap.get(m.conversation_id) ?? 0) + 1);
+      }
+    }
+
+    // 4. Listing info (optional)
+    const listingIds = [...new Set(convs.filter((c) => c.listing_id).map((c) => c.listing_id!))];
+    const { data: listings } = listingIds.length
+      ? await supabase.from('listings').select('id, title, category').in('id', listingIds)
+      : { data: [] };
+    const listingMap = new Map(listings?.map((l) => [l.id, l]) ?? []);
+
+    // 5. Build and sort result
+    const result = convs
+      .map((c) => {
+        const otherId = c.participant_a === auth.sub ? c.participant_b : c.participant_a;
+        const profile = profileMap.get(otherId);
+        const last = lastMsgMap.get(c.id);
+        const listing = c.listing_id ? listingMap.get(c.listing_id) : null;
+        return {
+          id: c.id,
+          listing_id: c.listing_id ?? null,
+          listing_title: listing?.title ?? null,
+          listing_category: listing?.category ?? null,
+          other_user_id: otherId,
+          other_user_name: profile?.name ?? 'Unknown',
+          other_user_avatar: profile?.avatar_url ?? null,
+          last_message: last?.body || (last?.attachment_url ? '📎 Attachment' : null),
+          unread_count: unreadMap.get(c.id) ?? 0,
+          last_message_at: last?.created_at ?? null,
+        };
+      })
+      .sort((a, b) => {
+        if (!a.last_message_at) return 1;
+        if (!b.last_message_at) return -1;
+        return new Date(b.last_message_at).getTime() - new Date(a.last_message_at).getTime();
+      });
+
+    return NextResponse.json({ data: result });
   } catch (err) {
     console.error('[GET /api/conversations]', err);
     return NextResponse.json({ error: { message: 'Failed to fetch conversations' } }, { status: 500 });
   }
 }
 
-// POST /api/conversations — start or get existing conversation
 export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
   try {
     const { other_user_id, listing_id } = await request.json() as {
-      other_user_id?: string;
-      listing_id?: string;
+      other_user_id?: string; listing_id?: string;
     };
 
     if (!other_user_id) {
@@ -54,23 +106,23 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // Check if conversation already exists
-    const { rows: [existing] } = await db.query(
-      `SELECT * FROM conversations
-       WHERE (participant_a=$1 AND participant_b=$2) OR (participant_a=$2 AND participant_b=$1)
-       ${listing_id ? 'AND listing_id=$3' : ''}
-       LIMIT 1`,
-      listing_id ? [auth.sub, other_user_id, listing_id] : [auth.sub, other_user_id],
-    );
-
+    // Return existing conversation if one exists
+    let existingQuery = supabase
+      .from('conversations')
+      .select('*')
+      .or(
+        `and(participant_a.eq.${auth.sub},participant_b.eq.${other_user_id}),` +
+        `and(participant_a.eq.${other_user_id},participant_b.eq.${auth.sub})`,
+      );
+    if (listing_id) existingQuery = existingQuery.eq('listing_id', listing_id);
+    const { data: existing } = await existingQuery.maybeSingle();
     if (existing) return NextResponse.json(existing);
 
-    const { rows: [conv] } = await db.query(
-      `INSERT INTO conversations (participant_a, participant_b, listing_id)
-       VALUES ($1,$2,$3)
-       RETURNING *`,
-      [auth.sub, other_user_id, listing_id ?? null],
-    );
+    const { data: conv, error: convErr } = await supabase
+      .from('conversations')
+      .insert({ participant_a: auth.sub, participant_b: other_user_id, listing_id: listing_id ?? null })
+      .select().single();
+    if (convErr) throw convErr;
 
     return NextResponse.json(conv, { status: 201 });
   } catch (err) {

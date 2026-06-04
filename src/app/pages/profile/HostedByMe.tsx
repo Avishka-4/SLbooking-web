@@ -15,7 +15,7 @@ interface HostedListing {
   id: string;
   type: string;
   title: string;
-  image: string;
+  image: string | null;
   location: string;
   price: string;
   rating: number;
@@ -36,13 +36,14 @@ const serviceTypes = [
 ];
 
 export default function HostedByMe() {
-  const { isLoggedIn, user } = useAuth();
+  const { isLoggedIn, isReady, user } = useAuth();
   const router = useRouter();
   const [filter, setFilter] = useState('all');
   const [showAddPopup, setShowAddPopup] = useState(false);
   const [hostedListings, setHostedListings] = useState<HostedListing[]>([]);
 
   useEffect(() => {
+    if (!isReady) return;
     if (!isLoggedIn) {
       router.push('/login');
       return;
@@ -79,7 +80,7 @@ export default function HostedByMe() {
             id: item.id,
             type: item.category,
             title: item.title,
-            image: item.images?.[0] ?? '',
+            image: item.images?.[0] ?? null,
             location: item.address ?? item.district ?? '',
             price: priceLabel,
             rating: Number(item.avg_rating ?? 0),
@@ -204,7 +205,11 @@ export default function HostedByMe() {
               <div key={listing.id} className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all group">
                 {/* Image */}
                 <div className="relative">
-                  <img src={listing.image} alt={listing.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
+                  {listing.image ? (
+                    <img src={listing.image} alt={listing.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
+                  ) : (
+                    <div className="w-full h-48 bg-muted flex items-center justify-center text-muted-foreground text-sm">No image</div>
+                  )}
                   <div className={`absolute top-3 left-3 px-3 py-1.5 ${typeConfig.bgColor} ${typeConfig.textColor} rounded-lg text-xs font-bold flex items-center gap-1 shadow-md backdrop-blur-sm`}>
                     {typeConfig.icon}
                     {typeConfig.label}

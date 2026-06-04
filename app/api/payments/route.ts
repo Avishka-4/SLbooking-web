@@ -1,27 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 import { randomUUID } from 'crypto';
 
-// GET /api/payments — list payments for current user
 export async function GET(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
   try {
-    const { rows } = await db.query(
-      `SELECT
-         p.id, p.amount_lkr, p.payment_method, p.payment_ref,
-         p.status, p.slip_url, p.created_at,
-         l.title AS listing_title, l.category AS listing_category,
-         pk.name AS package_name, pk.duration_days
-       FROM payments p
-       LEFT JOIN listings l ON l.id = p.listing_id
-       LEFT JOIN ad_packages pk ON pk.id = p.package_id
-       WHERE p.user_id = $1
-       ORDER BY p.created_at DESC`,
-      [auth.sub],
-    );
+    const { data, error } = await supabase
+      .from('payments')
+      .select(`
+        id, amount_lkr, payment_method, payment_ref, status, slip_url, created_at,
+        listings(title, category),
+        ad_packages(name, duration_days)
+      `)
+      .eq('user_id', auth.sub)
+      .order('created_at', { ascending: false });
+    if (error) throw error;
+
+    const rows = (data ?? []).map((p: any) => ({
+      ...p,
+      listing_title:    p.listings?.title,
+      listing_category: p.listings?.category,
+      package_name:     p.ad_packages?.name,
+      duration_days:    p.ad_packages?.duration_days,
+      listings: undefined, ad_packages: undefined,
+    }));
+
     return NextResponse.json({ data: rows });
   } catch (err) {
     console.error('[GET /api/payments]', err);
@@ -29,50 +35,154 @@ export async function GET(request: NextRequest) {
   }
 }
 
-// POST /api/payments — create a payment record with uploaded slip
-// Listing stays inactive until admin verifies the payment slip.
 export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
   try {
     const body = await request.json() as {
-      listing_id?: string;
-      package_id?: string;
-      amount_lkr?: number;
+      listing_id?:   string;
+      package_id?:   string;
+      amount_lkr?:   number;
       payment_method?: string;
-      payment_ref?: string;
-      slip_url?: string;
+      payment_ref?:  string;
+      slip_url?:     string;
+      // ad context (used for admin notification only, not stored in payments table)
+      ad_name?:      string;
+      ad_media_url?: string;
+      ad_type?:      string;
+      ad_duration?:  number;
     };
-    const { listing_id, package_id, amount_lkr, payment_method, payment_ref, slip_url } = body;
 
-    if (!amount_lkr) {
+    const {
+      listing_id, package_id, amount_lkr, payment_method,
+      payment_ref, slip_url,
+      ad_name, ad_media_url, ad_type, ad_duration,
+    } = body;
+
+    // amount_lkr is required
+    if (amount_lkr === undefined || amount_lkr === null) {
       return NextResponse.json(
         { error: { message: 'amount_lkr is required', code: 'VALIDATION_ERROR' } },
         { status: 400 },
       );
     }
 
-    const ref = payment_ref ?? `SLB-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`;
-    // Bank transfer with slip goes to pending_verification; everything else stays pending
+    const ref    = payment_ref ?? `SLB-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`;
     const status = slip_url ? 'pending_verification' : 'pending';
 
-    const { rows: [payment] } = await db.query(
-      `INSERT INTO payments
-         (user_id, listing_id, package_id, amount_lkr, payment_method, payment_ref, status, slip_url)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
-       RETURNING *`,
-      [
-        auth.sub,
-        listing_id ?? null,
-        package_id ?? null,
+    const { data: payment, error: payErr } = await supabase
+      .from('payments')
+      .insert({
+        user_id:        auth.sub,
+        listing_id:     listing_id  ?? null,
+        package_id:     package_id  ?? null,
         amount_lkr,
-        payment_method ?? 'bank_transfer',
-        ref,
+        payment_method: payment_method ?? 'bank_transfer',
+        payment_ref:    ref,
         status,
-        slip_url ?? null,
-      ],
-    );
+        slip_url:       slip_url ?? null,
+      })
+      .select().single();
+    if (payErr) throw payErr;
+
+    // ── Rich admin notification when receipt is uploaded ──────────────────────
+    if (slip_url) {
+      try {
+        const { data: adminUser } = await supabase
+          .from('users')
+          .select('id')
+          .eq('role', 'admin')
+          .maybeSingle();
+
+        if (adminUser) {
+          // Build a human-readable label for the ad
+          const typeLabel    = ad_type === 'video' ? 'Video Ad' : 'Image/Poster Ad';
+          const durationText = ad_duration ? `${ad_duration} days` : 'N/A';
+          const adTitle      = ad_name    || 'Untitled Ad';
+
+          // Find or create the user ↔ admin conversation
+          const { data: existingConv } = await supabase
+            .from('conversations')
+            .select('id')
+            .or(
+              `and(participant_a.eq.${auth.sub},participant_b.eq.${adminUser.id}),` +
+              `and(participant_a.eq.${adminUser.id},participant_b.eq.${auth.sub})`,
+            )
+            .maybeSingle();
+
+          let convId: string;
+          if (existingConv) {
+            convId = existingConv.id;
+          } else {
+            const { data: newConv, error: convErr } = await supabase
+              .from('conversations')
+              .insert({
+                participant_a: auth.sub,
+                participant_b: adminUser.id,
+                listing_id:    listing_id ?? null,
+              })
+              .select('id')
+              .single();
+            if (convErr) throw convErr;
+            convId = newConv!.id;
+          }
+
+          const now = new Date().toISOString();
+
+          // ── Message 1: Ad creative ────────────────────────────────────────
+          // Only send if we have a media URL to attach
+          if (ad_media_url) {
+            const adMsg =
+              `🎯 New Ad Submission — Review Required\n` +
+              `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+              `📌 Ad Name   : ${adTitle}\n` +
+              `📁 Ad Type   : ${typeLabel}\n` +
+              `⏱  Duration  : ${durationText}\n` +
+              `💰 Amount    : Rs ${amount_lkr.toLocaleString()}\n` +
+              `🔖 Ref       : ${ref}\n` +
+              `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+              `The ad creative is attached. Please review for content compliance before activation.`;
+
+            await supabase.from('messages').insert({
+              conversation_id: convId,
+              sender_id:       auth.sub,
+              body:            adMsg,
+              attachment_url:  ad_media_url,
+            });
+          }
+
+          // ── Message 2: Payment receipt ────────────────────────────────────
+          const receiptMsg =
+            `💳 Payment Receipt Uploaded\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `Transfer of Rs ${amount_lkr.toLocaleString()} has been submitted.\n` +
+            `Receipt is attached above for your verification.\n\n` +
+            `✅ Action Required:\n` +
+            `  1. Verify the payment matches the amount (Rs ${amount_lkr.toLocaleString()})\n` +
+            `  2. Review the ad creative in the message above\n` +
+            `  3. Activate the ad once both are confirmed\n` +
+            `━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n` +
+            `Ref: ${ref}`;
+
+          await supabase.from('messages').insert({
+            conversation_id: convId,
+            sender_id:       auth.sub,
+            body:            receiptMsg,
+            attachment_url:  slip_url,
+          });
+
+          // Update conversation timestamp so it surfaces at the top for admin
+          await supabase
+            .from('conversations')
+            .update({ last_message_at: now })
+            .eq('id', convId);
+        }
+      } catch (notifyErr) {
+        // Notification is non-fatal — payment is already saved
+        console.error('[payments] admin notification failed:', notifyErr);
+      }
+    }
 
     return NextResponse.json(payment, { status: 201 });
   } catch (err) {

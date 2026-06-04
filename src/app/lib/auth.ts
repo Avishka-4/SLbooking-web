@@ -1,14 +1,38 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { verifyAccessToken, type JwtPayload } from './jwt';
+import { createRouteClient } from './supabase-server';
+import { verifyAccessToken } from './jwt';
 
-export async function getAuth(request: NextRequest): Promise<JwtPayload | null> {
-  // Cookie (web browser) takes precedence; Authorization header serves mobile app
-  const token =
-    request.cookies.get('slb_access')?.value ??
-    request.headers.get('Authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) return null;
+export interface AuthUser {
+  sub: string;
+  role: 'user' | 'admin';
+}
+
+export async function getAuth(request: NextRequest): Promise<AuthUser | null> {
+  // 1. Try custom JWT (carries admin role, used by admin flows)
+  const token = request.cookies.get('slb_access')?.value;
+  if (token) {
+    try {
+      const payload = await verifyAccessToken(token);
+      return { sub: payload.sub, role: payload.role };
+    } catch {}
+  }
+
+  // 2. Fall back to Supabase session cookie (set by login/register/OAuth).
+  //    Fast-path: if no Supabase-shaped cookie exists at all, skip the client call.
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+
+  const hasSbCookie = request.cookies.getAll().some(
+    (c) => c.name.startsWith('sb-') && c.name.endsWith('-auth-token'),
+  );
+  if (!hasSbCookie) return null;
+
   try {
-    return await verifyAccessToken(token);
+    const { client } = createRouteClient(request);
+    const { data: { session } } = await client.auth.getSession();
+    if (!session?.user) return null;
+    return { sub: session.user.id, role: 'user' };
   } catch {
     return null;
   }

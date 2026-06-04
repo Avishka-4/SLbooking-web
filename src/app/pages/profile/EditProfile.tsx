@@ -79,10 +79,12 @@ function Toggle({ label, desc, checked, onChange }: { label: string; desc: strin
 }
 
 export default function EditProfile() {
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, isReady, updateProfile } = useAuth();
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<Tab>('personal');
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [focusedSocial, setFocusedSocial] = useState<string | null>(null);
@@ -109,6 +111,20 @@ export default function EditProfile() {
     confirmPassword: '',
   });
 
+  // Sync form when user data loads (e.g. on hard refresh)
+  useEffect(() => {
+    if (user) {
+      setForm((prev) => ({
+        ...prev,
+        name: user.name ?? prev.name,
+        email: user.email ?? prev.email,
+        phone: user.phone ?? prev.phone,
+        location: user.location ?? prev.location,
+        bio: user.bio ?? prev.bio,
+      }));
+    }
+  }, [user?.id]);
+
   const [notifications, setNotifications] = useState({
     emailBookings: true,
     emailMessages: true,
@@ -120,9 +136,10 @@ export default function EditProfile() {
   });
 
   useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, navigate]);
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
 
+  if (!isReady) return null;
   if (!user) return null;
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
@@ -130,10 +147,24 @@ export default function EditProfile() {
     setSaved(false);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaved(true);
-    setTimeout(() => setSaved(false), 4000);
+    setSaveError('');
+    setSaving(true);
+    try {
+      await updateProfile({
+        name: form.name,
+        phone: form.phone,
+        location: form.location,
+        bio: form.bio,
+      });
+      setSaved(true);
+      setTimeout(() => setSaved(false), 4000);
+    } catch {
+      setSaveError('Failed to save changes. Please try again.');
+    } finally {
+      setSaving(false);
+    }
   };
 
   const toggleNotif = (key: keyof typeof notifications) => {
@@ -183,7 +214,7 @@ export default function EditProfile() {
 
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 h-full flex items-end pb-4">
           <button
-            onClick={() => navigate('/profile')}
+            onClick={() => router.push('/profile')}
             className="flex items-center gap-2 text-sm text-emerald-200 hover:text-white transition-colors mb-1"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -741,18 +772,22 @@ export default function EditProfile() {
               )}
 
               {/* Save Button */}
-              <div className="mt-6 flex items-center gap-3">
+              <div className="mt-6 flex items-center gap-3 flex-wrap">
                 <button
                   type="submit"
-                  className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl text-white text-sm transition-all shadow-lg hover:shadow-xl hover:opacity-95"
+                  disabled={saving}
+                  className="flex items-center gap-2.5 px-8 py-3.5 rounded-2xl text-white text-sm transition-all shadow-lg hover:shadow-xl hover:opacity-95 disabled:opacity-60"
                   style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 600, boxShadow: '0 6px 20px rgba(16,185,129,0.35)' }}
                 >
-                  <Save className="h-4 w-4" />
-                  Save Changes
+                  {saving ? (
+                    <><span className="h-4 w-4 border-2 border-white border-t-transparent rounded-full animate-spin inline-block" /> Saving…</>
+                  ) : (
+                    <><Save className="h-4 w-4" /> Save Changes</>
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={() => navigate('/profile')}
+                  onClick={() => router.push('/profile')}
                   className="px-6 py-3.5 rounded-2xl text-sm border-2 border-gray-200 hover:border-emerald-200 hover:bg-emerald-50 transition-all text-gray-500"
                   style={{ fontWeight: 500 }}
                 >
@@ -761,6 +796,11 @@ export default function EditProfile() {
                 {saved && (
                   <span className="flex items-center gap-2 text-sm text-emerald-600" style={{ fontWeight: 600 }}>
                     <CheckCircle className="h-4 w-4" /> All changes saved!
+                  </span>
+                )}
+                {saveError && (
+                  <span className="flex items-center gap-2 text-sm text-red-600">
+                    {saveError}
                   </span>
                 )}
               </div>
@@ -966,7 +1006,7 @@ export default function EditProfile() {
                       // Simulate account deletion
                       alert('Account deletion initiated. In a real app, this would delete your account permanently.');
                       setShowDeleteModal(false);
-                      navigate('/');
+                      router.push('/');
                     }}
                     disabled={!deletePassword}
                     className="flex-1 px-6 py-3.5 rounded-2xl text-sm transition-all flex items-center justify-center gap-2"

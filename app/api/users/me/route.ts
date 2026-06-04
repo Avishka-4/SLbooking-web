@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 
 export async function PATCH(request: NextRequest) {
@@ -8,52 +8,37 @@ export async function PATCH(request: NextRequest) {
 
   try {
     const body = await request.json() as {
-      name?: string;
-      phone?: string;
-      location?: string;
-      bio?: string;
-      avatar?: string;
+      name?: string; phone?: string; location?: string; bio?: string; avatar?: string;
     };
 
-    const fields: string[] = [];
-    const values: unknown[] = [];
-    let i = 1;
+    const update: Record<string, string> = {};
+    if (body.name     !== undefined) update.name       = body.name.trim();
+    if (body.phone    !== undefined) update.phone      = body.phone.trim();
+    if (body.location !== undefined) update.location   = body.location.trim();
+    if (body.bio      !== undefined) update.bio        = body.bio.trim();
+    if (body.avatar   !== undefined) update.avatar_url = body.avatar;
 
-    if (body.name !== undefined)     { fields.push(`name = $${i++}`);       values.push(body.name.trim()); }
-    if (body.phone !== undefined)    { fields.push(`phone = $${i++}`);      values.push(body.phone.trim()); }
-    if (body.location !== undefined) { fields.push(`location = $${i++}`);   values.push(body.location.trim()); }
-    if (body.bio !== undefined)      { fields.push(`bio = $${i++}`);        values.push(body.bio.trim()); }
-    if (body.avatar !== undefined)   { fields.push(`avatar_url = $${i++}`); values.push(body.avatar); }
-
-    if (fields.length === 0) {
+    if (!Object.keys(update).length) {
       return NextResponse.json({ error: { message: 'No fields to update' } }, { status: 400 });
     }
 
-    values.push(auth.sub);
-    await db.query(
-      `UPDATE profiles SET ${fields.join(', ')} WHERE id = $${i}`,
-      values,
-    );
+    await supabase.from('profiles').update(update).eq('id', auth.sub);
 
-    const { rows } = await db.query<{
-      id: string; email: string; name: string; phone: string;
-      location: string; bio: string; avatar_url: string; joined_date: Date;
-    }>(
-      `SELECT u.id, u.email, p.name, p.phone, p.location, p.bio, p.avatar_url, p.joined_date
-       FROM users u JOIN profiles p ON p.id = u.id WHERE u.id = $1`,
-      [auth.sub],
-    );
+    const { data } = await supabase
+      .from('users')
+      .select('id, email, profiles(name, phone, location, bio, avatar_url, joined_date)')
+      .eq('id', auth.sub)
+      .maybeSingle();
 
-    const u = rows[0];
+    if (!data) return NextResponse.json({ error: { message: 'User not found' } }, { status: 404 });
+    const p = (data.profiles as any) ?? {};
+
     return NextResponse.json({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      phone: u.phone ?? undefined,
-      location: u.location ?? undefined,
-      bio: u.bio ?? undefined,
-      avatar: u.avatar_url ?? undefined,
-      joinedDate: new Date(u.joined_date).toLocaleString('en-US', { month: 'long', year: 'numeric' }),
+      id: data.id, email: data.email,
+      name: p.name, phone: p.phone ?? undefined,
+      location: p.location ?? undefined, bio: p.bio ?? undefined,
+      avatar: p.avatar_url ?? undefined,
+      joinedDate: new Date(p.joined_date).toLocaleString('en-US', { month: 'long', year: 'numeric' }),
     });
   } catch (err) {
     console.error('[users/me PATCH]', err);

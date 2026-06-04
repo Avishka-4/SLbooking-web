@@ -7,6 +7,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { ArrowLeft, Save, X, Image as ImageIcon, MapPin, DollarSign } from 'lucide-react';
 import { toast } from 'sonner';
+import { api } from '../lib/apiClient';
 
 // This would normally come from your backend/context
 const getListingTypeInfo = (type: string) => {
@@ -40,10 +41,13 @@ const getListingTypeInfo = (type: string) => {
 };
 
 export default function EditListing() {
-  const { type, id } = useParams();
+  const params = useParams<{ type: string; id: string }>();
+  const type = typeof params.type === 'string' ? params.type : '';
+  const id = typeof params.id === 'string' ? params.id : '';
   const router = useRouter();
-  const location = useLocation();
-  const listingData = location.state?.listing;
+
+  const [listingData, setListingData] = useState<any | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
 
   const [formData, setFormData] = useState<any>({
     title: '',
@@ -52,18 +56,68 @@ export default function EditListing() {
     district: '',
     price: '',
     images: [],
-    ...listingData,
   });
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const typeInfo = getListingTypeInfo(type || 'rental');
 
   useEffect(() => {
-    if (!listingData) {
-      toast.error('Listing data not found');
-      router.back();
+    if (!id) {
+      setIsLoading(false);
+      return;
     }
-  }, [listingData, navigate]);
+    let isActive = true;
+
+    setIsLoading(true);
+    api.get<any>(`/api/listings/${id}`)
+      .then((data) => {
+        if (!isActive) return;
+        setListingData(data);
+
+        const categoryData = data?.category_data ?? {};
+        setFormData((prev: any) => ({
+          ...prev,
+          title: data?.title ?? '',
+          description: data?.description ?? '',
+          location: data?.address ?? data?.district ?? '',
+          district: data?.district ?? '',
+          price: data?.price ?? '',
+          pricePerNight: data?.price ?? '',
+          pricePerSession: data?.price ?? '',
+          pricePerMonth: data?.price ?? '',
+          pricePerDay: data?.price ?? '',
+          bedrooms: categoryData.bedrooms ?? '',
+          bathrooms: categoryData.bathrooms ?? '',
+          amenities: categoryData.amenities ?? [],
+          duration: categoryData.duration ?? '',
+          serviceType: categoryData.service_type ?? categoryData.serviceType ?? '',
+          subjects: categoryData.subject ?? categoryData.subjects ?? '',
+          gradeLevel: categoryData.level ?? categoryData.gradeLevel ?? '',
+          experience: categoryData.experience ?? '',
+          businessType: categoryData.business_type ?? '',
+          revenue: categoryData.annual_revenue ?? categoryData.revenue ?? '',
+          size: categoryData.area_perches ?? categoryData.size ?? '',
+          landType: categoryData.land_type ?? '',
+          vehicleType: categoryData.vehicle_type ?? '',
+          year: categoryData.year ?? '',
+          mileage: categoryData.mileage_km ?? categoryData.mileage ?? '',
+          images: data?.images ?? [],
+        }));
+      })
+      .catch((err) => {
+        console.error('[edit-listing] fetch failed', err);
+        toast.error('Listing data not found');
+        router.back();
+      })
+      .finally(() => {
+        if (!isActive) return;
+        setIsLoading(false);
+      });
+
+    return () => {
+      isActive = false;
+    };
+  }, [id, router]);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target;
@@ -89,6 +143,20 @@ export default function EditListing() {
     'Kurunegala', 'Puttalam', 'Anuradhapura', 'Polonnaruwa', 'Badulla',
     'Moneragala', 'Ratnapura', 'Kegalle'
   ];
+
+  if (isLoading) {
+    return (
+      <div className="min-h-screen bg-background">
+        <Header />
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="bg-white border border-border rounded-2xl p-8 shadow-sm text-muted-foreground">
+            Loading listing details...
+          </div>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
 
   if (!listingData) return null;
 
@@ -373,7 +441,7 @@ export default function EditListing() {
             </button>
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={() => router.back()}
               className="px-8 py-4 border-2 border-border text-foreground rounded-xl hover:bg-gray-50 transition-all font-bold"
             >
               <X className="h-5 w-5 inline mr-2" />

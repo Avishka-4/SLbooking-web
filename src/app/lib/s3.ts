@@ -13,7 +13,7 @@ export const s3 = new S3Client({
 const BUCKET = process.env.AWS_S3_BUCKET ?? 'slbooking-uploads';
 const REGION = process.env.AWS_REGION ?? 'ap-south-1';
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
 
 export interface PresignResult {
   uploadUrl: string;
@@ -21,8 +21,27 @@ export interface PresignResult {
   key: string;
 }
 
+export async function uploadFileBuffer(
+  context: 'listing' | 'avatar' | 'document' | 'payment_slip' | 'message',
+  buffer: Buffer,
+  contentType: string,
+  originalFilename: string,
+): Promise<string> {
+  const ext = originalFilename.split('.').pop() ?? 'bin';
+  const key = `${context}s/${randomUUID()}.${ext}`;
+
+  await s3.send(new PutObjectCommand({
+    Bucket: BUCKET,
+    Key: key,
+    Body: buffer,
+    ContentType: contentType,
+  }));
+
+  return `https://${BUCKET}.s3.${REGION}.amazonaws.com/${key}`;
+}
+
 export async function createPresignedUpload(
-  context: 'listing' | 'avatar' | 'document' | 'payment_slip',
+  context: 'listing' | 'avatar' | 'document' | 'payment_slip' | 'message',
   contentType: string,
   originalFilename: string,
 ): Promise<PresignResult> {

@@ -26,10 +26,11 @@ This document tracks pending work, priority, and status across all layers of the
 | 1.2 | Wire up PostgreSQL connection pooling | 🔴 | ✅ | `src/app/lib/db.ts` — pg Pool singleton, reused across hot reloads |
 | 1.3 | Implement JWT auth in `middleware.ts` | 🔴 | ✅ | Protects `/profile`, `/create-listing`, `/edit-listing`, `/messages`, `/ad-payment`, `/admin/dashboard` |
 | 1.4 | Build `/api/auth/*` routes (register, login, logout, refresh, reset-password, me) | 🔴 | ✅ | httpOnly cookies, bcrypt passwords, refresh token rotation |
-| 1.5 | Build `/api/users/*` routes (get profile, update profile) | 🔴 | ✅ | `GET /api/users/:id`, `PATCH /api/users/me` |
+| 1.5 | Build `/api/users/*` routes (get profile, update profile, search) | 🔴 | ✅ | `GET /api/users/:id`, `PATCH /api/users/me`, `GET /api/users/search?q=` |
 | 1.6 | Set up Redis (caching + pub/sub for Socket.IO) | 🟡 | ✅ | `src/app/lib/redis.ts` — lazy connect, graceful fallback if unavailable |
 | 1.7 | Set up Meilisearch and index listings | 🟡 | ✅ | `src/app/lib/search.ts` — sync helpers ready; index on listing create/update |
-| 1.8 | Connect Amazon S3 for image and document uploads | 🟡 | ✅ | `src/app/lib/s3.ts` + `POST /api/upload/presign` — pre-signed PUT URLs |
+| 1.8 | Connect Amazon S3 for image and document uploads | 🟡 | ✅ | `src/app/lib/s3.ts` + `POST /api/upload/presign` + `POST /api/upload/message` — pre-signed PUT URLs and server-side buffer upload |
+| 1.9 | Email verification OTP — expose `is_verified` from `/api/auth/me` | 🟡 | ✅ | `is_verified` returned in auth response; profile page uses it for verified badge |
 
 ---
 
@@ -68,6 +69,7 @@ This document tracks pending work, priority, and status across all layers of the
 | 4.2 | Payment ID verification against real transaction records | 🔴 | ⏳ | `payment_ref` accepted but not cross-checked against `payments` table |
 | 4.3 | Admin review moderation panel (flag, hide, delete) | 🟡 | ⏳ | |
 | 4.4 | Email notification when a review is received | 🟢 | ⏳ | |
+| 4.5 | Real email verification OTP flow on profile page | 🟡 | ✅ | `POST /api/auth/verify-email` sends 6-digit OTP; `POST /api/auth/verify-email/confirm` marks `is_verified=true`; profile page shows verified badge + inline OTP input |
 
 ---
 
@@ -75,11 +77,14 @@ This document tracks pending work, priority, and status across all layers of the
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 5.1 | Real-time messaging — REST polling (no WebSocket) | 🟡 | ✅ | `Messages.tsx` polls `GET /api/conversations/[id]/messages?since=` every 4 s; Supabase fully removed |
+| 5.1 | Real-time messaging — REST polling (no WebSocket) | 🟡 | ✅ | `Messages.tsx` polls `GET /api/conversations/[id]/messages?since=` every 4 s |
 | 5.2 | Build chat API routes | 🟡 | ✅ | `GET/POST /api/conversations`, `GET/POST /api/conversations/[id]/messages?since=&before=` |
-| 5.3 | Persist messages to PostgreSQL | 🟡 | ✅ | POST saves message to DB; polling picks it up on the other side within 4 s |
-| 5.4 | Unread message badge / notification indicator | 🟢 | 🚧 | Unread count returned in `GET /api/conversations`; badge UI not wired yet |
+| 5.3 | Persist messages to PostgreSQL | 🟡 | ✅ | Direct `INSERT INTO messages` — no stored procedure dependency |
+| 5.4 | Unread message badge / notification indicator | 🟢 | ✅ | Unread count returned in `GET /api/conversations`; badge shown in conversation list |
 | 5.5 | Message search | 🟢 | ⏳ | |
+| 5.6 | Find users to message by name or email (no User ID required) | 🔴 | ✅ | `GET /api/users/search?q=` searched from sidebar — no dialog or User ID field; results appear inline with "Message" action |
+| 5.7 | File / image upload in chat | 🟡 | ✅ | Paperclip icon → file picker → `POST /api/upload/message` (server-side S3, no CORS issues); images render inline, PDFs show as file card |
+| 5.8 | Replace broken `get_conversations` RPC with direct queries | 🔴 | ✅ | All conversations now load via direct Supabase table queries — old conversations visible again |
 
 ---
 
@@ -87,11 +92,11 @@ This document tracks pending work, priority, and status across all layers of the
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 6.1 | Transactional email service (e.g., Resend / SendGrid) | 🟡 | ⏳ | |
-| 6.2 | Password reset email (forgot-password page exists) | 🔴 | ⏳ | Route exists but email not sent |
+| 6.1 | Transactional email service (Nodemailer + SMTP) | 🟡 | ✅ | `src/app/lib/mailer.ts` — Mailtrap sandbox (dev), AWS SES (prod) |
+| 6.2 | Password reset email | 🔴 | ⏳ | Route exists; email template not wired |
 | 6.3 | Listing expiry reminder emails (30 days, 7 days before) | 🟡 | ⏳ | |
 | 6.4 | Tutoring subscription expiry reminders | 🟡 | ⏳ | |
-| 6.5 | Welcome email on registration | 🟢 | ⏳ | |
+| 6.5 | Welcome email on registration | 🟢 | 🚧 | Triggered from `verify-email/confirm` — sent on first verification |
 | 6.6 | Booking confirmation email | 🟢 | ⏳ | |
 
 ---
@@ -106,7 +111,7 @@ This document tracks pending work, priority, and status across all layers of the
 | 7.4 | Payment verification and manual override | 🟡 | ⏳ | |
 | 7.5 | Ad expiry date control (set/extend per listing) | 🟡 | ✅ | Admin PATCH can set `expires_at` on any listing |
 | 7.6 | Review moderation queue | 🟡 | ⏳ | |
-| 7.7 | Platform analytics dashboard (signups, listings, revenue) | 🟢 | ✅ | `GET /api/admin/stats` — live user count, listings, revenue, category + district breakdown |
+| 7.7 | Platform analytics dashboard (signups, listings, revenue) | 🟢 | 🚧 | `GET /api/admin/stats` exists; **BUG**: queries `is_active=true` instead of `status='active'` — needs fix |
 
 ---
 
@@ -126,15 +131,15 @@ This document tracks pending work, priority, and status across all layers of the
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 9.1 | ~~Nginx reverse proxy~~ | — | ❌ | Not needed — hosting moved to Vercel; Vercel handles SSL, CDN, and routing |
-| 9.2 | SSL certificate | 🔴 | ✅ | Automatic via Vercel (Let's Encrypt managed); custom domain configured in Vercel dashboard |
-| 9.3 | Environment variable management | 🔴 | ✅ | Dev: `.env.local`; Production: Vercel → project → Settings → Environment Variables |
-| 9.4 | CI/CD pipeline (GitHub Actions — build + deploy) | 🟡 | ✅ | `.github/workflows/ci.yml` (build check on every push); `.github/workflows/deploy.yml` (triggers Vercel on main merge) |
-| 9.5 | Connection pooling for PostgreSQL | 🟡 | ✅ | Neon serverless driver handles pooling automatically; no PgBouncer needed |
-| 9.6 | Local dev environment via Docker Compose | 🔴 | ✅ | `docker-compose.yml` runs PostgreSQL 16 + Redis 7 + Meilisearch v1.7; `npm run migrate` seeds schema |
-| 9.7 | Managed services in production | 🟡 | 🚧 | Neon (PostgreSQL) + Upstash (Redis) + Meilisearch Cloud — see `HOSTING.md` Phase H1 |
-| 9.8 | Logging and error monitoring (Sentry) | 🟢 | ⏳ | HOSTING.md Phase H4 |
-| 9.9 | Automated database backups | 🟡 | ⏳ | Neon has daily backups on free tier; HOSTING.md Phase H4 |
+| 9.1 | ~~Nginx reverse proxy~~ | — | ❌ | Not needed — hosting moved to Vercel |
+| 9.2 | SSL certificate | 🔴 | ✅ | Automatic via Vercel (Let's Encrypt managed) |
+| 9.3 | Environment variable management | 🔴 | ✅ | Dev: `.env.local`; Production: Vercel → Settings → Environment Variables |
+| 9.4 | CI/CD pipeline (GitHub Actions — build + deploy) | 🟡 | ✅ | `.github/workflows/ci.yml` + `deploy.yml` |
+| 9.5 | Connection pooling for PostgreSQL | 🟡 | ✅ | Neon serverless driver handles pooling automatically |
+| 9.6 | Local dev environment via Docker Compose | 🔴 | ✅ | `docker-compose.yml` — Redis 7 + Meilisearch v1.7 |
+| 9.7 | Managed services in production | 🟡 | 🚧 | Neon (PostgreSQL) + Upstash (Redis) + Meilisearch Cloud — see `HOSTING.md` |
+| 9.8 | Logging and error monitoring (Sentry) | 🟢 | ⏳ | |
+| 9.9 | Automated database backups | 🟡 | ⏳ | Neon has daily backups on free tier |
 
 ---
 
@@ -142,7 +147,7 @@ This document tracks pending work, priority, and status across all layers of the
 
 | # | Task | Priority | Status | Notes |
 |---|------|----------|--------|-------|
-| 10.1 | Scaffold React Native project | 🟢 | ⏳ | Listed in tech stack, not started |
+| 10.1 | Scaffold React Native project | 🟢 | ⏳ | |
 | 10.2 | Auth screens (login, register, forgot password) | 🟢 | ⏳ | |
 | 10.3 | Browse and search listings | 🟢 | ⏳ | |
 | 10.4 | Listing detail + booking flow | 🟢 | ⏳ | |
@@ -162,6 +167,50 @@ This document tracks pending work, priority, and status across all layers of the
 
 ---
 
+## Phase 12 — S3 Media Migration 🚧
+
+Migrate all existing images, videos, and documents from Supabase Storage to Amazon S3.
+
+| # | Task | Priority | Status | Notes |
+|---|------|----------|--------|-------|
+| 12.1 | Migration script — `scripts/migrate-to-s3.ts` | 🔴 | ✅ | Discovers all Supabase Storage URLs across 5 tables, downloads, reuploads to S3, updates DB in place; supports `DRY_RUN=true` |
+| 12.2 | Dry-run to audit all Supabase URLs before migration | 🔴 | ⏳ | Run: `npm run migrate:s3:dry` — logs every URL without making changes |
+| 12.3 | Live migration run | 🔴 | ⏳ | Run: `npm run migrate:s3` — requires AWS + Supabase credentials in `.env.local` |
+| 12.4 | Verify all images load from S3 after migration | 🔴 | ⏳ | Spot-check listings, profiles, payments, messages |
+| 12.5 | Remove Supabase Storage bucket / revoke access | 🟢 | ⏳ | Once confirmed all URLs point to S3 |
+| 12.6 | Update all new upload flows to S3-only (no Supabase Storage) | 🟡 | ✅ | `POST /api/upload/presign` + `POST /api/upload/message` both write to S3 exclusively |
+
+**How to run the migration:**
+```bash
+# 1. Dry run first — see what would be migrated (no writes)
+npm run migrate:s3:dry
+
+# 2. Live run — downloads from Supabase Storage, uploads to S3, updates DB
+npm run migrate:s3
+```
+
+**Covered tables:**
+| Table | Column |
+|-------|--------|
+| `listing_images` | `url` |
+| `profiles` | `avatar_url` |
+| `payments` | `slip_url` |
+| `messages` | `attachment_url` |
+| `listings` | `video_url` (if exists) |
+
+---
+
+## Known Bugs 🐛
+
+| # | File | Bug | Fix |
+|---|------|-----|-----|
+| B1 | `app/api/admin/stats/route.ts` | Queries `listings.eq('is_active', true)` — column doesn't exist | Change to `.eq('status', 'active')` |
+| B2 | `app/api/auth/verify-email/route.ts` | Was using Supabase Auth `resend()` — not compatible with custom JWT auth | ✅ Fixed: now uses OTP + `email_verification_tokens` table |
+| B3 | `app/api/conversations/route.ts` | Was calling `get_conversations` RPC which doesn't exist in Supabase | ✅ Fixed: replaced with direct table queries |
+| B4 | `app/api/conversations/[id]/messages/route.ts` | Was calling `send_message` RPC which doesn't exist | ✅ Fixed: replaced with direct `INSERT INTO messages` |
+
+---
+
 ## Already Completed ✅
 
 - District-based filtering (all 25 Sri Lanka districts, grouped by province)
@@ -172,9 +221,13 @@ This document tracks pending work, priority, and status across all layers of the
 - All main page routes and UI shells (market, profile, admin, messages, blogs, FAQs, support)
 - Tech stack and architecture documentation (`docs/`)
 - Full Phase 1 backend infrastructure (PostgreSQL schema, JWT auth, all `/api/auth/*` + `/api/users/*` routes, Redis, Meilisearch, S3 clients)
-- Local dev Docker Compose stack (PostgreSQL + Redis + Meilisearch) — `docker compose up -d` then `npm run migrate`
-- Google Maps replaced with free link-to-maps approach — `MapEmbed.tsx` opens Google Maps in a new tab, no API key or billing required
+- Local dev Docker Compose stack (Redis + Meilisearch) — `docker compose up -d`
+- Google Maps replaced with free link-to-maps approach — `MapEmbed.tsx` opens Google Maps in a new tab
 - `.env.production` created with all production placeholders documented
+- Messaging: search users by name/email inline — no User ID or dialog needed
+- Messaging: file/image upload in chat working — server-side S3 via label+input (no CORS issues)
+- Profile: real OTP-based email verification — "Verify Email" button, 6-digit code, instant badge update
+- S3 migration script — `npm run migrate:s3` (with dry-run mode)
 
 ---
 
@@ -187,13 +240,16 @@ Phase 4 (Reviews)  →  Phase 5 (Chat)  →  Phase 6 (Emails)
         ↓
 Phase 7 (Admin)  →  Phase 8 (Testing)  →  Phase 9 (Deploy)
         ↓
-Phase 10 (Mobile)  →  Phase 11 (i18n)
+Phase 12 (S3 Migration)  →  Phase 10 (Mobile)  →  Phase 11 (i18n)
 ```
 
-Phases 1–3 must be completed before the platform can handle any real transactions.  
-Phases 4–7 can run in parallel once Phase 1 is done.  
-Phases 8–9 should be ongoing alongside feature work, not left to the end.
+**Immediate priorities:**
+1. Fix admin stats bug (B1 above — 2-line change)
+2. Run `npm run migrate:s3:dry` to audit Supabase Storage URLs, then `npm run migrate:s3`
+3. Wire `/profile/payments` page to `GET /api/payments` API (3.3)
+4. Wire admin dashboard frontend to real API endpoints (7.1)
+5. Fix password reset email (6.2)
 
 ---
 
-*Last updated: 2026-05-24 — Supabase removed; messaging switched to REST polling (4 s interval); CI/CD live on GitHub Actions; hosting moved to Vercel + AWS managed services (see HOSTING.md)*
+*Last updated: 2026-06-05 — Messaging overhauled (user search by email/name, file upload, conversation loading fix); profile email verification wired to real OTP flow; S3 migration script added (Phase 12); known bugs documented*

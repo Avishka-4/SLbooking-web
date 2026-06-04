@@ -1,72 +1,94 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized, forbidden } from '@/lib/auth';
 
-// GET /api/conversations/[id]/messages
+async function assertParticipant(convId: string, userId: string) {
+  const { data } = await supabase
+    .from('conversations')
+    .select('id')
+    .eq('id', convId)
+    .or(`participant_a.eq.${userId},participant_b.eq.${userId}`)
+    .maybeSingle();
+  return !!data;
+}
+
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  context: { params: Promise<{ id: string }> },
 ) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
-  try {
-    // Verify participation
-    const { rows: [conv] } = await db.query(
-      'SELECT id FROM conversations WHERE id=$1 AND (participant_a=$2 OR participant_b=$2)',
-      [params.id, auth.sub],
-    );
-    if (!conv) return forbidden('Not a participant in this conversation');
+  const { id: convId } = await context.params;
 
+  if (!(await assertParticipant(convId, auth.sub))) {
+    return forbidden('Not a participant in this conversation');
+  }
+
+  try {
     const { searchParams } = new URL(request.url);
     const before = searchParams.get('before');
-    const since = searchParams.get('since'); // ISO timestamp — returns only messages newer than this
-    const limit = Math.min(100, parseInt(searchParams.get('limit') ?? '50', 10));
+    const since  = searchParams.get('since');
+    const limit  = Math.min(100, parseInt(searchParams.get('limit') ?? '50', 10));
 
-    const { rows } = await db.query(
-      `SELECT m.*, p.name AS sender_name, p.avatar_url AS sender_avatar
-       FROM messages m
-       LEFT JOIN profiles p ON p.id = m.sender_id
-       WHERE m.conversation_id = $1
-       ${before ? 'AND m.created_at < $3' : ''}
-       ${since  ? 'AND m.created_at > $3' : ''}
-       ORDER BY m.created_at DESC
-       LIMIT $2`,
-      (before || since) ? [params.id, limit, before ?? since] : [params.id, limit],
-    );
+    // Select messages without FK join — avoids FK name mismatch errors
+    let query = supabase
+      .from('messages')
+      .select('id, conversation_id, sender_id, body, attachment_url, read_at, created_at')
+      .eq('conversation_id', convId)
+      .order('created_at', { ascending: false })
+      .limit(limit);
 
-    // Mark messages from other user as read
-    await db.query(
-      `UPDATE messages SET read_at = NOW()
-       WHERE conversation_id=$1 AND sender_id!=$2 AND read_at IS NULL`,
-      [params.id, auth.sub],
-    ).catch(() => {});
+    if (before) query = query.lt('created_at', before);
+    if (since)  query = query.gt('created_at', since);
 
-    return NextResponse.json({ data: rows.reverse() });
+    const { data: messages, error } = await query;
+    if (error) throw error;
+
+    // Fetch sender profiles separately (reliable — no FK naming dependency)
+    const senderIds = [...new Set((messages ?? []).map((m) => m.sender_id))];
+    const { data: profiles } = senderIds.length
+      ? await supabase.from('profiles').select('id, name, avatar_url').in('id', senderIds)
+      : { data: [] };
+    const profileMap = new Map((profiles ?? []).map((p) => [p.id, p]));
+
+    // Mark unread messages as read (fire-and-forget)
+    supabase
+      .from('messages')
+      .update({ read_at: new Date().toISOString() })
+      .eq('conversation_id', convId)
+      .neq('sender_id', auth.sub)
+      .is('read_at', null)
+      .then(() => {});
+
+    const enriched = (messages ?? []).reverse().map((m) => {
+      const p = profileMap.get(m.sender_id);
+      return { ...m, sender_name: p?.name ?? null, sender_avatar: p?.avatar_url ?? null };
+    });
+
+    return NextResponse.json({ data: enriched });
   } catch (err) {
     console.error('[GET /api/conversations/[id]/messages]', err);
     return NextResponse.json({ error: { message: 'Failed to fetch messages' } }, { status: 500 });
   }
 }
 
-// POST /api/conversations/[id]/messages
 export async function POST(
   request: NextRequest,
-  { params }: { params: { id: string } },
+  context: { params: Promise<{ id: string }> },
 ) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
-  try {
-    const { rows: [conv] } = await db.query(
-      'SELECT id, participant_a, participant_b FROM conversations WHERE id=$1 AND (participant_a=$2 OR participant_b=$2)',
-      [params.id, auth.sub],
-    );
-    if (!conv) return forbidden('Not a participant in this conversation');
+  const { id: convId } = await context.params;
 
+  if (!(await assertParticipant(convId, auth.sub))) {
+    return forbidden('Not a participant in this conversation');
+  }
+
+  try {
     const { body, attachment_url } = await request.json() as {
-      body?: string;
-      attachment_url?: string;
+      body?: string; attachment_url?: string;
     };
 
     if (!body?.trim() && !attachment_url) {
@@ -76,39 +98,29 @@ export async function POST(
       );
     }
 
-    const client = await db.connect();
-    try {
-      await client.query('BEGIN');
+    const { data: msg, error: msgErr } = await supabase
+      .from('messages')
+      .insert({
+        conversation_id: convId,
+        sender_id:       auth.sub,
+        body:            body?.trim() ?? '',
+        attachment_url:  attachment_url ?? null,
+      })
+      .select()
+      .single();
 
-      const { rows: [message] } = await client.query(
-        `INSERT INTO messages (conversation_id, sender_id, body, attachment_url)
-         VALUES ($1,$2,$3,$4)
-         RETURNING *`,
-        [params.id, auth.sub, body ?? '', attachment_url ?? null],
-      );
+    if (msgErr) throw msgErr;
 
-      await client.query(
-        'UPDATE conversations SET last_message_at=NOW() WHERE id=$1',
-        [params.id],
-      );
+    const { data: profile } = await supabase
+      .from('profiles')
+      .select('name, avatar_url')
+      .eq('id', auth.sub)
+      .maybeSingle();
 
-      await client.query('COMMIT');
-
-      const { rows: [profile] } = await db.query(
-        'SELECT name, avatar_url FROM profiles WHERE id=$1',
-        [auth.sub],
-      );
-
-      return NextResponse.json(
-        { ...message, sender_name: profile?.name, sender_avatar: profile?.avatar_url },
-        { status: 201 },
-      );
-    } catch (err) {
-      await client.query('ROLLBACK');
-      throw err;
-    } finally {
-      client.release();
-    }
+    return NextResponse.json(
+      { ...msg, sender_name: profile?.name ?? null, sender_avatar: profile?.avatar_url ?? null },
+      { status: 201 },
+    );
   } catch (err) {
     console.error('[POST /api/conversations/[id]/messages]', err);
     return NextResponse.json({ error: { message: 'Failed to send message' } }, { status: 500 });

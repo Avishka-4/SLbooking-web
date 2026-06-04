@@ -28,6 +28,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
 
+    // Admin check is only needed on /admin pages — skip it everywhere else to avoid
+    // spamming /api/auth/me and /api/admin/stats on every public page load.
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith('/admin')) {
+      setIsReady(true);
+      return;
+    }
+
     const init = async () => {
       try {
         const me = await api.get<{ id: string; name: string; email: string }>('/api/auth/me');

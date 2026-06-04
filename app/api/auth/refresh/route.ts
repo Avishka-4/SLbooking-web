@@ -1,34 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
-import { signAccessToken } from '@/lib/jwt';
-import { verifyAndRotateRefreshToken, storeRefreshToken, generateToken, setAuthCookies } from '@/lib/tokens';
+import { createServerClient } from '@supabase/ssr';
 
+// Supabase handles token refresh automatically via middleware.
+// This endpoint exists for backward-compat with the AuthContext.
 export async function POST(request: NextRequest) {
-  try {
-    const rawRefresh = request.cookies.get('slb_refresh')?.value;
-    if (!rawRefresh) {
-      return NextResponse.json({ error: { message: 'No refresh token' } }, { status: 401 });
-    }
+  const captured: Array<{ name: string; value: string; options: Record<string, unknown> }> = [];
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll: () => request.cookies.getAll(),
+        setAll: (list) => captured.push(...list),
+      },
+    },
+  );
 
-    const userId = await verifyAndRotateRefreshToken(rawRefresh);
-    if (!userId) {
-      return NextResponse.json({ error: { message: 'Invalid or expired refresh token' } }, { status: 401 });
-    }
-
-    const { rows } = await db.query<{ role: string }>('SELECT role FROM users WHERE id = $1', [userId]);
-    if (!rows.length) {
-      return NextResponse.json({ error: { message: 'User not found' } }, { status: 401 });
-    }
-
-    const accessToken = await signAccessToken({ sub: userId, role: rows[0].role as 'user' | 'admin' });
-    const newRawRefresh = generateToken();
-    await storeRefreshToken(userId, newRawRefresh);
-
-    const res = NextResponse.json({ ok: true });
-    setAuthCookies(res, accessToken, newRawRefresh);
-    return res;
-  } catch (err) {
-    console.error('[refresh]', err);
-    return NextResponse.json({ error: { message: 'Token refresh failed' } }, { status: 500 });
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session) {
+    // Return 200 with ok:false so callers can react without retrying on a 401 loop
+    return NextResponse.json({ ok: false, reason: 'no_session' });
   }
+
+  const res = NextResponse.json({ ok: true });
+  captured.forEach(({ name, value, options }) => res.cookies.set(name, value, options as any));
+  return res;
 }

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { MapPin, Users, Calendar, ChevronDown, X } from 'lucide-react';
 
 interface RentalsFilterProps {
@@ -35,6 +35,19 @@ export function RentalsFilter({ onFilterChange }: RentalsFilterProps) {
   const [checkOut, setCheckOut] = useState('');
   const [showDatePicker, setShowDatePicker] = useState<'checkIn' | 'checkOut' | null>(null);
   const [showGuestPicker, setShowGuestPicker] = useState(false);
+  const guestPickerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleClickOutside(e: MouseEvent) {
+      if (guestPickerRef.current && !guestPickerRef.current.contains(e.target as Node)) {
+        setShowGuestPicker(false);
+      }
+    }
+    if (showGuestPicker) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [showGuestPicker]);
 
   const updateFilters = (updates: Partial<RentalsFilters>) => {
     const newFilters = {
@@ -120,7 +133,7 @@ export function RentalsFilter({ onFilterChange }: RentalsFilterProps) {
       </div>
 
       {/* Guests Picker */}
-      <div className="relative">
+      <div className="relative z-20" ref={guestPickerRef}>
         <label className="block text-sm font-semibold text-foreground mb-2">Guests</label>
         <button
           onClick={() => setShowGuestPicker(!showGuestPicker)}
@@ -134,7 +147,7 @@ export function RentalsFilter({ onFilterChange }: RentalsFilterProps) {
         </button>
 
         {showGuestPicker && (
-          <div className="absolute z-10 top-full mt-2 w-full bg-white border border-border rounded-2xl shadow-xl p-4 space-y-4">
+          <div className="absolute z-50 top-full mt-2 w-full bg-white border border-border rounded-2xl shadow-xl p-4 space-y-4">
             {/* Local Adults */}
             <div className="flex items-center justify-between">
               <div>

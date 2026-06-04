@@ -1,79 +1,83 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
-import { db } from '@/lib/db';
-import { signAccessToken } from '@/lib/jwt';
-import { generateToken, storeRefreshToken, setAuthCookies } from '@/lib/tokens';
-import { sendWelcomeEmail } from '@/lib/mailer';
+import { randomUUID } from 'crypto';
+import { supabase as db } from '@/app/lib/supabase';
+import { signAccessToken } from '@/app/lib/jwt';
+import { generateToken, generateOTP, hashToken, storeRefreshToken, setAuthCookies } from '@/app/lib/tokens';
+import { sendVerificationEmail } from '@/app/lib/mailer';
 
-export async function POST(request: NextRequest) {
+export async function POST(req: NextRequest) {
   try {
-    const body = await request.json() as {
-      email?: string;
-      password?: string;
-      name?: string;
-      phone?: string;
-    };
+    const body = await req.json() as { email?: string; password?: string; name?: string; phone?: string };
     const { email, password, name, phone } = body;
 
     if (!email || !password || !name || !phone) {
-      return NextResponse.json(
-        { error: { message: 'email, password, name, and phone are required', code: 'VALIDATION_ERROR' } },
-        { status: 400 },
-      );
+      return NextResponse.json({ message: 'email, password, name, and phone are required' }, { status: 400 });
     }
     if (password.length < 8) {
-      return NextResponse.json(
-        { error: { message: 'Password must be at least 8 characters', code: 'VALIDATION_ERROR' } },
-        { status: 400 },
-      );
+      return NextResponse.json({ message: 'Password must be at least 8 characters' }, { status: 400 });
     }
 
     const normalised = email.toLowerCase().trim();
-    const { rows: existing } = await db.query('SELECT id FROM users WHERE email = $1', [normalised]);
-    if (existing.length > 0) {
-      return NextResponse.json(
-        { error: { message: 'Email already registered', code: 'CONFLICT' } },
-        { status: 409 },
-      );
+
+    const { data: existing } = await db.from('users').select('id').eq('email', normalised).maybeSingle();
+    if (existing) {
+      return NextResponse.json({ message: 'An account with this email already exists' }, { status: 409 });
     }
 
+    const id = randomUUID();
     const passwordHash = await bcrypt.hash(password, 12);
 
-    const { rows: [user] } = await db.query<{ id: string; role: string }>(
-      'INSERT INTO users (email, password_hash) VALUES ($1, $2) RETURNING id, role',
-      [normalised, passwordHash],
-    );
+    const { error: insertErr } = await db.from('users').insert({
+      id,
+      email: normalised,
+      password_hash: passwordHash,
+      role: 'user',
+      is_verified: false,
+    });
+    if (insertErr) {
+      console.error('[register] insert user:', insertErr);
+      return NextResponse.json({ message: 'Registration failed' }, { status: 500 });
+    }
 
-    await db.query(
-      'INSERT INTO profiles (id, name, phone) VALUES ($1, $2, $3)',
-      [user.id, name.trim(), phone.trim()],
-    );
-
-    sendWelcomeEmail(normalised, name.trim()).catch((err) => {
-      console.error('[register] welcome email failed:', err);
+    await db.from('profiles').insert({
+      id,
+      name: name.trim(),
+      phone: phone.trim(),
+      joined_date: new Date().toISOString(),
     });
 
-    const accessToken = await signAccessToken({ sub: user.id, role: user.role as 'user' | 'admin' });
-    const rawRefresh = generateToken();
-    await storeRefreshToken(user.id, rawRefresh);
+    // Send OTP email — non-fatal
+    try {
+      const otp = generateOTP();
+      const { error: tokenErr } = await db.from('email_verification_tokens').insert({
+        user_id: id,
+        otp_hash: hashToken(otp),
+        expires_at: new Date(Date.now() + 15 * 60_000).toISOString(),
+      });
+      if (!tokenErr) {
+        sendVerificationEmail(normalised, name.trim(), otp).catch(() => {});
+      }
+    } catch {}
+
+    const accessToken = await signAccessToken({ sub: id, role: 'user' });
+    const refreshToken = generateToken();
+    await storeRefreshToken(id, refreshToken);
 
     const res = NextResponse.json(
       {
-        id: user.id,
+        id,
         name: name.trim(),
         email: normalised,
         phone: phone.trim(),
         joinedDate: new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' }),
-        // Included for mobile app — store in SecureStore; web uses the httpOnly cookie
-        access_token: accessToken,
-        refresh_token: rawRefresh,
       },
       { status: 201 },
     );
-    setAuthCookies(res, accessToken, rawRefresh);
+    setAuthCookies(res, accessToken, refreshToken);
     return res;
   } catch (err) {
-    console.error('[register]', err);
-    return NextResponse.json({ error: { message: 'Registration failed' } }, { status: 500 });
+    console.error('[/api/auth/register]', err);
+    return NextResponse.json({ message: 'Registration failed' }, { status: 500 });
   }
 }

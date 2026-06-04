@@ -2,7 +2,20 @@
   "permissions": {
     "allow": [
       "Bash(del \"c:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\\\\app\\\\lib\\\\supabaseClient.ts\")",
-      "Bash(pnpm remove *)"
+      "Bash(pnpm remove *)",
+      "Bash(Get-ChildItem \"c:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\" -Recurse -Directory)",
+      "Bash(Select-Object FullName)",
+      "Bash(Get-ChildItem -Path \"C:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\\\\app\" -Recurse -File -Filter \"*.tsx\" -Name)",
+      "Bash(Select-Object -First 100)",
+      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\\\\app\\\\\" -File | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\\\\app\\\\\" | ForEach-Object { $_.Name })",
+      "Bash(Find \"C:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\src\\\\app\\\\api\" -type f -name \"route.ts\")",
+      "Bash(Get-ChildItem -Path \"c:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\" -Name)",
+      "PowerShell(Stop-Process -Id 6316 -Force -ErrorAction SilentlyContinue)",
+      "PowerShell(cd \"c:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\"; \\(Get-Content \"src\\\\app\\\\pages\\\\admin\\\\AdminDashboard.tsx\" -Raw -Encoding UTF8\\) -replace 'â€\"', '—' | Set-Content \"src\\\\app\\\\pages\\\\admin\\\\AdminDashboard.tsx\" -Encoding UTF8; Write-Host \"Done\")",
+      "Bash(python3)",
+      "Bash(Remove-Item -Recurse -Force \"c:\\\\Users\\\\CNN COMPUTERS\\\\Desktop\\\\SLbooking\\\\SLbooking Website Design\\\\.next\" -ErrorAction SilentlyContinue)",
+      "Bash(Write-Host \"Cache cleared\")"
     ]
   }
 }

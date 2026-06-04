@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
+import NextImage from 'next/image';
 import { ArrowLeft, Image as ImageIcon, Video, Clock, DollarSign, CheckCircle, ArrowRight } from 'lucide-react';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
@@ -65,7 +66,7 @@ export default function AdPricing() {
 
         {/* Header */}
         <div className="text-center mb-10">
-          <Image src={logoImage} alt="SLbooking" height={64} width={256} className="mx-auto mb-4 object-contain" priority />
+          <NextImage src={logoImage} alt="SLbooking" height={64} width={256} className="mx-auto mb-4 object-contain" priority />
           <h1 className="text-gray-900 mb-3" style={{ fontWeight: 800, fontSize: '2rem' }}>
             Choose Your Ad Package
           </h1>

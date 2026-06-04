@@ -122,18 +122,18 @@ function OverviewSection({
       </div>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={<Users className="h-5 w-5" />} label="Total Users" value={stats ? stats.total_users.toLocaleString() : 'â€”'} change="" color="#10b981" />
-        <StatCard icon={<ListChecks className="h-5 w-5" />} label="Active Listings" value={stats ? stats.active_listings.toLocaleString() : 'â€”'} change="" color="#059669" />
-        <StatCard icon={<CheckCircle className="h-5 w-5" />} label="Total Listings" value={stats ? stats.total_listings.toLocaleString() : 'â€”'} change="" color="#047857" />
-        <StatCard icon={<DollarSign className="h-5 w-5" />} label="Total Revenue" value={stats ? `Rs ${(stats.total_revenue_lkr / 1000).toFixed(0)}K` : 'â€”'} change="" color="#065f46" />
+        <StatCard icon={<Users className="h-5 w-5" />} label="Total Users" value={stats ? stats.total_users.toLocaleString() : '—'} change="" color="#10b981" />
+        <StatCard icon={<ListChecks className="h-5 w-5" />} label="Active Listings" value={stats ? stats.active_listings.toLocaleString() : '—'} change="" color="#059669" />
+        <StatCard icon={<CheckCircle className="h-5 w-5" />} label="Total Listings" value={stats ? stats.total_listings.toLocaleString() : '—'} change="" color="#047857" />
+        <StatCard icon={<DollarSign className="h-5 w-5" />} label="Total Revenue" value={stats ? `Rs ${(stats.total_revenue_lkr / 1000).toFixed(0)}K` : '—'} change="" color="#065f46" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <div className="grid grid-cols-2 gap-4">
-          <StatCard icon={<Star className="h-5 w-5" />} label="Avg Rating" value="â€”" change="" color="#34d399" />
-          <StatCard icon={<Eye className="h-5 w-5" />} label="Page Views" value="â€”" change="" color="#6ee7b7" />
-          <StatCard icon={<Clock className="h-5 w-5" />} label="Pending Reviews" value="â€”" change="" color="#10b981" />
-          <StatCard icon={<MessageSquare className="h-5 w-5" />} label="Open Tickets" value="â€”" change="" color="#059669" />
+          <StatCard icon={<Star className="h-5 w-5" />} label="Avg Rating" value="—" change="" color="#34d399" />
+          <StatCard icon={<Eye className="h-5 w-5" />} label="Page Views" value="—" change="" color="#6ee7b7" />
+          <StatCard icon={<Clock className="h-5 w-5" />} label="Pending Reviews" value="—" change="" color="#10b981" />
+          <StatCard icon={<MessageSquare className="h-5 w-5" />} label="Open Tickets" value="—" change="" color="#059669" />
         </div>
 
         <div className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
@@ -622,13 +622,13 @@ function MonitoringSection() {
   }, [searchQuery]);
 
   const selectUser = (u: AdminUserRow) => {
-    const joined = u.created_at ? new Date(u.created_at).toLocaleString('en-US', { month: 'long', year: 'numeric' }) : 'â€”';
+    const joined = u.created_at ? new Date(u.created_at).toLocaleString('en-US', { month: 'long', year: 'numeric' }) : '—';
     setSelectedUser({
       id: u.id,
       name: u.name,
       email: u.email,
-      phone: u.phone ?? 'â€”',
-      location: u.location ?? 'â€”',
+      phone: u.phone ?? '—',
+      location: u.location ?? '—',
       joinedDate: joined,
       avatar: u.name?.[0] ?? 'U',
       status: 'active',
@@ -815,7 +815,7 @@ function MonitoringSection() {
                   { label: 'Location', value: selectedUser.location, icon: <MapPin className="h-4 w-4 text-emerald-400" /> },
                   { label: 'Member Since', value: selectedUser.joinedDate, icon: <Calendar className="h-4 w-4 text-emerald-400" /> },
                   { label: 'Account Status', value: selectedUser.status, icon: <Activity className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Verified', value: selectedUser.verified ? 'Yes â€” Identity Verified' : 'No â€” Not Verified', icon: <CheckCircle className="h-4 w-4 text-emerald-400" /> },
+                  { label: 'Verified', value: selectedUser.verified ? 'Yes — Identity Verified' : 'No — Not Verified', icon: <CheckCircle className="h-4 w-4 text-emerald-400" /> },
                 ].map(({ label, value, icon }) => (
                   <div key={label} className="flex items-start gap-3 p-4 bg-gray-50 rounded-2xl">
                     <div className="mt-0.5">{icon}</div>
@@ -1349,3 +1349,4 @@ export default function AdminDashboard() {
     </div>
   );
 }
+

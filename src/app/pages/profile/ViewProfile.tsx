@@ -6,7 +6,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useReviews } from '../../contexts/ReviewsContext';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { User, MapPin, Phone, Mail, Calendar, Star, Edit2, Shield, ExternalLink, Plus, Trash2 } from 'lucide-react';
+import { User, MapPin, Phone, Mail, Calendar, Star, Edit2, Shield, ExternalLink, Plus, Trash2, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { AddReviewDialog } from '../../components/AddReviewDialog';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '../../components/ui/tabs';
@@ -15,16 +15,23 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { toast } from 'sonner';
 
 export default function ViewProfile() {
-  const { user, isLoggedIn } = useAuth();
+  const { user, isLoggedIn, isReady, resendVerifyEmail, confirmVerifyEmail } = useAuth();
   const { getReviewsByRecipient, getReviewsByReviewer, getAverageRating, deleteReview } = useReviews();
   const router = useRouter();
   const [showAddReview, setShowAddReview] = useState(false);
   const [reviewToDelete, setReviewToDelete] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isLoggedIn) router.push('/login');
-  }, [isLoggedIn, router]);
+  // Email verification state
+  const [verifyStep, setVerifyStep] = useState<'idle' | 'sent' | 'confirming'>('idle');
+  const [verifyCode, setVerifyCode] = useState('');
+  const [verifyLoading, setVerifyLoading] = useState(false);
+  const [verifyError, setVerifyError] = useState('');
 
+  useEffect(() => {
+    if (isReady && !isLoggedIn) router.push('/login');
+  }, [isReady, isLoggedIn, router]);
+
+  if (!isReady) return null;
   if (!user) return null;
 
   const receivedReviews = getReviewsByRecipient(user.id);
@@ -38,6 +45,38 @@ export default function ViewProfile() {
     { label: 'Bookings', value: '12' },
     { label: 'Rating', value: averageRating > 0 ? averageRating.toFixed(1) : 'N/A' },
   ];
+
+  const handleSendVerifyEmail = async () => {
+    setVerifyLoading(true);
+    setVerifyError('');
+    try {
+      await resendVerifyEmail();
+      setVerifyStep('sent');
+    } catch (err: any) {
+      setVerifyError(err?.message ?? 'Failed to send code. Try again.');
+    } finally {
+      setVerifyLoading(false);
+    }
+  };
+
+  const handleConfirmVerify = async () => {
+    if (verifyCode.length !== 6) {
+      setVerifyError('Enter the 6-digit code from your email.');
+      return;
+    }
+    setVerifyLoading(true);
+    setVerifyError('');
+    try {
+      await confirmVerifyEmail(verifyCode);
+      setVerifyStep('idle');
+      setVerifyCode('');
+      toast.success('Email verified successfully!');
+    } catch (err: any) {
+      setVerifyError(err?.message ?? 'Invalid or expired code.');
+    } finally {
+      setVerifyLoading(false);
+    }
+  };
 
   const handleDeleteReview = () => {
     if (reviewToDelete) {
@@ -109,7 +148,7 @@ export default function ViewProfile() {
               <div className="w-24 h-24 bg-gradient-to-br from-primary to-accent rounded-2xl flex items-center justify-center text-white text-3xl">
                 {user.name.charAt(0)}
               </div>
-              <div className="absolute -bottom-1 -right-1 w-6 h-6 bg-green-500 rounded-full border-2 border-white flex items-center justify-center">
+              <div className={`absolute -bottom-1 -right-1 w-6 h-6 ${user.isVerified ? 'bg-green-500' : 'bg-amber-400'} rounded-full border-2 border-white flex items-center justify-center`}>
                 <Shield className="h-3 w-3 text-white" />
               </div>
             </div>
@@ -125,7 +164,8 @@ export default function ViewProfile() {
                       {averageRating > 0 ? averageRating.toFixed(1) : 'No ratings yet'}
                     </span>
                     <span className="text-muted-foreground text-sm">
-                      · {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'} · Verified Host
+                      · {totalReviews} {totalReviews === 1 ? 'review' : 'reviews'}
+                      {user.isVerified && ' · Verified'}
                     </span>
                   </div>
                 </div>
@@ -264,18 +304,78 @@ export default function ViewProfile() {
         <div className="mt-6 bg-primary/5 border border-primary/20 rounded-2xl p-6">
           <div className="flex items-center gap-3 mb-4">
             <Shield className="h-6 w-6 text-primary" />
-            <h3 className="font-bold text-foreground">Verified Information</h3>
+            <h3 className="font-bold text-foreground">Account Verification</h3>
           </div>
-          <div className="flex flex-wrap gap-4 text-sm">
-            {['Email address', 'Phone number', 'Government ID', 'Profile photo'].map((item) => (
-              <span key={item} className="flex items-center gap-1.5 text-foreground">
-                <span className="w-4 h-4 bg-primary rounded-full flex items-center justify-center">
-                  <span className="text-white text-xs">✓</span>
-                </span>
-                {item}
-              </span>
-            ))}
+
+          {/* Email */}
+          <div className="flex items-center justify-between flex-wrap gap-3">
+            <div className="flex items-center gap-2">
+              {user.isVerified ? (
+                <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
+              ) : (
+                <AlertCircle className="h-5 w-5 text-amber-500 flex-shrink-0" />
+              )}
+              <div>
+                <p className="text-sm font-medium text-foreground">Email address</p>
+                <p className="text-xs text-muted-foreground">{user.email}</p>
+              </div>
+              {user.isVerified && (
+                <span className="ml-1 text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full font-medium">Verified</span>
+              )}
+            </div>
+
+            {!user.isVerified && verifyStep === 'idle' && (
+              <button
+                onClick={handleSendVerifyEmail}
+                disabled={verifyLoading}
+                className="flex items-center gap-1.5 px-4 py-2 bg-primary text-white text-sm rounded-xl hover:bg-accent transition-colors disabled:opacity-50"
+              >
+                {verifyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Mail className="h-4 w-4" />}
+                Verify Email
+              </button>
+            )}
           </div>
+
+          {/* OTP entry */}
+          {!user.isVerified && verifyStep === 'sent' && (
+            <div className="mt-4 p-4 bg-white border border-border rounded-xl space-y-3">
+              <p className="text-sm text-foreground">
+                A 6-digit code was sent to <strong>{user.email}</strong>. Enter it below.
+              </p>
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="000000"
+                  value={verifyCode}
+                  onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, ''))}
+                  className="flex-1 px-4 py-2.5 bg-muted border border-border rounded-xl text-sm font-mono tracking-widest focus:outline-none focus:ring-2 focus:ring-primary"
+                />
+                <button
+                  onClick={handleConfirmVerify}
+                  disabled={verifyLoading || verifyCode.length !== 6}
+                  className="px-4 py-2.5 bg-primary text-white text-sm rounded-xl hover:bg-accent transition-colors disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  {verifyLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Confirm'}
+                </button>
+              </div>
+              <button
+                onClick={handleSendVerifyEmail}
+                disabled={verifyLoading}
+                className="text-xs text-primary hover:underline disabled:opacity-50"
+              >
+                Resend code
+              </button>
+              {verifyError && (
+                <p className="text-xs text-destructive">{verifyError}</p>
+              )}
+            </div>
+          )}
+
+          {!user.isVerified && verifyStep === 'idle' && verifyError && (
+            <p className="mt-2 text-xs text-destructive">{verifyError}</p>
+          )}
         </div>
       </div>
 

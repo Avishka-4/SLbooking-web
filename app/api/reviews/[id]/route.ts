@@ -1,8 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { db } from '@/lib/db';
+import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized, forbidden } from '@/lib/auth';
 
-// DELETE /api/reviews/[id]
 export async function DELETE(
   request: NextRequest,
   { params }: { params: { id: string } },
@@ -11,14 +10,12 @@ export async function DELETE(
   if (!auth) return unauthorized();
 
   try {
-    const { rows: [review] } = await db.query(
-      'SELECT id, reviewer_id FROM reviews WHERE id = $1',
-      [params.id],
-    );
+    const { data: review } = await supabase
+      .from('reviews').select('id, reviewer_id').eq('id', params.id).maybeSingle();
     if (!review) return NextResponse.json({ error: { message: 'Review not found' } }, { status: 404 });
     if (review.reviewer_id !== auth.sub && auth.role !== 'admin') return forbidden();
 
-    await db.query('DELETE FROM reviews WHERE id = $1', [params.id]);
+    await supabase.from('reviews').delete().eq('id', params.id);
     return NextResponse.json({ success: true });
   } catch (err) {
     console.error('[DELETE /api/reviews/[id]]', err);

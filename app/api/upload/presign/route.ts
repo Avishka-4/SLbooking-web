@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getAuth, unauthorized } from '@/lib/auth';
 import { createPresignedUpload } from '@/lib/s3';
 
-const ALLOWED_CONTEXTS = ['listing', 'avatar', 'document', 'payment_slip'] as const;
+const ALLOWED_CONTEXTS = ['listing', 'avatar', 'document', 'payment_slip', 'message'] as const;
 type Context = (typeof ALLOWED_CONTEXTS)[number];
 
 export async function POST(request: NextRequest) {
