@@ -7,7 +7,7 @@ export async function GET(req: NextRequest) {
   if (!auth) return unauthorized();
 
   const [{ data: u }, { data: p }] = await Promise.all([
-    db.from('users').select('email, is_verified').eq('id', auth.sub).maybeSingle(),
+    db.from('users').select('email, is_verified, role').eq('id', auth.sub).maybeSingle(),
     db.from('profiles').select('name, phone, location, bio, avatar_url, joined_date').eq('id', auth.sub).maybeSingle(),
   ]);
 
@@ -17,6 +17,7 @@ export async function GET(req: NextRequest) {
     id: auth.sub,
     email: u?.email,
     isVerified: u?.is_verified ?? false,
+    role: (u?.role as 'user' | 'admin') ?? auth.role ?? 'user',
     name: p.name,
     phone: p.phone,
     location: p.location,

@@ -1,34 +1,47 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { writeFile, mkdir } from 'fs/promises';
+import path from 'path';
+import { randomUUID } from 'crypto';
 import { getAuth, unauthorized } from '@/lib/auth';
-import { uploadFileBuffer } from '@/lib/s3';
 
-const ALLOWED_TYPES = ['image/jpeg', 'image/jpg', 'image/png'];
-const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
+const ALLOWED = ['image/jpeg', 'image/jpg', 'image/png'];
+const MAX_BYTES = 10 * 1024 * 1024;
 
 export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
+  let file: File | null = null;
   try {
-    const formData = await request.formData();
-    const file = formData.get('file') as File | null;
+    const form = await request.formData();
+    file = form.get('file') as File | null;
+  } catch {
+    return NextResponse.json({ error: { message: 'Could not read form data' } }, { status: 400 });
+  }
 
-    if (!file) {
-      return NextResponse.json({ error: { message: 'No file provided' } }, { status: 400 });
-    }
-    if (!ALLOWED_TYPES.includes(file.type)) {
-      return NextResponse.json({ error: { message: `File type not allowed: ${file.type}` } }, { status: 400 });
-    }
-    if (file.size > MAX_BYTES) {
-      return NextResponse.json({ error: { message: 'File too large (max 10 MB)' } }, { status: 400 });
-    }
+  if (!file) {
+    return NextResponse.json({ error: { message: 'No file provided' } }, { status: 400 });
+  }
+  if (!ALLOWED.includes(file.type.toLowerCase())) {
+    return NextResponse.json({ error: { message: `File type not allowed: ${file.type}` } }, { status: 400 });
+  }
+  if (file.size > MAX_BYTES) {
+    return NextResponse.json({ error: { message: 'File too large (max 10 MB)' } }, { status: 400 });
+  }
 
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const publicUrl = await uploadFileBuffer('message', buffer, file.type, file.name);
+  try {
+    const buffer   = Buffer.from(await file.arrayBuffer());
+    const ext      = (file.name.split('.').pop() ?? 'jpg').toLowerCase();
+    const filename = `${randomUUID()}.${ext}`;
+    const dir      = path.join(process.cwd(), 'public', 'uploads', 'messages');
 
-    return NextResponse.json({ public_url: publicUrl });
+    await mkdir(dir, { recursive: true });
+    await writeFile(path.join(dir, filename), buffer);
+
+    return NextResponse.json({ public_url: `/uploads/messages/${filename}` });
   } catch (err) {
-    console.error('[POST /api/upload/message]', err);
-    return NextResponse.json({ error: { message: 'Upload failed' } }, { status: 500 });
+    const msg = err instanceof Error ? err.message : String(err);
+    console.error('[POST /api/upload/message]', msg);
+    return NextResponse.json({ error: { message: msg || 'Upload failed' } }, { status: 500 });
   }
 }

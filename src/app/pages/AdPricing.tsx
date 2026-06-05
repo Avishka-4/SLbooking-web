@@ -30,9 +30,9 @@ export default function AdPricing() {
   };
 
   useEffect(() => {
-    // Get ad type from session storage
-    const storedType = sessionStorage.getItem('adFileType') as 'image' | 'video' | null;
-    if (storedType) {
+    // Read either key — CreateAd writes both 'adType' and 'adFileType' for compatibility
+    const storedType = (sessionStorage.getItem('adType') ?? sessionStorage.getItem('adFileType')) as 'image' | 'video' | null;
+    if (storedType === 'image' || storedType === 'video') {
       setAdType(storedType);
     }
   }, []);

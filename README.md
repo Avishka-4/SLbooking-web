@@ -53,8 +53,10 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 
 | Technology | Purpose |
 |-----------|---------|
-| **Custom JWT** | httpOnly cookies (web) + Bearer header (mobile) |
+| **Custom JWT** | httpOnly cookies (web) + Bearer header (mobile); short-lived access token + rotating refresh token |
 | **AWS SES** | Transactional email (password reset, notifications) |
+
+**Auth token flow:** `POST /api/auth/login` sets `slb_access` (15 min) and `slb_refresh` (30 day) httpOnly cookies. `POST /api/auth/refresh` rotates both — the used refresh token is deleted on every use to prevent replay.
 
 ### Payments
 
@@ -201,18 +203,31 @@ Each service reads a single env var — swap the value to switch between Docker 
 │   └── deploy.yml             # Triggers Vercel deploy after CI passes on main
 ├── app/api/                   # Next.js API routes (backend)
 │   ├── auth/                  # register, login, logout, refresh, reset-password, me
-│   ├── users/                 # profile get/update
+│   ├── users/                 # profile get/update, search by name/email
 │   ├── listings/              # CRUD for all 6 listing categories
 │   ├── conversations/         # chat conversation list + messages (REST polling)
 │   ├── payments/              # payment records
 │   ├── admin/                 # listings, users, payments, stats
 │   ├── likes/                 # saved listings
 │   ├── reviews/               # listing reviews
+│   ├── stories/               # community stories CRUD + voting
+│   │   ├── route.ts           # GET (list, filter) + POST (create)
+│   │   ├── [id]/route.ts      # DELETE own story
+│   │   ├── [id]/vote/route.ts # POST upvote / downvote (toggle supported)
+│   │   └── my-votes/route.ts  # GET authenticated user's vote history
 │   ├── search/                # Meilisearch + PG FTS
 │   ├── packages/              # ad packages
-│   └── upload/presign/        # S3 presigned upload URLs
+│   └── upload/
+│       ├── presign/           # S3 presigned upload URLs (listing images, etc.)
+│       ├── message/           # Server-side S3 upload for chat attachments
+│       ├── listing-image/     # Direct listing image upload (local storage)
+│       ├── story-media/       # Story image + video upload
+│       ├── ad-media/          # Ad creative upload
+│       └── receipt/           # Payment receipt upload
 ├── src/app/
-│   ├── components/            # Shared UI components
+│   ├── components/
+│   │   ├── AddStoryModal.tsx  # Rich text editor + media upload for community stories
+│   │   └── ...                # Shared UI components
 │   ├── contexts/              # AuthContext, AdminContext
 │   ├── lib/
 │   │   ├── db.ts              # PostgreSQL pool
@@ -224,8 +239,12 @@ Each service reads a single env var — swap the value to switch between Docker 
 │   │   ├── auth.ts            # getAuth() — cookie + Bearer header
 │   │   └── apiClient.ts       # Frontend HTTP fetch wrapper
 │   └── pages/                 # Page components
-├── migrations/                # SQL migration files
-├── scripts/                   # migrate.ts, seed.ts
+├── migrations/                # SQL migration files (run in order)
+│   ├── 001_initial_schema.sql
+│   ├── 002_*.sql … 005_*.sql
+│   ├── 006_stories.sql        # stories table
+│   └── 007_story_votes.sql    # story_votes table + vote_story() function
+├── scripts/                   # migrate.ts, seed.ts, migrate-to-s3.ts
 ├── docs/                      # Architecture, API, Database, Setup docs
 ├── docker-compose.yml         # Local dev: PostgreSQL + Redis + Meilisearch
 └── middleware.ts              # JWT route protection
@@ -245,6 +264,33 @@ Each service reads a single env var — swap the value to switch between Docker 
 | Tutoring | Teachers and tutors |
 
 All 25 Sri Lanka districts are supported with province grouping.
+
+---
+
+## Community Stories
+
+The **Blogs** page is a user-submitted story feed. Any logged-in user can publish a story.
+
+**Story flow:**
+1. User clicks **Share Your Story** on `/blogs`
+2. `AddStoryModal` opens — write title, description (rich text), pick a category, upload up to 5 images/videos
+3. Media is uploaded via `POST /api/upload/story-media`; story is created via `POST /api/stories`
+4. Story appears in the feed immediately with author avatar, category badge, reading time, and media lightbox
+5. Readers can upvote or downvote (vote toggles off on second click, switches on opposite click)
+6. Authors and admins can delete stories
+
+**Story categories:** Travel · Rentals · Lifestyle · Weddings · Guide · Food · Adventure
+
+**API routes:**
+
+| Method | Route | Description |
+|--------|-------|-------------|
+| `GET` | `/api/stories?category=&limit=&offset=` | List published stories |
+| `POST` | `/api/stories` | Create story (auth required) |
+| `DELETE` | `/api/stories/[id]` | Delete own story or any (admin) |
+| `POST` | `/api/stories/[id]/vote` | Up/downvote with toggle support |
+| `GET` | `/api/stories/my-votes` | Current user's vote history |
+| `POST` | `/api/upload/story-media` | Upload story image or video |
 
 ---
 

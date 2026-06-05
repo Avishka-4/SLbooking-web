@@ -25,7 +25,7 @@ export const SUPPORT_PHONE =
 
 export const SUPPORT_ADDRESS =
   process.env.NEXT_PUBLIC_SUPPORT_ADDRESS ??
-  'No. 42, Galle Road, Colombo 03, Sri Lanka';
+  '';
 
 export const SUPPORT_HOURS = 'Monday – Friday, 9 AM – 6 PM';
 

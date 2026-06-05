@@ -8,6 +8,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
+  role: 'user' | 'admin';
   phone?: string;
   location?: string;
   bio?: string;
@@ -44,22 +45,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const me = await api.get<User>('/api/auth/me');
         if (!cancelled) setUser(me);
       } catch {
-        if (!cancelled) setUser(null);
+        // Access token may have expired — try refreshing with the 30-day refresh token cookie
+        try {
+          await api.post('/api/auth/refresh', {});
+          const me = await api.get<User>('/api/auth/me');
+          if (!cancelled) setUser(me);
+        } catch {
+          if (!cancelled) setUser(null);
+        }
       } finally {
         if (!cancelled) setReady(true);
       }
     };
 
     if (supabase) {
-      // onAuthStateChange fires INITIAL_SESSION immediately on mount — no need for a separate fetchMe() call.
-      // Unauthenticated users get setUser(null)+setReady(true) here without hitting /api/auth/me at all.
+      // onAuthStateChange fires INITIAL_SESSION on mount.
+      // Always call fetchMe() so custom-JWT logins (no Supabase session) stay authenticated.
       const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
         if (cancelled) return;
         if (session) {
           fetchMe();
         } else {
-          setUser(null);
-          setReady(true);
+          // No Supabase session — still try the custom JWT / refresh-token path
+          fetchMe();
         }
       });
 

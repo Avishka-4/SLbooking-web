@@ -48,14 +48,6 @@ export default function AdPayment() {
     reader.readAsDataURL(file);
   };
 
-  const readFileAsDataUrl = (file: File): Promise<string> =>
-    new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => resolve(reader.result as string);
-      reader.onerror   = () => reject(new Error('Could not read file'));
-      reader.readAsDataURL(file);
-    });
-
   const handleSubmitPayment = async () => {
     if (!receiptFile) {
       setError('Please upload your payment receipt first.');
@@ -65,42 +57,37 @@ export default function AdPayment() {
     setUploading(true);
 
     try {
-      // 1. Try server-side upload (Supabase Storage / local fallback)
-      let slipUrl = '';
-      try {
-        const form = new FormData();
-        form.append('receipt', receiptFile);
+      // 1. Upload receipt to server (has local filesystem fallback — always works)
+      const form = new FormData();
+      form.append('receipt', receiptFile);
 
-        const uploadRes = await fetch('/api/upload/receipt', {
-          method: 'POST',
-          body: form,
-          credentials: 'include',
-        });
+      const uploadRes = await fetch('/api/upload/receipt', {
+        method: 'POST',
+        body: form,
+        credentials: 'include',
+      });
 
-        if (uploadRes.ok) {
-          const data = await uploadRes.json() as { url?: string };
-          slipUrl = data.url ?? '';
-        }
-      } catch {
-        // server upload failed — will use client-side base64 fallback below
+      if (!uploadRes.ok) {
+        const errJson = await uploadRes.json().catch(() => ({}));
+        const msg = (errJson as any)?.error?.message ?? 'Receipt upload failed. Please try again.';
+        throw new Error(msg);
       }
 
-      // 2. Client-side base64 fallback — works 100% of the time
-      if (!slipUrl) {
-        slipUrl = await readFileAsDataUrl(receiptFile);
-      }
+      const uploadData = await uploadRes.json() as { url?: string };
+      const slipUrl = uploadData.url ?? '';
+      if (!slipUrl) throw new Error('Receipt upload did not return a URL. Please try again.');
 
-      // 3. Create the payment record — admin notified with both ad + receipt
+      // 2. Create the payment record — admin notified with receipt
       await api.post('/api/payments', {
-        listing_id:   listingId  ?? undefined,
-        package_id:   packageId  ?? undefined,
-        amount_lkr:   totalPrice > 0 ? totalPrice : 1,
+        listing_id:     listingId  ?? undefined,
+        package_id:     packageId  ?? undefined,
+        amount_lkr:     totalPrice > 0 ? totalPrice : 1,
         payment_method: 'bank_transfer',
-        slip_url:     slipUrl,
-        ad_name:      adName     || undefined,
-        ad_media_url: adMediaUrl || undefined,
-        ad_type:      adType     || undefined,
-        ad_duration:  duration   || undefined,
+        slip_url:       slipUrl,
+        ad_name:        adName     || undefined,
+        ad_media_url:   adMediaUrl || undefined,
+        ad_type:        adType     || undefined,
+        ad_duration:    duration   || undefined,
       });
 
       setUploaded(true);

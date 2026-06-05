@@ -2,9 +2,10 @@
 
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
 import {
   Activity,
+  ArrowLeft,
   Bell,
   Briefcase,
   Calendar,
@@ -18,8 +19,10 @@ import {
   FileText,
   GraduationCap,
   Home,
+  ImagePlus,
   LayoutDashboard,
   ListChecks,
+  Loader2,
   LogOut,
   Mail,
   MapPin,
@@ -35,6 +38,7 @@ import {
   Users,
   X,
   XCircle,
+  ZoomIn,
 } from 'lucide-react';
 import {
   Area,
@@ -52,6 +56,7 @@ import {
 } from 'recharts';
 import { useAdmin } from '@/app/contexts/AdminContext';
 import { api } from '@/app/lib/apiClient';
+import { toast } from 'sonner';
 import logoImage from '@/imports/Green_and_White_Circle_Modern_Organic_Shop_Logo_(1).svg';
 
 const CATEGORY_COLORS: Record<string, string> = {
@@ -80,151 +85,272 @@ type Conversation = {
   unread: number;
   messages: ConversationMessage[];
 };
-function StatCard({ icon, label, value, change, color }: { icon: ReactNode; label: string; value: string; change: string; color: string }) {
+function StatCard({
+  icon, label, value, sub, gradient, loading = false,
+}: {
+  icon: ReactNode; label: string; value: string; sub?: string;
+  gradient: string; loading?: boolean;
+}) {
   return (
-    <div className="bg-white rounded-2xl p-5 border border-emerald-50 shadow-sm">
-      <div className="flex items-center justify-between mb-3">
-        <div className="w-10 h-10 rounded-xl flex items-center justify-center" style={{ background: `${color}20`, color }}>
+    <div style={{ background: gradient, borderRadius: 20, padding: '22px 24px', position: 'relative', overflow: 'hidden', boxShadow: '0 8px 28px rgba(0,0,0,0.12)', minHeight: 130 }}>
+      {/* Decorative orbs */}
+      <div style={{ position: 'absolute', top: -24, right: -24, width: 88, height: 88, background: 'rgba(255,255,255,0.12)', borderRadius: '50%', pointerEvents: 'none' }} />
+      <div style={{ position: 'absolute', bottom: -16, right: 20, width: 56, height: 56, background: 'rgba(255,255,255,0.07)', borderRadius: '50%', pointerEvents: 'none' }} />
+
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 14 }}>
+        <div style={{ width: 42, height: 42, borderRadius: 14, background: 'rgba(255,255,255,0.22)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff' }}>
           {icon}
         </div>
-        {change && <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-1 rounded-lg">{change}</span>}
+        {sub && (
+          <span style={{ fontSize: 11, fontWeight: 700, color: 'rgba(255,255,255,0.85)', background: 'rgba(255,255,255,0.18)', padding: '3px 10px', borderRadius: 20, letterSpacing: '0.03em' }}>
+            {sub}
+          </span>
+        )}
       </div>
-      <p className="text-2xl font-bold text-gray-900">{value}</p>
-      <p className="text-sm text-gray-500 mt-1">{label}</p>
+
+      {loading ? (
+        <div style={{ height: 32, width: 80, background: 'rgba(255,255,255,0.2)', borderRadius: 8, marginBottom: 6, animation: 'pulse 1.5s ease-in-out infinite' }} />
+      ) : (
+        <p style={{ fontSize: 30, fontWeight: 800, color: '#fff', margin: '0 0 4px', letterSpacing: '-0.02em', lineHeight: 1.1 }}>{value}</p>
+      )}
+      <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.75)', margin: 0, fontWeight: 500 }}>{label}</p>
     </div>
   );
 }
 
 function OverviewSection({
-  stats,
-  trafficData,
-  revenueData,
-  categoryData,
-  recentActivity,
+  stats, statsLoading, trafficData, revenueData, categoryData, recentActivity,
 }: {
-  stats: { total_users: number; total_listings: number; active_listings: number; total_revenue_lkr: number } | null;
+  stats: { total_users: number; total_listings: number; active_listings: number; total_revenue_lkr: number; pending_payments: number } | null;
+  statsLoading: boolean;
   trafficData: TrafficPoint[];
   revenueData: RevenuePoint[];
   categoryData: CategoryPoint[];
   recentActivity: ActivityItem[];
 }) {
+  const now = new Date().toLocaleString('en-US', { month: 'long', year: 'numeric' });
+
+  const fmtRevenue = (n: number) =>
+    n >= 1_000_000 ? `Rs ${(n / 1_000_000).toFixed(1)}M` :
+    n >= 1_000     ? `Rs ${(n / 1_000).toFixed(0)}K` :
+    `Rs ${n.toLocaleString()}`;
+
+  /* ── Chart empty state ── */
+  const noTraffic = trafficData.every(d => d.visits === 0 && d.bookings === 0);
+  const noRevenue = revenueData.length === 0 || revenueData.every(d => d.revenue === 0);
+
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
-          <h2 className="text-gray-900" style={{ fontWeight: 700, fontSize: '1.5rem' }}>Platform Overview</h2>
-          <p className="text-gray-500 text-sm mt-1">Real-time analytics and performance metrics</p>
+          <h2 style={{ fontWeight: 800, fontSize: '1.6rem', color: '#0f172a', margin: 0 }}>Platform Overview</h2>
+          <p style={{ color: '#64748b', fontSize: 14, marginTop: 4 }}>Live analytics from your Supabase database</p>
         </div>
-        <div className="flex items-center gap-2 text-sm text-gray-500 bg-white border border-emerald-100 rounded-xl px-4 py-2">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', border: '1px solid #d1fae5', borderRadius: 12, padding: '8px 14px', fontSize: 13, color: '#374151' }}>
           <Calendar className="h-4 w-4 text-emerald-500" />
-          <span>March 2026</span>
+          <span style={{ fontWeight: 600 }}>{now}</span>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <StatCard icon={<Users className="h-5 w-5" />} label="Total Users" value={stats ? stats.total_users.toLocaleString() : '—'} change="" color="#10b981" />
-        <StatCard icon={<ListChecks className="h-5 w-5" />} label="Active Listings" value={stats ? stats.active_listings.toLocaleString() : '—'} change="" color="#059669" />
-        <StatCard icon={<CheckCircle className="h-5 w-5" />} label="Total Listings" value={stats ? stats.total_listings.toLocaleString() : '—'} change="" color="#047857" />
-        <StatCard icon={<DollarSign className="h-5 w-5" />} label="Total Revenue" value={stats ? `Rs ${(stats.total_revenue_lkr / 1000).toFixed(0)}K` : '—'} change="" color="#065f46" />
+      {/* ── Primary KPI strip ─────────────────────────────────────────── */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: 16 }}>
+        <StatCard
+          icon={<Users className="h-5 w-5" />}
+          label="Total Users"
+          value={stats ? stats.total_users.toLocaleString() : '0'}
+          sub="registered"
+          gradient="linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%)"
+          loading={statsLoading}
+        />
+        <StatCard
+          icon={<ListChecks className="h-5 w-5" />}
+          label="Active Listings"
+          value={stats ? stats.active_listings.toLocaleString() : '0'}
+          sub="live now"
+          gradient="linear-gradient(135deg, #059669 0%, #10b981 100%)"
+          loading={statsLoading}
+        />
+        <StatCard
+          icon={<CheckCircle className="h-5 w-5" />}
+          label="Total Listings"
+          value={stats ? stats.total_listings.toLocaleString() : '0'}
+          sub="all time"
+          gradient="linear-gradient(135deg, #0891b2 0%, #06b6d4 100%)"
+          loading={statsLoading}
+        />
+        <StatCard
+          icon={<DollarSign className="h-5 w-5" />}
+          label="Total Revenue"
+          value={stats ? fmtRevenue(stats.total_revenue_lkr) : 'Rs 0'}
+          sub="completed"
+          gradient="linear-gradient(135deg, #047857 0%, #065f46 100%)"
+          loading={statsLoading}
+        />
+        <StatCard
+          icon={<Clock className="h-5 w-5" />}
+          label="Pending Payments"
+          value={stats ? String(stats.pending_payments) : '0'}
+          sub={stats?.pending_payments ? 'needs review' : 'all clear'}
+          gradient={stats?.pending_payments ? 'linear-gradient(135deg, #b45309 0%, #d97706 100%)' : 'linear-gradient(135deg, #6b7280 0%, #9ca3af 100%)'}
+          loading={statsLoading}
+        />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="grid grid-cols-2 gap-4">
-          <StatCard icon={<Star className="h-5 w-5" />} label="Avg Rating" value="—" change="" color="#34d399" />
-          <StatCard icon={<Eye className="h-5 w-5" />} label="Page Views" value="—" change="" color="#6ee7b7" />
-          <StatCard icon={<Clock className="h-5 w-5" />} label="Pending Reviews" value="—" change="" color="#10b981" />
-          <StatCard icon={<MessageSquare className="h-5 w-5" />} label="Open Tickets" value="—" change="" color="#059669" />
-        </div>
+      {/* ── Charts row ────────────────────────────────────────────────── */}
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 20 }}>
 
-        <div className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
-          <h3 className="text-gray-900 mb-1" style={{ fontWeight: 600 }}>Traffic & Bookings</h3>
-          <p className="text-xs text-gray-400 mb-4">Last 6 months</p>
-          <ResponsiveContainer width="100%" height={200}>
-            <AreaChart data={trafficData}>
-              <defs>
-                <linearGradient id="visitGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#10b981" stopOpacity={0.2} key="visitGrad-start" />
-                  <stop offset="95%" stopColor="#10b981" stopOpacity={0} key="visitGrad-end" />
-                </linearGradient>
-                <linearGradient id="bookGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#059669" stopOpacity={0.3} key="bookGrad-start" />
-                  <stop offset="95%" stopColor="#059669" stopOpacity={0} key="bookGrad-end" />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0fdf4" />
-              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-              <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #d1fae5', fontSize: '12px' }} />
-              <Area type="monotone" dataKey="visits" stroke="#10b981" strokeWidth={2.5} fill="url(#visitGrad)" name="Visits" />
-              <Area type="monotone" dataKey="bookings" stroke="#059669" strokeWidth={2.5} fill="url(#bookGrad)" name="Bookings" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
-          <h3 className="text-gray-900 mb-1" style={{ fontWeight: 600 }}>Monthly Revenue</h3>
-          <p className="text-xs text-gray-400 mb-4">Platform earnings (Rs)</p>
-          <ResponsiveContainer width="100%" height={200}>
-            <BarChart data={revenueData} barSize={28}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#f0fdf4" vertical={false} />
-              <XAxis dataKey="month" tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={false} tickLine={false} />
-              <YAxis tick={{ fontSize: 12, fill: '#9ca3af' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`} />
-              <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #d1fae5', fontSize: '12px' }} formatter={(v: number) => [`Rs ${v.toLocaleString()}`, 'Revenue']} />
-              <Bar dataKey="revenue" radius={[8, 8, 0, 0]}>
-                {revenueData.map((_, i) => (
-                  <Cell key={`revenue-bar-${i}`} fill={i === revenueData.length - 1 ? '#10b981' : '#d1fae5'} />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
-          <h3 className="text-gray-900 mb-1" style={{ fontWeight: 600 }}>Listings by Category</h3>
-          <p className="text-xs text-gray-400 mb-2">Distribution</p>
-          <ResponsiveContainer width="100%" height={160}>
-            <PieChart>
-              <Pie data={categoryData} cx="50%" cy="50%" innerRadius={45} outerRadius={72} dataKey="value" paddingAngle={3}>
-                {categoryData.map((entry, i) => (
-                  <Cell key={`category-slice-${i}`} fill={entry.color} />
-                ))}
-              </Pie>
-              <Tooltip contentStyle={{ borderRadius: '12px', border: '1px solid #d1fae5', fontSize: '12px' }} />
-            </PieChart>
-          </ResponsiveContainer>
-          <div className="space-y-1.5 mt-2">
-            {categoryData.map((cat) => (
-              <div key={cat.name} className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: cat.color }} />
-                  <span className="text-xs text-gray-600">{cat.name}</span>
-                </div>
-                <span className="text-xs text-gray-900" style={{ fontWeight: 600 }}>{cat.value}</span>
-              </div>
-            ))}
+        {/* Traffic & Listings chart */}
+        <div style={{ background: '#fff', borderRadius: 24, padding: '24px 24px 16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+            <div>
+              <p style={{ fontWeight: 700, fontSize: 15, color: '#0f172a', margin: 0 }}>Traffic & Listings</p>
+              <p style={{ fontSize: 12, color: '#94a3b8', margin: '3px 0 0' }}>New registrations · last 6 months</p>
+            </div>
+            <div style={{ display: 'flex', gap: 14, fontSize: 11 }}>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#64748b' }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981', display: 'inline-block' }} />Visits
+              </span>
+              <span style={{ display: 'flex', alignItems: 'center', gap: 5, color: '#64748b' }}>
+                <span style={{ width: 8, height: 8, borderRadius: '50%', background: '#6366f1', display: 'inline-block' }} />Listings
+              </span>
+            </div>
           </div>
+
+          {noTraffic ? (
+            <div style={{ height: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', gap: 8 }}>
+              <Activity style={{ width: 32, height: 32, opacity: 0.3 }} />
+              <p style={{ fontSize: 13, margin: 0 }}>No activity in the last 6 months yet</p>
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={200}>
+              <AreaChart data={trafficData} margin={{ top: 8, right: 4, left: -10, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="gVisit" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%"  stopColor="#10b981" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                  </linearGradient>
+                  <linearGradient id="gBook" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%"  stopColor="#6366f1" stopOpacity={0.25} />
+                    <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <Tooltip
+                  contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12, boxShadow: '0 4px 16px rgba(0,0,0,0.08)' }}
+                  cursor={{ stroke: '#10b981', strokeWidth: 1, strokeDasharray: '4 4' }}
+                />
+                <Area type="monotone" dataKey="visits"   stroke="#10b981" strokeWidth={2.5} fill="url(#gVisit)"  name="Visits" dot={{ r: 3, fill: '#10b981' }} activeDot={{ r: 5 }} />
+                <Area type="monotone" dataKey="bookings" stroke="#6366f1" strokeWidth={2.5} fill="url(#gBook)"   name="Listings" dot={{ r: 3, fill: '#6366f1' }} activeDot={{ r: 5 }} />
+              </AreaChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+
+        {/* Revenue chart */}
+        <div style={{ background: '#fff', borderRadius: 24, padding: '24px 24px 16px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
+          <div style={{ marginBottom: 4 }}>
+            <p style={{ fontWeight: 700, fontSize: 15, color: '#0f172a', margin: 0 }}>Monthly Revenue</p>
+            <p style={{ fontSize: 12, color: '#94a3b8', margin: '3px 0 0' }}>Completed payments (Rs) — from Supabase</p>
+          </div>
+
+          {noRevenue ? (
+            <div style={{ height: 200, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', gap: 8 }}>
+              <DollarSign style={{ width: 32, height: 32, opacity: 0.3 }} />
+              <p style={{ fontSize: 13, margin: 0 }}>No completed payments recorded yet</p>
+              <p style={{ fontSize: 11, margin: 0, color: '#cbd5e1' }}>Revenue appears once payments are marked completed</p>
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height={200}>
+              <BarChart data={revenueData} barSize={28} margin={{ top: 8, right: 4, left: -10, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" vertical={false} />
+                <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} />
+                <YAxis tick={{ fontSize: 11, fill: '#94a3b8' }} axisLine={false} tickLine={false} tickFormatter={(v) => `${(v / 1000).toFixed(0)}K`} />
+                <Tooltip
+                  contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }}
+                  formatter={(v: number) => [`Rs ${v.toLocaleString()}`, 'Revenue']}
+                  cursor={{ fill: '#f0fdf4' }}
+                />
+                <Bar dataKey="revenue" radius={[8, 8, 0, 0]}>
+                  {revenueData.map((_, i) => (
+                    <Cell key={`rev-${i}`} fill={i === revenueData.length - 1 ? '#10b981' : '#bbf7d0'} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          )}
         </div>
       </div>
 
-      <div className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
-        <h3 className="text-gray-900 mb-5" style={{ fontWeight: 600 }}>Recent Activity</h3>
-        <div className="space-y-4">
-          {recentActivity.length === 0 ? (
-            <p className="text-sm text-gray-400">No recent activity yet.</p>
+      {/* ── Category + Activity row ───────────────────────────────────── */}
+      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: 20 }}>
+
+        {/* Category donut */}
+        <div style={{ background: '#fff', borderRadius: 24, padding: '24px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0' }}>
+          <p style={{ fontWeight: 700, fontSize: 15, color: '#0f172a', margin: '0 0 4px' }}>Listings by Category</p>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '0 0 16px' }}>Category distribution</p>
+
+          {categoryData.length === 0 ? (
+            <div style={{ height: 160, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: '#94a3b8', gap: 8 }}>
+              <ListChecks style={{ width: 28, height: 28, opacity: 0.3 }} />
+              <p style={{ fontSize: 13, margin: 0 }}>No listings yet</p>
+            </div>
           ) : (
-            recentActivity.map((item) => (
-              <div key={item.id} className="flex items-start gap-4 p-3 rounded-2xl hover:bg-gray-50 transition-colors">
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white flex-shrink-0" style={{ backgroundColor: item.color }}>
-                  {item.icon}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <p className="text-sm text-gray-800">{item.message}</p>
-                </div>
-                <span className="text-xs text-gray-400 flex-shrink-0 mt-0.5">{item.time}</span>
+            <>
+              <ResponsiveContainer width="100%" height={150}>
+                <PieChart>
+                  <Pie data={categoryData} cx="50%" cy="50%" innerRadius={40} outerRadius={68} dataKey="value" paddingAngle={3} strokeWidth={0}>
+                    {categoryData.map((_, i) => <Cell key={`cat-${i}`} fill={categoryData[i].color} />)}
+                  </Pie>
+                  <Tooltip contentStyle={{ borderRadius: 12, border: '1px solid #e2e8f0', fontSize: 12 }} />
+                </PieChart>
+              </ResponsiveContainer>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+                {categoryData.map(cat => (
+                  <div key={cat.name} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <div style={{ width: 10, height: 10, borderRadius: 3, background: cat.color, flexShrink: 0 }} />
+                      <span style={{ fontSize: 12, color: '#475569' }}>{cat.name}</span>
+                    </div>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#0f172a' }}>{cat.value}</span>
+                  </div>
+                ))}
               </div>
-            ))
+            </>
+          )}
+        </div>
+
+        {/* Recent activity */}
+        <div style={{ background: '#fff', borderRadius: 24, padding: '24px', boxShadow: '0 2px 12px rgba(0,0,0,0.06)', border: '1px solid #e2e8f0', overflow: 'hidden' }}>
+          <p style={{ fontWeight: 700, fontSize: 15, color: '#0f172a', margin: '0 0 4px' }}>Recent Activity</p>
+          <p style={{ fontSize: 12, color: '#94a3b8', margin: '0 0 16px' }}>Latest users and listings from Supabase</p>
+
+          {recentActivity.length === 0 ? (
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '32px 0', color: '#94a3b8', gap: 8 }}>
+              <Activity style={{ width: 28, height: 28, opacity: 0.3 }} />
+              <p style={{ fontSize: 13, margin: 0 }}>No recent activity yet</p>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 320, overflowY: 'auto' }}>
+              {recentActivity.map((item) => (
+                <div
+                  key={item.id}
+                  style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px 12px', borderRadius: 14, transition: 'background 0.15s' }}
+                  onMouseEnter={e => (e.currentTarget.style.background = '#f8fafc')}
+                  onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+                >
+                  <div style={{ width: 36, height: 36, borderRadius: 12, background: `${item.color}20`, color: item.color, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    {item.icon}
+                  </div>
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <p style={{ fontSize: 13, color: '#1e293b', margin: 0, fontWeight: 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{item.message}</p>
+                  </div>
+                  <span style={{ fontSize: 11, color: '#94a3b8', whiteSpace: 'nowrap', flexShrink: 0 }}>{item.time}</span>
+                </div>
+              ))}
+            </div>
           )}
         </div>
       </div>
@@ -235,6 +361,7 @@ function OverviewSection({
 function ContactSection() {
   const { admin } = useAdmin();
 
+  /* ── Types (identical to Messages.tsx) ── */
   type ConvRow = {
     id: string; listing_id: string | null; listing_title: string | null;
     listing_category: string | null; other_user_id: string;
@@ -244,313 +371,524 @@ function ContactSection() {
   type MsgRow = {
     id: string; conversation_id: string; sender_id: string; body: string;
     attachment_url: string | null; read_at: string | null; created_at: string;
-    sender_name?: string; sender_avatar?: string | null;
+    sender_name?: string | null; sender_avatar?: string | null;
   };
-  type UserResult = { id: string; name: string; email: string; avatar_url: string | null };
+  type UserResult = { id: string; name: string; email?: string; avatar_url: string | null };
 
-  const [conversations, setConversations] = useState<ConvRow[]>([]);
-  const [selectedConvId, setSelectedConvId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<MsgRow[]>([]);
-  const [convFilter, setConvFilter] = useState('');
-  const [msgText, setMsgText] = useState('');
-  const [loadingConvs, setLoadingConvs] = useState(true);
-  const [loadingMsgs, setLoadingMsgs] = useState(false);
-  const [sending, setSending] = useState(false);
-  const [newConvMode, setNewConvMode] = useState(false);
-  const [userQuery, setUserQuery] = useState('');
-  const [userResults, setUserResults] = useState<UserResult[]>([]);
-  const [userSearching, setUserSearching] = useState(false);
+  /* ── State ── */
+  const [conversations, setConversations]     = useState<ConvRow[]>([]);
+  const [selectedConvId, setSelectedConvId]   = useState<string | null>(null);
+  const [messages, setMessages]               = useState<MsgRow[]>([]);
+  const [newMessage, setNewMessage]           = useState('');
+  const [showMobileList, setShowMobileList]   = useState(true);
+  const [loadingConvs, setLoadingConvs]       = useState(true);
+  const [loadingMsgs, setLoadingMsgs]         = useState(false);
+  const [sending, setSending]                 = useState(false);
+  const [uploading, setUploading]             = useState(false);
+  const [searchQ, setSearchQ]                 = useState('');
+  const [peopleResults, setPeopleResults]     = useState<UserResult[]>([]);
+  const [peopleLoading, setPeopleLoading]     = useState(false);
+  const [startingWith, setStartingWith]       = useState<string | null>(null);
+  const [lightbox, setLightbox]               = useState<string | null>(null);
+
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastMsgAt = useRef<string | null>(null);
+  const pollRef        = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastAtRef      = useRef<string | null>(null);
+  const searchTimer    = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const textareaRef    = useRef<HTMLTextAreaElement>(null);
 
-  const loadConversations = async () => {
+  /* ── Avatar (identical to Messages.tsx) ── */
+  const AV_COLORS = ['#4f46e5','#7c3aed','#db2777','#0891b2','#059669','#d97706'];
+  function Avatar({ name, url, px, index = 0 }: { name: string; url?: string | null; px: number; index?: number }) {
+    const st: React.CSSProperties = { width: px, height: px, borderRadius: '50%', flexShrink: 0 };
+    if (url) return <img src={url} alt={name} style={{ ...st, objectFit: 'cover' }} />;
+    return (
+      <div style={{ ...st, background: AV_COLORS[index % AV_COLORS.length], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: Math.round(px * 0.36) }}>
+        {name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+      </div>
+    );
+  }
+
+  /* ── Time helpers (identical to Messages.tsx) ── */
+  function listTime(iso: string | null | undefined) {
+    if (!iso) return '';
+    const d = new Date(iso), diff = Date.now() - d.getTime();
+    if (diff < 86_400_000) return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    if (diff < 172_800_000) return 'Yesterday';
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+  function msgTime(iso: string | null | undefined) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const time = d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+    if (d.toDateString() === new Date().toDateString()) return `Today ${time}`;
+    if (d.toDateString() === new Date(Date.now() - 86_400_000).toDateString()) return `Yesterday ${time}`;
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) + ' · ' + time;
+  }
+  function dateLabel(iso: string) {
+    return new Date(iso).toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  }
+
+  /* ── Data fetching (same logic as Messages.tsx) ── */
+  const loadConversations = useCallback(async () => {
     try {
       const res = await api.get<{ data: ConvRow[] }>('/api/conversations');
-      setConversations(res.data ?? []);
-    } catch { /* silent */ } finally { setLoadingConvs(false); }
-  };
+      setConversations(res.data);
+    } catch {/* silent */} finally { setLoadingConvs(false); }
+  }, []);
 
-  useEffect(() => { void loadConversations(); }, []);
+  const stopPolling = useCallback(() => {
+    if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+  }, []);
 
-  const stopPolling = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
-  useEffect(() => () => stopPolling(), []);
-  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
-
-  const openConv = async (id: string) => {
-    stopPolling();
-    setSelectedConvId(id);
-    setNewConvMode(false);
-    setLoadingMsgs(true);
-    setMessages([]);
-    lastMsgAt.current = null;
+  const openConversation = useCallback(async (convId: string) => {
+    stopPolling(); setLoadingMsgs(true); setMessages([]); lastAtRef.current = null;
     try {
-      const res = await api.get<{ data: MsgRow[] }>(`/api/conversations/${id}/messages`);
-      setMessages(res.data ?? []);
-      if (res.data?.length) lastMsgAt.current = res.data[res.data.length - 1].created_at;
-    } catch { /* silent */ } finally { setLoadingMsgs(false); }
+      const res = await api.get<{ data: MsgRow[] }>(`/api/conversations/${convId}/messages`);
+      setMessages(res.data);
+      if (res.data.length) lastAtRef.current = res.data[res.data.length - 1].created_at;
+    } catch {/* silent */} finally { setLoadingMsgs(false); }
+
     pollRef.current = setInterval(async () => {
       try {
-        const since = lastMsgAt.current;
+        const since = lastAtRef.current;
         const url = since
-          ? `/api/conversations/${id}/messages?since=${encodeURIComponent(since)}`
-          : `/api/conversations/${id}/messages`;
+          ? `/api/conversations/${convId}/messages?since=${encodeURIComponent(since)}`
+          : `/api/conversations/${convId}/messages`;
         const res = await api.get<{ data: MsgRow[] }>(url);
-        if (res.data?.length) {
-          setMessages((prev) => {
-            const ids = new Set(prev.map((m) => m.id));
-            const fresh = res.data.filter((m) => !ids.has(m.id));
+        if (res.data.length) {
+          setMessages(prev => {
+            const ids = new Set(prev.map(m => m.id));
+            const fresh = res.data.filter(m => !ids.has(m.id));
             if (!fresh.length) return prev;
-            lastMsgAt.current = fresh[fresh.length - 1].created_at;
+            lastAtRef.current = fresh[fresh.length - 1].created_at;
+            setConversations(pc => pc.map(c => c.id === convId
+              ? { ...c, last_message: fresh[fresh.length - 1].body, last_message_at: fresh[fresh.length - 1].created_at }
+              : c,
+            ));
             return [...prev, ...fresh];
           });
-          setConversations((prev) =>
-            prev.map((c) => c.id === id
-              ? { ...c, last_message: res.data[res.data.length - 1].body, unread_count: 0 }
-              : c
-            )
-          );
         }
-      } catch { /* silent */ }
+      } catch {/* retry */}
     }, 4000);
+  }, [stopPolling]);
+
+  useEffect(() => () => stopPolling(), [stopPolling]);
+  useEffect(() => { loadConversations(); }, [loadConversations]);
+  useEffect(() => {
+    if (selectedConvId) {
+      openConversation(selectedConvId);
+      setConversations(prev => prev.map(c => c.id === selectedConvId ? { ...c, unread_count: 0 } : c));
+    }
+  }, [selectedConvId, openConversation]);
+  useEffect(() => { messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [messages]);
+
+  /* ── Search — uses admin user endpoint ── */
+  const handleSearch = (q: string) => {
+    setSearchQ(q);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    if (q.trim().length < 2) { setPeopleResults([]); return; }
+    searchTimer.current = setTimeout(async () => {
+      setPeopleLoading(true);
+      try {
+        const res = await api.get<{ data: UserResult[] }>(
+          `/api/admin/users?q=${encodeURIComponent(q.trim())}&limit=8`,
+        );
+        const existing = new Set(conversations.map(c => c.other_user_id));
+        setPeopleResults((res.data ?? []).filter(u => !existing.has(u.id) && u.id !== admin?.id));
+      } catch { setPeopleResults([]); } finally { setPeopleLoading(false); }
+    }, 300);
   };
 
+  const filteredConvs = searchQ.trim().length > 0
+    ? conversations.filter(c =>
+        c.other_user_name.toLowerCase().includes(searchQ.toLowerCase()) ||
+        c.listing_title?.toLowerCase().includes(searchQ.toLowerCase()),
+      )
+    : conversations;
+  const isSearching = searchQ.trim().length >= 2;
+
+  const startChatWith = async (u: UserResult) => {
+    setStartingWith(u.id);
+    try {
+      const conv = await api.post<{ id: string }>('/api/conversations', { other_user_id: u.id });
+      await loadConversations();
+      setSelectedConvId(conv.id); setShowMobileList(false); setSearchQ(''); setPeopleResults([]);
+    } catch {/* silent */} finally { setStartingWith(null); }
+  };
+
+  /* ── Send text ── */
   const sendMessage = async () => {
-    if (!msgText.trim() || !selectedConvId || sending) return;
-    const body = msgText.trim();
-    setMsgText('');
+    if (!newMessage.trim() || !selectedConvId || sending || !admin) return;
+    const body = newMessage.trim();
+    setNewMessage('');
+    if (textareaRef.current) textareaRef.current.style.height = '24px';
     setSending(true);
     try {
       const msg = await api.post<MsgRow>(`/api/conversations/${selectedConvId}/messages`, { body });
-      lastMsgAt.current = msg.created_at;
-      setMessages((prev) => [...prev, msg]);
-      setConversations((prev) =>
-        prev.map((c) => c.id === selectedConvId ? { ...c, last_message: body, last_message_at: msg.created_at } : c)
-      );
-    } catch { setMsgText(body); } finally { setSending(false); }
+      lastAtRef.current = msg.created_at;
+      setMessages(prev => [...prev, msg]);
+      setConversations(prev => prev.map(c => c.id === selectedConvId
+        ? { ...c, last_message: body, last_message_at: msg.created_at } : c,
+      ));
+    } catch { setNewMessage(body); } finally { setSending(false); }
   };
 
-  useEffect(() => {
-    if (!userQuery.trim()) { setUserResults([]); return; }
-    const t = setTimeout(async () => {
-      setUserSearching(true);
-      try {
-        const res = await api.get<{ data: UserResult[] }>(
-          `/api/admin/users?q=${encodeURIComponent(userQuery)}&limit=8`
-        );
-        setUserResults((res.data ?? []).filter((u) => u.id !== admin?.id));
-      } catch { setUserResults([]); } finally { setUserSearching(false); }
-    }, 300);
-    return () => clearTimeout(t);
-  }, [userQuery, admin?.id]);
-
-  const startConversation = async (user: UserResult) => {
+  /* ── Image upload (identical to Messages.tsx) ── */
+  const handleImageSelect = useCallback(async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !selectedConvId) return;
+    e.target.value = '';
+    if (!['image/jpeg', 'image/jpg', 'image/png'].includes(file.type)) {
+      toast.error('Only JPG and PNG images are allowed.'); return;
+    }
+    if (file.size > 10 * 1024 * 1024) { toast.error('Image too large — max 10 MB.'); return; }
+    setUploading(true);
     try {
-      const conv = await api.post<ConvRow>('/api/conversations', { other_user_id: user.id });
-      setUserQuery(''); setUserResults([]); setNewConvMode(false);
-      await loadConversations();
-      void openConv(conv.id);
-    } catch { alert('Could not start conversation.'); }
-  };
+      const fd = new FormData(); fd.append('file', file);
+      const res = await fetch('/api/upload/message', { method: 'POST', body: fd, credentials: 'include' });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error((json as any)?.error?.message ?? `Upload failed (${res.status})`);
+      const { public_url } = json as { public_url: string };
+      const msg = await api.post<MsgRow>(`/api/conversations/${selectedConvId}/messages`, { body: '', attachment_url: public_url });
+      lastAtRef.current = msg.created_at;
+      setMessages(prev => [...prev, msg]);
+      setConversations(prev => prev.map(c => c.id === selectedConvId
+        ? { ...c, last_message: '📷 Image', last_message_at: msg.created_at } : c,
+      ));
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Image upload failed.');
+    } finally { setUploading(false); }
+  }, [selectedConvId]);
 
-  const activeConv = conversations.find((c) => c.id === selectedConvId);
-  const filteredConvs = convFilter
-    ? conversations.filter((c) => c.other_user_name?.toLowerCase().includes(convFilter.toLowerCase()))
-    : conversations;
+  const activeConv = conversations.find(c => c.id === selectedConvId);
 
-  const fmtTime = (iso: string | null) => {
-    if (!iso) return '';
-    const d = new Date(iso);
-    const diff = Date.now() - d.getTime();
-    if (diff < 86400000) return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  };
-
+  /* ── Render ── */
   return (
-    <div className="space-y-6">
-      <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-gray-900" style={{ fontWeight: 700, fontSize: '1.5rem' }}>Contact & Messages</h2>
-          <p className="text-gray-500 text-sm mt-1">Search users and message them directly</p>
-        </div>
-        <button
-          onClick={() => { setNewConvMode((v) => !v); setUserQuery(''); setUserResults([]); }}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl text-white text-sm font-semibold transition-all hover:shadow-md"
-          style={{ background: newConvMode ? '#6b7280' : 'linear-gradient(135deg, #10b981, #059669)' }}
+    <>
+      {/* Lightbox */}
+      {lightbox && (
+        <div
+          className="fixed inset-0 z-[200] flex items-center justify-center bg-black/90 p-4"
+          onClick={() => setLightbox(null)}
         >
-          <User className="h-4 w-4" />
-          {newConvMode ? 'Cancel' : 'New Message'}
-        </button>
-      </div>
-
-      <div className="flex gap-6 h-[calc(100vh-300px)] min-h-[500px]">
-        {/* Left panel */}
-        <div className="w-80 flex-shrink-0 flex flex-col bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
-          {newConvMode ? (
-            <div className="flex flex-col h-full">
-              <div className="p-4 border-b border-emerald-50">
-                <p className="text-sm font-semibold text-gray-700 mb-3">Search users to message</p>
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input
-                    autoFocus
-                    placeholder="Name or email..."
-                    value={userQuery}
-                    onChange={(e) => setUserQuery(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 bg-gray-50 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 border border-transparent"
-                  />
-                </div>
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                {userSearching && <p className="text-center text-gray-400 text-sm py-6">Searching…</p>}
-                {!userSearching && userQuery && userResults.length === 0 && (
-                  <p className="text-center text-gray-400 text-sm py-6">No users found</p>
-                )}
-                {!userSearching && !userQuery && (
-                  <p className="text-center text-gray-400 text-sm py-8">Type a name or email to find users</p>
-                )}
-                {userResults.map((u) => (
-                  <button key={u.id} onClick={() => startConversation(u)}
-                    className="w-full flex items-center gap-3 p-4 hover:bg-emerald-50 transition-colors border-b border-gray-50 text-left"
-                  >
-                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm flex-shrink-0"
-                      style={{ fontWeight: 700, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                      {u.name?.[0]?.toUpperCase() ?? 'U'}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-gray-900 font-semibold truncate">{u.name}</p>
-                      <p className="text-xs text-gray-400 truncate">{u.email}</p>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col h-full">
-              <div className="p-4 border-b border-emerald-50">
-                <div className="relative">
-                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
-                  <input placeholder="Search conversations..." value={convFilter}
-                    onChange={(e) => setConvFilter(e.target.value)}
-                    className="w-full pl-9 pr-3 py-2.5 bg-gray-50 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-300 border border-transparent"
-                  />
-                </div>
-              </div>
-              <div className="flex-1 overflow-y-auto">
-                {loadingConvs && <p className="text-center text-gray-400 text-sm py-8">Loading…</p>}
-                {!loadingConvs && filteredConvs.length === 0 && (
-                  <p className="text-center text-gray-400 text-sm py-8 px-4">No conversations yet.<br />Click "New Message" to start one.</p>
-                )}
-                {filteredConvs.map((conv) => (
-                  <button key={conv.id} onClick={() => openConv(conv.id)}
-                    className="w-full p-4 text-left hover:bg-emerald-50 transition-colors border-b border-gray-50 relative"
-                    style={{ background: selectedConvId === conv.id ? '#f0fdf4' : undefined }}
-                  >
-                    {selectedConvId === conv.id && (
-                      <div className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-emerald-500" />
-                    )}
-                    <div className="flex items-start gap-3">
-                      <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm flex-shrink-0"
-                        style={{ fontWeight: 700, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                        {conv.other_user_name?.[0]?.toUpperCase() ?? 'U'}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm text-gray-900 truncate" style={{ fontWeight: 600 }}>{conv.other_user_name}</span>
-                          <span className="text-xs text-gray-400 flex-shrink-0">{fmtTime(conv.last_message_at)}</span>
-                        </div>
-                        <p className="text-xs text-gray-500 truncate mt-0.5">{conv.last_message ?? 'No messages yet'}</p>
-                        {Number(conv.unread_count) > 0 && (
-                          <span className="mt-1 inline-flex w-5 h-5 rounded-full bg-emerald-500 text-white text-xs items-center justify-center font-bold">
-                            {conv.unread_count}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
+          <button
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center text-white"
+            onClick={() => setLightbox(null)}
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={lightbox} alt=""
+            className="max-w-[90vw] max-h-[90vh] object-contain rounded-xl shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          />
+          <a
+            href={lightbox} target="_blank" rel="noopener noreferrer"
+            className="absolute bottom-6 px-4 py-2 bg-white/20 hover:bg-white/30 text-white text-sm rounded-full"
+            onClick={e => e.stopPropagation()}
+          >
+            Open full size ↗
+          </a>
         </div>
+      )}
 
-        {/* Chat panel */}
-        <div className="flex-1 flex flex-col bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
-          {!activeConv ? (
-            <div className="flex-1 flex flex-col items-center justify-center text-gray-400 gap-3">
-              <Send className="h-10 w-10 text-emerald-200" />
-              <p className="text-sm">Select a conversation or click "New Message" to start one</p>
+      {/* ── Messaging shell — identical layout to Messages.tsx ── */}
+      <div
+        className="flex w-full rounded-2xl overflow-hidden shadow-xl border border-gray-200 bg-white"
+        style={{ height: 'calc(100vh - 196px)' }}
+      >
+        {/* ══ LEFT PANEL ══ */}
+        <div
+          className={selectedConvId && !showMobileList ? 'hidden md:flex' : 'flex'}
+          style={{ width: 300, minWidth: 300, flexShrink: 0, flexDirection: 'column', borderRight: '1px solid #e5e7eb', background: '#ffffff' }}
+        >
+          {/* Header */}
+          <div style={{ padding: '18px 16px 12px', borderBottom: '1px solid #f0f0f0' }}>
+            <p style={{ fontWeight: 700, fontSize: 16, color: '#111827', marginBottom: 12 }}>Messages</p>
+            <div style={{ position: 'relative' }}>
+              <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 15, height: 15, color: '#9ca3af' }} />
+              <input
+                type="text"
+                placeholder="Search or find by name…"
+                value={searchQ}
+                onChange={e => handleSearch(e.target.value)}
+                style={{ width: '100%', paddingLeft: 32, paddingRight: searchQ ? 32 : 12, paddingTop: 9, paddingBottom: 9, background: '#f3f4f6', border: 'none', borderRadius: 10, fontSize: 13, color: '#111827', outline: 'none', boxSizing: 'border-box' }}
+              />
+              {peopleLoading && (
+                <Loader2 style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, color: '#9ca3af', animation: 'spin 1s linear infinite' }} />
+              )}
+              {searchQ && !peopleLoading && (
+                <button
+                  onClick={() => { setSearchQ(''); setPeopleResults([]); }}
+                  style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', color: '#9ca3af', display: 'flex' }}
+                >
+                  <X style={{ width: 14, height: 14 }} />
+                </button>
+              )}
             </div>
-          ) : (
-            <>
-              <div className="p-5 border-b border-emerald-50 flex items-center gap-3">
-                <div className="w-11 h-11 rounded-xl flex items-center justify-center text-white"
-                  style={{ fontWeight: 700, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                  {activeConv.other_user_name?.[0]?.toUpperCase() ?? 'U'}
-                </div>
-                <div>
-                  <p className="text-gray-900" style={{ fontWeight: 600 }}>{activeConv.other_user_name}</p>
-                  {activeConv.listing_title && <p className="text-xs text-gray-400">Re: {activeConv.listing_title}</p>}
-                </div>
-              </div>
+          </div>
 
-              <div className="flex-1 overflow-y-auto p-5 space-y-4">
-                {loadingMsgs && <p className="text-center text-gray-400 text-sm py-8">Loading messages…</p>}
-                {!loadingMsgs && messages.length === 0 && (
-                  <p className="text-center text-gray-400 text-sm py-8">No messages yet. Send the first one!</p>
+          {/* Conversation list */}
+          <div style={{ flex: 1, overflowY: 'auto' }}>
+            {loadingConvs ? (
+              <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', paddingTop: 60 }}>
+                <Loader2 className="animate-spin" style={{ width: 24, height: 24, color: '#9ca3af' }} />
+              </div>
+            ) : (
+              <>
+                {isSearching && filteredConvs.length > 0 && (
+                  <p style={{ padding: '12px 16px 4px', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#9ca3af' }}>Conversations</p>
                 )}
-                {messages.map((msg) => {
-                  const isAdmin = msg.sender_id === admin?.id;
+
+                {filteredConvs.map((conv, i) => {
+                  const active = selectedConvId === conv.id;
                   return (
-                    <div key={msg.id} className={`flex ${isAdmin ? 'justify-end' : 'justify-start'}`}>
-                      {!isAdmin && (
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs mr-2 flex-shrink-0 self-end"
-                          style={{ fontWeight: 700, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                          {activeConv.other_user_name?.[0]?.toUpperCase() ?? 'U'}
+                    <button
+                      key={conv.id}
+                      onClick={() => { setSelectedConvId(conv.id); setShowMobileList(false); }}
+                      style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', textAlign: 'left', cursor: 'pointer', border: 'none', borderLeft: active ? '3px solid #10b981' : '3px solid transparent', background: active ? '#f0fdf4' : 'transparent', transition: 'background 0.15s', borderBottom: '1px solid #f9fafb' }}
+                      onMouseEnter={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = '#f9fafb'; }}
+                      onMouseLeave={e => { if (!active) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
+                    >
+                      <Avatar name={conv.other_user_name} url={conv.other_user_avatar} px={42} index={i} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4 }}>
+                          <span style={{ fontWeight: 600, fontSize: 14, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', maxWidth: 140 }}>{conv.other_user_name || 'Unknown'}</span>
+                          <span style={{ fontSize: 11, color: '#9ca3af', flexShrink: 0 }}>{listTime(conv.last_message_at)}</span>
                         </div>
-                      )}
-                      <div className="max-w-sm lg:max-w-md">
-                        <div className="px-4 py-3 rounded-2xl text-sm leading-relaxed"
-                          style={isAdmin
-                            ? { background: 'linear-gradient(135deg, #10b981, #059669)', color: '#fff', borderBottomRightRadius: '4px' }
-                            : { background: '#f9fafb', color: '#374151', border: '1px solid #f0fdf4', borderBottomLeftRadius: '4px' }}
-                        >{msg.body}</div>
-                        <p className={`text-xs text-gray-400 mt-1 ${isAdmin ? 'text-right' : 'text-left'}`}>
-                          {fmtTime(msg.created_at)}
+                        <p style={{ fontSize: 12, color: conv.unread_count > 0 ? '#111827' : '#6b7280', fontWeight: conv.unread_count > 0 ? 600 : 400, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', marginTop: 2 }}>
+                          {conv.last_message ?? 'No messages yet'}
                         </p>
                       </div>
-                      {isAdmin && (
-                        <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs ml-2 flex-shrink-0 self-end"
-                          style={{ background: '#065f46' }}>A</div>
+                      {conv.unread_count > 0 && (
+                        <span style={{ width: 20, height: 20, background: '#10b981', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontSize: 10, fontWeight: 700, flexShrink: 0 }}>
+                          {conv.unread_count}
+                        </span>
                       )}
-                    </div>
+                    </button>
                   );
                 })}
-                <div ref={messagesEndRef} />
-              </div>
 
-              <div className="p-4 border-t border-emerald-50">
-                <div className="flex gap-3 items-end">
-                  <div className="flex-1 bg-gray-50 rounded-2xl border border-emerald-100 px-4 py-3">
-                    <textarea value={msgText} onChange={(e) => setMsgText(e.target.value)}
-                      placeholder="Type your message..." rows={2}
-                      className="w-full bg-transparent text-sm text-gray-700 placeholder-gray-400 resize-none focus:outline-none"
-                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}
-                    />
+                {/* New people from search */}
+                {isSearching && peopleResults.length > 0 && (
+                  <>
+                    <p style={{ padding: '14px 16px 4px', fontSize: 10, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: '#9ca3af' }}>Start a chat</p>
+                    {peopleResults.map((u, i) => (
+                      <button
+                        key={u.id}
+                        onClick={() => startChatWith(u)}
+                        disabled={startingWith === u.id}
+                        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', textAlign: 'left', cursor: 'pointer', border: 'none', borderLeft: '3px solid transparent', background: 'transparent', borderBottom: '1px solid #f9fafb' }}
+                        onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f0fdf4'; }}
+                        onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
+                      >
+                        <Avatar name={u.name} url={u.avatar_url} px={42} index={filteredConvs.length + i} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontWeight: 600, fontSize: 14, color: '#111827', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.name}</p>
+                          {u.email && <p style={{ fontSize: 12, color: '#6b7280', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{u.email}</p>}
+                        </div>
+                        <span style={{ fontSize: 12, color: '#10b981', fontWeight: 600, flexShrink: 0 }}>
+                          {startingWith === u.id
+                            ? <Loader2 className="animate-spin" style={{ width: 14, height: 14 }} />
+                            : 'Message →'}
+                        </span>
+                      </button>
+                    ))}
+                  </>
+                )}
+
+                {filteredConvs.length === 0 && (!isSearching || peopleResults.length === 0) && (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '48px 24px', textAlign: 'center' }}>
+                    <MessageSquare style={{ width: 36, height: 36, color: '#d1d5db', marginBottom: 12 }} />
+                    <p style={{ fontSize: 14, fontWeight: 600, color: '#374151', marginBottom: 4 }}>
+                      {isSearching ? `No results for "${searchQ}"` : 'No conversations yet'}
+                    </p>
+                    <p style={{ fontSize: 12, color: '#9ca3af' }}>
+                      {isSearching ? 'Try a different name.' : 'Search a user above to start chatting.'}
+                    </p>
                   </div>
-                  <button onClick={() => void sendMessage()} disabled={!msgText.trim() || sending}
-                    className="w-12 h-12 rounded-2xl text-white flex items-center justify-center shadow-md transition-all hover:shadow-lg flex-shrink-0 disabled:opacity-40"
-                    style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}
-                  >
-                    <Send className="h-5 w-5" />
-                  </button>
-                </div>
-              </div>
-            </>
-          )}
+                )}
+              </>
+            )}
+          </div>
         </div>
+
+        {/* ══ RIGHT PANEL ══ */}
+        {activeConv ? (
+          <div
+            className={showMobileList ? 'hidden md:flex' : 'flex'}
+            style={{ flex: 1, minWidth: 0, flexDirection: 'column', background: '#f9fafb' }}
+          >
+            {/* Chat header */}
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#ffffff', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}>
+              <button onClick={() => setShowMobileList(true)} className="md:hidden" style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 4 }}>
+                <ArrowLeft style={{ width: 20, height: 20, color: '#374151' }} />
+              </button>
+              <Avatar name={activeConv.other_user_name} url={activeConv.other_user_avatar} px={38} />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <p style={{ fontWeight: 700, fontSize: 15, color: '#111827' }}>{activeConv.other_user_name}</p>
+                {activeConv.listing_title && (
+                  <p style={{ fontSize: 11, color: '#6b7280' }}>Re: {activeConv.listing_title}</p>
+                )}
+              </div>
+              <button style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 6, borderRadius: 8 }}>
+                <MoreVertical style={{ width: 18, height: 18, color: '#9ca3af' }} />
+              </button>
+            </div>
+
+            {/* Messages scroll area */}
+            <div style={{ flex: 1, overflowY: 'auto', padding: '20px 20px 8px' }}>
+              {loadingMsgs ? (
+                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 60 }}>
+                  <Loader2 className="animate-spin" style={{ width: 28, height: 28, color: '#9ca3af' }} />
+                </div>
+              ) : messages.length === 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', gap: 12 }}>
+                  <Avatar name={activeConv.other_user_name} url={activeConv.other_user_avatar} px={64} />
+                  <p style={{ fontWeight: 700, fontSize: 16, color: '#111827' }}>{activeConv.other_user_name}</p>
+                  <p style={{ fontSize: 13, color: '#6b7280' }}>Send a message to start chatting!</p>
+                </div>
+              ) : (
+                (() => {
+                  const groups: { label: string; msgs: MsgRow[] }[] = [];
+                  for (const m of messages) {
+                    const lbl = dateLabel(m.created_at);
+                    if (!groups.length || groups[groups.length - 1].label !== lbl) groups.push({ label: lbl, msgs: [] });
+                    groups[groups.length - 1].msgs.push(m);
+                  }
+                  return groups.map(({ label, msgs: gMsgs }) => (
+                    <div key={label}>
+                      {/* Date divider */}
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12, margin: '20px 0 12px' }}>
+                        <div style={{ flex: 1, height: 1, background: '#e5e7eb' }} />
+                        <span style={{ fontSize: 11, color: '#9ca3af', fontWeight: 500, whiteSpace: 'nowrap' }}>{label}</span>
+                        <div style={{ flex: 1, height: 1, background: '#e5e7eb' }} />
+                      </div>
+
+                      {gMsgs.map((msg, idx) => {
+                        const isMe  = msg.sender_id === admin?.id;
+                        const isImg = !!msg.attachment_url;
+                        const nextSame = idx < gMsgs.length - 1 && gMsgs[idx + 1].sender_id === msg.sender_id;
+                        const showTime = isImg || !nextSame;
+
+                        return (
+                          <div key={msg.id} style={{ display: 'flex', flexDirection: 'column', alignItems: isMe ? 'flex-end' : 'flex-start', marginBottom: showTime ? 6 : 2 }}>
+                            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexDirection: isMe ? 'row-reverse' : 'row' }}>
+                              {!isMe && (
+                                <div style={{ width: 28, flexShrink: 0 }}>
+                                  {!nextSame && <Avatar name={activeConv.other_user_name} url={activeConv.other_user_avatar} px={28} />}
+                                </div>
+                              )}
+                              {isImg ? (
+                                <div
+                                  onClick={() => setLightbox(msg.attachment_url!)}
+                                  style={{ position: 'relative', cursor: 'zoom-in', borderRadius: 16, overflow: 'hidden', maxWidth: 260, boxShadow: '0 2px 8px rgba(0,0,0,0.12)' }}
+                                >
+                                  <img src={msg.attachment_url!} alt="" style={{ display: 'block', maxWidth: 260, maxHeight: 220, objectFit: 'cover' }} />
+                                  <div
+                                    style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0)', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}
+                                    onMouseEnter={e => { (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,0,0,0.2)'; }}
+                                    onMouseLeave={e => { (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,0,0,0)'; }}
+                                  >
+                                    <ZoomIn style={{ width: 22, height: 22, color: '#fff', opacity: 0, transition: 'opacity 0.2s' }}
+                                      ref={el => { if (el) el.style.opacity = '0'; }}
+                                    />
+                                  </div>
+                                </div>
+                              ) : (
+                                <div style={{
+                                  padding: '10px 14px',
+                                  borderRadius: isMe ? '18px 18px 4px 18px' : '18px 18px 18px 4px',
+                                  background: isMe ? '#10b981' : '#ffffff',
+                                  color: isMe ? '#ffffff' : '#111827',
+                                  fontSize: 14, lineHeight: 1.5,
+                                  boxShadow: '0 1px 4px rgba(0,0,0,0.08)',
+                                  maxWidth: 340, wordBreak: 'break-word',
+                                  border: isMe ? 'none' : '1px solid #e5e7eb',
+                                }}>
+                                  {msg.body}
+                                </div>
+                              )}
+                            </div>
+                            {showTime && (
+                              <p style={{ fontSize: 10, color: '#9ca3af', marginTop: 3, paddingLeft: isMe ? 0 : 36, textAlign: isMe ? 'right' : 'left' }}>
+                                {msgTime(msg.created_at)}
+                                {isMe && msg.read_at && <span style={{ marginLeft: 4, color: '#10b981' }}>· Seen</span>}
+                              </p>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  ));
+                })()
+              )}
+              <div ref={messagesEndRef} />
+            </div>
+
+            {/* Input bar */}
+            <div style={{ background: '#ffffff', borderTop: '1px solid #e5e7eb', padding: '12px 16px', flexShrink: 0 }}>
+              <input
+                id="admin-chat-img"
+                type="file"
+                accept="image/jpeg,image/jpg,image/png"
+                className="sr-only"
+                onChange={handleImageSelect}
+                disabled={uploading}
+              />
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, background: '#f3f4f6', borderRadius: 24, padding: '8px 8px 8px 14px' }}>
+                <label
+                  htmlFor="admin-chat-img"
+                  title="Send image (JPG or PNG, max 10 MB)"
+                  style={{ cursor: uploading ? 'not-allowed' : 'pointer', flexShrink: 0, display: 'flex', alignItems: 'center', marginBottom: 2, opacity: uploading ? 0.4 : 1, pointerEvents: uploading ? 'none' : 'auto' }}
+                >
+                  {uploading
+                    ? <Loader2 className="animate-spin" style={{ width: 20, height: 20, color: '#9ca3af' }} />
+                    : <ImagePlus style={{ width: 20, height: 20, color: '#6b7280' }} />}
+                </label>
+                <textarea
+                  ref={textareaRef}
+                  placeholder="Type a message…"
+                  value={newMessage}
+                  rows={1}
+                  onChange={e => {
+                    setNewMessage(e.target.value);
+                    e.target.style.height = 'auto';
+                    e.target.style.height = Math.min(e.target.scrollHeight, 120) + 'px';
+                  }}
+                  onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void sendMessage(); } }}
+                  style={{ flex: 1, background: 'transparent', border: 'none', outline: 'none', fontSize: 14, color: '#111827', resize: 'none', lineHeight: 1.5, minHeight: 24, maxHeight: 120, fontFamily: 'inherit' }}
+                />
+                <button
+                  onClick={() => void sendMessage()}
+                  disabled={!newMessage.trim() || sending}
+                  style={{ flexShrink: 0, width: 36, height: 36, borderRadius: '50%', background: newMessage.trim() && !sending ? '#10b981' : '#d1d5db', border: 'none', cursor: newMessage.trim() && !sending ? 'pointer' : 'default', display: 'flex', alignItems: 'center', justifyContent: 'center', transition: 'background 0.2s' }}
+                >
+                  {sending
+                    ? <Loader2 className="animate-spin" style={{ width: 16, height: 16, color: '#fff' }} />
+                    : <Send style={{ width: 16, height: 16, color: '#fff' }} />}
+                </button>
+              </div>
+              <p style={{ fontSize: 10, color: '#d1d5db', textAlign: 'center', marginTop: 6 }}>
+                Enter to send · Shift+Enter for new line · JPG / PNG only
+              </p>
+            </div>
+          </div>
+        ) : (
+          <div
+            className={`${showMobileList ? 'hidden md:flex' : 'flex'} flex-col items-center justify-center`}
+            style={{ flex: 1, background: '#f9fafb' }}
+          >
+            <MessageSquare style={{ width: 48, height: 48, color: '#d1d5db', marginBottom: 16 }} />
+            <p style={{ fontWeight: 600, fontSize: 16, color: '#374151', marginBottom: 6 }}>Your Messages</p>
+            <p style={{ fontSize: 13, color: '#9ca3af', textAlign: 'center', maxWidth: 260 }}>
+              Select a conversation or search for a user above to start chatting.
+            </p>
+          </div>
+        )}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -1150,34 +1488,35 @@ export default function AdminDashboard() {
     total_listings: number;
     active_listings: number;
     total_revenue_lkr: number;
+    pending_payments: number;
   } | null>(null);
-  const [trafficData] = useState<TrafficPoint[]>([]);
-  const [categoryData, setCategoryData] = useState<CategoryPoint[]>([]);
-  const [revenueData, setRevenueData] = useState<RevenuePoint[]>([]);
+  const [trafficData,   setTrafficData]   = useState<TrafficPoint[]>([]);
+  const [categoryData,  setCategoryData]  = useState<CategoryPoint[]>([]);
+  const [revenueData,   setRevenueData]   = useState<RevenuePoint[]>([]);
   const [recentActivity, setRecentActivity] = useState<ActivityItem[]>([]);
+  const [statsLoading, setStatsLoading]   = useState(true);
   const [conversations] = useState<Conversation[]>([]);
 
   useEffect(() => {
     if (!isReady) return;
     if (!isAdminLoggedIn) { router.push('/admin'); return; }
 
+    setStatsLoading(true);
     fetch('/api/admin/stats', { credentials: 'include' })
-      .then((r) => r.ok ? r.json() : null)
+      .then((r) => r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))
       .then((data) => {
-        if (!data) return;
+        /* ── Summary (now always nested under data.summary) ── */
         if (data.summary) setStats(data.summary);
 
+        /* ── Category breakdown ── */
         const categories = (data.category_breakdown ?? []).map((row: { category: string | null; count: string | number }) => {
-          const key = row.category ?? 'other';
+          const key   = String(row.category ?? 'other');
           const label = key.charAt(0).toUpperCase() + key.slice(1);
-          return {
-            name: label,
-            value: Number(row.count ?? 0),
-            color: CATEGORY_COLORS[key] ?? '#6b7280',
-          } as CategoryPoint;
+          return { name: label, value: Number(row.count ?? 0), color: CATEGORY_COLORS[key] ?? '#6b7280' } as CategoryPoint;
         });
         setCategoryData(categories);
 
+        /* ── Revenue by month ── */
         const revenue = (data.revenue_by_month ?? []).map((row: { month: string; revenue: string | number }) => {
           const date = new Date(`${row.month}-01T00:00:00`);
           return {
@@ -1187,27 +1526,34 @@ export default function AdminDashboard() {
         });
         setRevenueData(revenue);
 
+        /* ── Traffic by month ── */
+        const traffic = (data.traffic_by_month ?? []).map((row: { month: string; visits: number; bookings: number }) => ({
+          month: row.month, visits: row.visits ?? 0, bookings: row.bookings ?? 0,
+        } as TrafficPoint));
+        setTrafficData(traffic);
+
+        /* ── Recent activity ── */
         const activity = (data.recent_activity ?? []).map((row: { type: string; label: string; at: string }, i: number) => {
           const isUser = row.type === 'user';
-          const icon = isUser ? <Users className="h-4 w-4" /> : <Megaphone className="h-4 w-4" />;
-          const message = isUser ? `New user: ${row.label}` : `New listing: ${row.label}`;
-          const time = row.at ? new Date(row.at).toLocaleString() : '';
           return {
-            id: `${row.type}-${row.at}-${i}`,
-            message,
-            time,
-            icon,
-            color: isUser ? '#10b981' : '#34d399',
+            id:      `${row.type}-${row.at}-${i}`,
+            message: isUser ? `New user: ${row.label}` : `New listing: ${row.label}`,
+            time:    row.at ? new Date(row.at).toLocaleString() : '',
+            icon:    isUser ? <Users className="h-4 w-4" /> : <Megaphone className="h-4 w-4" />,
+            color:   isUser ? '#10b981' : '#34d399',
           } as ActivityItem;
         });
         setRecentActivity(activity);
       })
-      .catch(() => {
+      .catch((err) => {
+        console.error('[AdminDashboard] stats fetch failed:', err);
         setStats(null);
         setCategoryData([]);
         setRevenueData([]);
+        setTrafficData([]);
         setRecentActivity([]);
-      });
+      })
+      .finally(() => setStatsLoading(false));
   }, [isReady, isAdminLoggedIn, router]);
 
   if (!isReady || !isAdminLoggedIn) return null;
@@ -1335,6 +1681,7 @@ export default function AdminDashboard() {
           {activeSection === 'overview' && (
             <OverviewSection
               stats={stats}
+              statsLoading={statsLoading}
               trafficData={trafficData}
               revenueData={revenueData}
               categoryData={categoryData}

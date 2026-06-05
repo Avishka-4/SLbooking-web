@@ -261,8 +261,8 @@ export default function Messages() {
 
             {/* ══ LEFT PANEL — fixed 300 px ══════════════════════════ */}
             <div
-              style={{ width: 300, minWidth: 300, flexShrink: 0, display: showMobileList || !selectedConvId ? 'flex' : 'none', flexDirection: 'column', borderRight: '1px solid #e5e7eb', background: '#ffffff' }}
-              className="md:flex"
+              className={selectedConvId && !showMobileList ? 'hidden md:flex' : 'flex'}
+              style={{ width: 300, minWidth: 300, flexShrink: 0, flexDirection: 'column', borderRight: '1px solid #e5e7eb', background: '#ffffff' }}
             >
               {/* Panel header */}
               <div style={{ padding: '18px 16px 12px', borderBottom: '1px solid #f0f0f0' }}>
@@ -369,7 +369,7 @@ export default function Messages() {
 
             {/* ══ RIGHT PANEL — chat window ════════════════════════════ */}
             {activeConv ? (
-              <div style={{ flex: 1, minWidth: 0, display: showMobileList && !selectedConvId ? 'none' : 'flex', flexDirection: 'column', background: '#f9fafb' }}>
+              <div className={showMobileList ? 'hidden md:flex' : 'flex'} style={{ flex: 1, minWidth: 0, flexDirection: 'column', background: '#f9fafb' }}>
 
                 {/* Chat header */}
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '12px 20px', background: '#ffffff', borderBottom: '1px solid #e5e7eb', flexShrink: 0 }}>
@@ -528,7 +528,7 @@ export default function Messages() {
               </div>
             ) : (
               /* No conversation selected */
-              <div style={{ flex: 1, display: showMobileList ? 'none' : 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#f9fafb' }} className="md:flex">
+              <div className={`${showMobileList ? 'hidden md:flex' : 'flex'} flex-col items-center justify-center`} style={{ flex: 1, background: '#f9fafb' }}>
                 <MessageSquarePlus style={{ width: 48, height: 48, color: '#d1d5db', marginBottom: 16 }} />
                 <p style={{ fontWeight: 600, fontSize: 16, color: '#374151', marginBottom: 6 }}>Your Messages</p>
                 <p style={{ fontSize: 13, color: '#9ca3af', textAlign: 'center', maxWidth: 260 }}>

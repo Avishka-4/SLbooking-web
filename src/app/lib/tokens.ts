@@ -47,7 +47,7 @@ const BASE_COOKIE = {
 };
 
 export function setAuthCookies(res: NextResponse, accessToken: string, refreshToken: string): void {
-  res.cookies.set('slb_access',   accessToken,  { ...BASE_COOKIE, maxAge: 15 * 60 });
+  res.cookies.set('slb_access',   accessToken,  { ...BASE_COOKIE, maxAge: 24 * 60 * 60 });
   res.cookies.set('slb_refresh',  refreshToken, { ...BASE_COOKIE, maxAge: REFRESH_DAYS * 86_400 });
 }
 

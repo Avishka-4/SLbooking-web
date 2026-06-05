@@ -6,9 +6,10 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '../../lib/apiClient';
-import { 
-  MapPin, Settings, GraduationCap, Briefcase, TreePine, Car, 
-  Edit, Trash2, Clock, Eye, Plus, X, Home as HomeIcon
+import { toast } from 'sonner';
+import {
+  MapPin, Settings, GraduationCap, Briefcase, TreePine, Car,
+  RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2
 } from 'lucide-react';
 
 interface HostedListing {
@@ -38,9 +39,10 @@ const serviceTypes = [
 export default function HostedByMe() {
   const { isLoggedIn, isReady, user } = useAuth();
   const router = useRouter();
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter]         = useState('all');
   const [showAddPopup, setShowAddPopup] = useState(false);
   const [hostedListings, setHostedListings] = useState<HostedListing[]>([]);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isReady) return;
@@ -117,11 +119,17 @@ export default function HostedByMe() {
     router.push(`/edit-listing/${listing.type}/${listing.id}`);
   };
 
-  const handleDeleteListing = (id: string) => {
-    if (confirm('Are you sure you want to delete this listing?')) {
-      // In real app, delete from backend
-      console.log('Deleting listing:', id);
-      // TODO: Call backend delete and refresh list
+  const handleDeleteListing = async (id: string) => {
+    if (!confirm('Are you sure you want to delete this listing? This cannot be undone.')) return;
+    setDeletingId(id);
+    try {
+      await api.delete(`/api/listings/${id}`);
+      setHostedListings(prev => prev.filter(l => l.id !== id));
+      toast.success('Listing deleted successfully.');
+    } catch (err: any) {
+      toast.error(err?.message ?? 'Failed to delete listing. Please try again.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -267,14 +275,17 @@ export default function HostedByMe() {
                       onClick={() => handleEditListing(listing)}
                       className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-accent transition-colors text-sm font-semibold"
                     >
-                      <Edit className="h-4 w-4" />
-                      Edit
+                      <RotateCcw className="h-4 w-4" />
+                      Resume
                     </button>
                     <button
                       onClick={() => handleDeleteListing(listing.id)}
-                      className="px-4 py-2.5 border-2 border-red-200 text-red-600 rounded-xl hover:bg-red-50 transition-colors"
+                      disabled={deletingId === listing.id}
+                      className="px-4 py-2.5 border-2 border-red-200 text-red-600 rounded-xl hover:bg-red-50 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      <Trash2 className="h-4 w-4" />
+                      {deletingId === listing.id
+                        ? <Loader2 className="h-4 w-4 animate-spin" />
+                        : <Trash2 className="h-4 w-4" />}
                     </button>
                   </div>
                 </div>

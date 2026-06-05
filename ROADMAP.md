@@ -200,6 +200,27 @@ npm run migrate:s3
 
 ---
 
+## Phase 13 — Community Stories (Blogs) ✅
+
+User-submitted blog posts with media, categories, and up/downvoting. Replaces the static blogs page.
+
+| # | Task | Priority | Status | Notes |
+|---|------|----------|--------|-------|
+| 13.1 | `stories` table — schema + indexes | 🔴 | ✅ | `migrations/006_stories.sql` — `id`, `user_id`, `title`, `description`, `category`, `media_urls` (JSONB), `status` |
+| 13.2 | `story_votes` table + `vote_story()` DB function | 🔴 | ✅ | `migrations/007_story_votes.sql` — atomic toggle/switch/insert; prevents double-voting via PK |
+| 13.3 | `GET /api/stories` — list stories (category filter + pagination) | 🔴 | ✅ | Returns published stories ordered by newest; `?category=Travel&limit=20&offset=0` |
+| 13.4 | `POST /api/stories` — create story | 🔴 | ✅ | Requires auth; accepts title, description, category, media_urls |
+| 13.5 | `DELETE /api/stories/[id]` — delete own story (admin can delete any) | 🟡 | ✅ | Owner or admin check enforced server-side |
+| 13.6 | `POST /api/stories/[id]/vote` — upvote / downvote (toggle-off supported) | 🟡 | ✅ | Calls `vote_story()` DB function; returns updated counts + user's current vote |
+| 13.7 | `GET /api/stories/my-votes` — fetch authenticated user's vote history | 🟢 | ✅ | Used to pre-populate vote state on page load |
+| 13.8 | `POST /api/upload/story-media` — upload story images / videos | 🔴 | ✅ | Supports JPEG/PNG/WebP + MP4/MOV/WebM; 5 MB limit |
+| 13.9 | `AddStoryModal.tsx` — rich text editor with media upload | 🔴 | ✅ | Drag-and-drop or file picker; up to 5 media items; bold/italic formatting; live preview |
+| 13.10 | `Blogs.tsx` — story feed with category tabs, card grid, voting, lightbox | 🔴 | ✅ | Infinite-scroll-style load-more; media lightbox with prev/next; category gradient headers |
+| 13.11 | Admin story moderation (hide / delete any story) | 🟡 | ⏳ | API supports it (`DELETE /api/stories/[id]` with admin role); no dedicated admin UI panel yet |
+| 13.12 | Story search | 🟢 | ⏳ | Filter by keyword within the feed |
+
+---
+
 ## Known Bugs 🐛
 
 | # | File | Bug | Fix |
@@ -208,6 +229,8 @@ npm run migrate:s3
 | B2 | `app/api/auth/verify-email/route.ts` | Was using Supabase Auth `resend()` — not compatible with custom JWT auth | ✅ Fixed: now uses OTP + `email_verification_tokens` table |
 | B3 | `app/api/conversations/route.ts` | Was calling `get_conversations` RPC which doesn't exist in Supabase | ✅ Fixed: replaced with direct table queries |
 | B4 | `app/api/conversations/[id]/messages/route.ts` | Was calling `send_message` RPC which doesn't exist | ✅ Fixed: replaced with direct `INSERT INTO messages` |
+| B5 | `app/api/upload/story-media/route.ts` | Still imports from `@/lib/supabase` — not consistent with S3-only upload strategy | Migrate story media upload to S3 (`app/api/upload/presign`) or local storage |
+| B6 | `app/api/stories/route.ts` + `[id]/route.ts` + `[id]/vote/route.ts` | Story API routes use `@/lib/supabase` client for DB queries instead of the shared PostgreSQL pool | Migrate to direct PostgreSQL (`src/app/lib/db.ts`) to match the rest of the API layer |
 
 ---
 
@@ -228,6 +251,10 @@ npm run migrate:s3
 - Messaging: file/image upload in chat working — server-side S3 via label+input (no CORS issues)
 - Profile: real OTP-based email verification — "Verify Email" button, 6-digit code, instant badge update
 - S3 migration script — `npm run migrate:s3` (with dry-run mode)
+- Auth refresh token rotation — `POST /api/auth/refresh` issues new access + refresh token pair; used token deleted on use
+- Listing image upload — `POST /api/upload/listing-image` saves to `public/uploads/` (local dev) with auth guard
+- Community Stories — full CRUD + voting (Phase 13 complete except admin moderation UI and story search)
+- `Blogs.tsx` transformed from static content to live story feed with category filters, voting, rich media lightbox, and `AddStoryModal`
 
 ---
 
@@ -240,16 +267,18 @@ Phase 4 (Reviews)  →  Phase 5 (Chat)  →  Phase 6 (Emails)
         ↓
 Phase 7 (Admin)  →  Phase 8 (Testing)  →  Phase 9 (Deploy)
         ↓
-Phase 12 (S3 Migration)  →  Phase 10 (Mobile)  →  Phase 11 (i18n)
+Phase 12 (S3 Migration)  →  Phase 13 (Stories)  →  Phase 10 (Mobile)  →  Phase 11 (i18n)
 ```
 
 **Immediate priorities:**
 1. Fix admin stats bug (B1 above — 2-line change)
-2. Run `npm run migrate:s3:dry` to audit Supabase Storage URLs, then `npm run migrate:s3`
-3. Wire `/profile/payments` page to `GET /api/payments` API (3.3)
-4. Wire admin dashboard frontend to real API endpoints (7.1)
-5. Fix password reset email (6.2)
+2. Migrate story API routes from Supabase client to PostgreSQL pool (B5, B6 above)
+3. Run `npm run migrate:s3:dry` to audit Supabase Storage URLs, then `npm run migrate:s3`
+4. Wire `/profile/payments` page to `GET /api/payments` API (3.3)
+5. Wire admin dashboard frontend to real API endpoints (7.1)
+6. Fix password reset email (6.2)
+7. Add admin moderation panel for stories (13.11)
 
 ---
 
-*Last updated: 2026-06-05 — Messaging overhauled (user search by email/name, file upload, conversation loading fix); profile email verification wired to real OTP flow; S3 migration script added (Phase 12); known bugs documented*
+*Last updated: 2026-06-05 — Community Stories system added (Phase 13): stories CRUD, up/downvoting with toggle, story media upload, AddStoryModal with rich text editor, Blogs page rebuilt as live feed; auth refresh token rotation (`POST /api/auth/refresh`); listing image upload endpoint added; two new bugs flagged (story routes still using Supabase client)*
