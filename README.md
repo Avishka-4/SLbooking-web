@@ -11,9 +11,8 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | **Hosting** | Vercel | Next.js hosting, auto-deploy from GitHub |
-| **Database** | Supabase (PostgreSQL 16) | Managed PostgreSQL + Auth + Storage |
-| **Cache** | Upstash (Redis) | Serverless Redis — optional, graceful fallback |
-| **Search** | Meilisearch Cloud | Managed full-text search |
+| **Database + Search** | Supabase (PostgreSQL 16) | Managed PostgreSQL + Auth + Storage + FTS + Autocomplete |
+| **Cache** | Upstash Redis | Serverless Redis — optional, graceful fallback |
 | **Storage** | Supabase Storage | Images, documents, payment slips *(planned: migrate to Amazon S3)* |
 | **Email** | AWS SES | Transactional emails |
 | **CI/CD** | GitHub Actions | Build check on every push; Vercel deploys on main |
@@ -38,9 +37,9 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 
 | Technology | Purpose | Notes |
 |-----------|---------|-------|
-| **PostgreSQL** | Core database | All structured data — users, listings, payments, messages |
-| **Redis** | Caching | Optional — graceful fallback if unavailable |
-| **Meilisearch** | Full-text search | Fast listing search; falls back to PostgreSQL FTS |
+| **PostgreSQL (Supabase)** | Core database + search | All structured data — users, listings, payments, messages |
+| **`pg_trgm` + `tsvector`** | Fuzzy search & autocomplete | Trigram similarity + FTS via `search_listings_fts` RPC |
+| **Redis (Upstash)** | Caching | Optional — graceful fallback if unavailable |
 
 ### Messaging & Storage
 
@@ -69,27 +68,23 @@ Bank transfer only — no payment gateway. Users upload a receipt photo/PDF whic
 ### Production
 
 ```
-Your App (Vercel / Railway / VPS / Render)
+Your App (Vercel)
           ↓
 ┌─────────────────────────┐
 │  Supabase               │
-│  ├── PostgreSQL 16      │  ← DATABASE_URL
-│  └── Storage            │  ← file storage (images, docs, receipts)
+│  ├── PostgreSQL 16      │  ← database
+│  ├── FTS + pg_trgm      │  ← search & autocomplete
+│  └── Storage            │  ← file storage (planned: migrate to S3)
 └─────────────────────────┘
           ↓
 ┌─────────────────────────┐
-│  Managed Cloud          │
-│  ├── Upstash Redis      │  ← REDIS_URL
-│  └── Meilisearch Cloud  │  ← MEILISEARCH_URL
+│  Upstash Redis          │  ← caching (REDIS_URL)
 └─────────────────────────┘
           ↓
 ┌─────────────────────────┐
-│  AWS                    │
-│  └── SES               │  ← transactional email
+│  AWS SES                │  ← transactional email
 └─────────────────────────┘
 ```
-
-> **Future:** Storage will migrate from Supabase Storage → Amazon S3 (no other service changes).
 
 Same `.env` variable names in both environments — swap the values, nothing else changes.
 

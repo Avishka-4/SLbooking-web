@@ -1,64 +1,34 @@
-import { Meilisearch } from 'meilisearch';
-
-export const search = new Meilisearch({
-  host: process.env.MEILISEARCH_HOST ?? 'http://localhost:7700',
-  apiKey: process.env.MEILISEARCH_API_KEY,
-});
-
-export const LISTINGS_INDEX = 'listings';
-
-export async function indexListing(listing: {
-  id: string;
-  title: string;
-  description?: string | null;
-  category: string;
-  district: string;
-  province?: string;
-  price?: number | null;
-  status?: string;
-}) {
-  const index = search.index(LISTINGS_INDEX);
-  await index.addDocuments([listing]);
-}
+import { supabase } from '@/lib/supabase';
 
 export async function searchListings(
   q: string,
   opts: { category?: string; district?: string; limit?: number } = {},
 ) {
-  const index = search.index(LISTINGS_INDEX);
-  const filters: string[] = [];
-  if (opts.category) filters.push(`category = "${opts.category}"`);
-  if (opts.district) filters.push(`district = "${opts.district}"`);
-
-  const result = await index.search(q, {
-    limit: opts.limit ?? 20,
-    filter: filters.join(' AND ') || undefined,
+  const { data, error } = await supabase.rpc('search_listings_fts', {
+    p_query:    q,
+    p_category: opts.category ?? null,
+    p_district: opts.district ?? null,
+    p_limit:    opts.limit ?? 20,
   });
-  return result.hits;
+  if (error) throw error;
+  return data ?? [];
 }
 
-export async function syncListingToSearch(listing: {
-  id: string;
-  title: string;
-  description?: string | null;
-  category: string;
-  district: string;
-  province: string;
-  price?: number | null;
-  status: string;
-}) {
-  try {
-    await indexListing(listing);
-  } catch {
-    console.warn('[Meilisearch] Failed to sync listing', listing.id);
-  }
+export async function autocompleteListings(
+  q: string,
+  opts: { category?: string; limit?: number } = {},
+) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase as any).rpc('autocomplete_listings', {
+    p_query:    q,
+    p_category: opts.category ?? null,
+    p_limit:    opts.limit ?? 5,
+  });
+  if (error) throw error;
+  return data ?? [];
 }
 
-export async function removeListingFromSearch(listingId: string) {
-  try {
-    const index = search.index(LISTINGS_INDEX);
-    await index.deleteDocument(listingId);
-  } catch {
-    console.warn('[Meilisearch] Failed to remove listing', listingId);
-  }
-}
+// No-ops — indexing no longer needed; search runs directly against PostgreSQL
+export async function indexListing(_: unknown) {}
+export async function syncListingToSearch(_: unknown) {}
+export async function removeListingFromSearch(_: string) {}

@@ -18,11 +18,13 @@ jobs:
       NEXT_PUBLIC_API_URL: 'http://localhost:3000'
       NEXT_PUBLIC_APP_URL: 'http://localhost:3000'
       NEXT_PUBLIC_SUPPORT_EMAIL: 'support@slbooking.lk'
-      NEXT_PUBLIC_SUPPORT_PHONE: '+94000000000'
+      NEXT_PUBLIC_SUPPORT_PHONE: '+94742330023'
       NEXT_PUBLIC_SUPPORT_ADDRESS: 'Colombo, Sri Lanka'
       NEXT_PUBLIC_SOCIAL_FACEBOOK: 'https://facebook.com'
       NEXT_PUBLIC_SOCIAL_INSTAGRAM: 'https://instagram.com'
       NEXT_PUBLIC_SOCIAL_TWITTER: 'https://twitter.com'
+      NEXT_PUBLIC_SUPABASE_URL: 'https://tzjuxbwnparwvxbnxbvu.supabase.co'
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: 'sb_publishable_4AQCPDtrA3-erj2wUkLPTQ_VtvRPzMc'
 
     steps:
       - name: Checkout

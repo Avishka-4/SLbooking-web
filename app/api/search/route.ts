@@ -1,33 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { searchListings, autocompleteListings } from '@/lib/search';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
-  const q        = searchParams.get('q') ?? '';
-  const category = searchParams.get('category');
-  const district = searchParams.get('district');
-  const limit    = Math.min(50, parseInt(searchParams.get('limit') ?? '20', 10));
+  const q          = searchParams.get('q') ?? '';
+  const category   = searchParams.get('category');
+  const district   = searchParams.get('district');
+  const limit      = Math.min(50, parseInt(searchParams.get('limit') ?? '20', 10));
+  const autocomplete = searchParams.get('autocomplete') === 'true';
 
-  if (!q.trim()) return NextResponse.json({ data: [], meta: { total: 0 } });
+  if (!q.trim()) return NextResponse.json({ data: [] });
 
   try {
-    try {
-      const { searchListings } = await import('@/lib/search');
-      const results = await searchListings(q, { category: category ?? undefined, district: district ?? undefined, limit });
-      return NextResponse.json({ data: results, source: 'meilisearch' });
-    } catch {
-      // Fall back to PostgreSQL FTS
+    if (autocomplete) {
+      const data = await autocompleteListings(q, { category: category ?? undefined, limit: Math.min(10, limit) });
+      return NextResponse.json({ data });
     }
 
-    const { data, error } = await supabase.rpc('search_listings_fts', {
-      p_query:    q,
-      p_category: category ?? null,
-      p_district: district ?? null,
-      p_limit:    limit,
+    const data = await searchListings(q, {
+      category: category ?? undefined,
+      district: district ?? undefined,
+      limit,
     });
-    if (error) throw error;
-
-    return NextResponse.json({ data: data ?? [], source: 'postgres' });
+    return NextResponse.json({ data });
   } catch (err) {
     console.error('[GET /api/search]', err);
     return NextResponse.json({ error: { message: 'Search failed' } }, { status: 500 });

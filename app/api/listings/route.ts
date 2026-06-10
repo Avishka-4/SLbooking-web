@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
-import { indexListing } from '@/lib/search';
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -100,9 +99,6 @@ export async function POST(request: NextRequest) {
         (images as string[]).map((url, i) => ({ listing_id: listing.id, url, sort_order: i })),
       );
     }
-
-    indexListing({ id: listing.id, title: listing.title, description: listing.description,
-      category: listing.category, district: listing.district }).catch(() => {});
 
     return NextResponse.json(listing, { status: 201 });
   } catch (err) {
