@@ -1,19 +1,9 @@
 /** @type {import('next').NextConfig} */
-const adminPath = process.env.ADMIN_SECRET_PATH || 'slb-manage';
-
 const nextConfig = {
   eslint:      { ignoreDuringBuilds: true },
   typescript:  { ignoreBuildErrors: true },
 
   compress: true,
-
-  // Map the secret admin path → /admin internals (URL in browser stays secret)
-  async rewrites() {
-    return [
-      { source: `/${adminPath}`,          destination: '/admin' },
-      { source: `/${adminPath}/:path*`,   destination: '/admin/:path*' },
-    ];
-  },
 
   // HTTP Cache-Control headers for CDN/browser caching
   async headers() {

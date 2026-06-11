@@ -120,7 +120,7 @@ export default function Services() {
               {serviceCategories.map((category) => (
                 <Link
                   key={category.title}
-                  to={category.link}
+                  href={category.link}
                   className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary"
                 >
                   <div className="relative h-48 overflow-hidden">

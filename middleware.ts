@@ -2,9 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { createServerClient } from '@supabase/ssr';
 import { verifyAccessToken } from '@/lib/jwt';
 
-const AUTH_REQUIRED  = ['/profile', '/create-listing', '/edit-listing', '/messages', '/ad-payment', '/ad-pricing'];
-const ADMIN_SECRET   = process.env.ADMIN_SECRET_PATH || 'slb-manage';
-const ADMIN_REQUIRED = [`/${ADMIN_SECRET}/dashboard`];
+const AUTH_REQUIRED = ['/profile', '/create-listing', '/edit-listing', '/messages', '/ad-payment', '/ad-pricing'];
 
 function isProtected(pathname: string, prefixes: string[]) {
   return prefixes.some((p) => pathname === p || pathname.startsWith(p + '/'));
@@ -13,31 +11,53 @@ function isProtected(pathname: string, prefixes: string[]) {
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  // Block direct /admin access — only rewritten paths (via ADMIN_SECRET_PATH) are allowed
+  // Block direct /admin access — must use the secret path
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     return new NextResponse(null, { status: 404 });
   }
 
-  const needsAuth  = isProtected(pathname, AUTH_REQUIRED);
-  const needsAdmin = isProtected(pathname, ADMIN_REQUIRED);
+  // Runtime admin path rewrite — reads env var per-request (not build-time)
+  const adminSecret = process.env.ADMIN_SECRET_PATH || 'slb-manage';
+  const isAdminLogin    = pathname === `/${adminSecret}`;
+  const isAdminDashboard = pathname.startsWith(`/${adminSecret}/`);
 
-  if (!needsAuth && !needsAdmin) {
-    return NextResponse.next({ request });
+  if (isAdminLogin || isAdminDashboard) {
+    if (isAdminDashboard) {
+      // Dashboard requires valid admin JWT
+      const accessToken = request.cookies.get('slb_access')?.value;
+      if (accessToken) {
+        try {
+          const payload = await verifyAccessToken(accessToken);
+          if (payload.role !== 'admin') {
+            return NextResponse.redirect(new URL('/', request.url));
+          }
+        } catch {
+          return NextResponse.redirect(new URL(`/${adminSecret}`, request.url));
+        }
+      } else {
+        return NextResponse.redirect(new URL(`/${adminSecret}`, request.url));
+      }
+    }
+    // Rewrite secret path → /admin internals
+    const url = request.nextUrl.clone();
+    url.pathname = pathname.replace(`/${adminSecret}`, '/admin');
+    return NextResponse.rewrite(url);
   }
 
-  // Try custom JWT (slb_access) — required for admin role
+  // Regular auth routes
+  const needsAuth = isProtected(pathname, AUTH_REQUIRED);
+  if (!needsAuth) return NextResponse.next({ request });
+
+  // Try custom JWT (slb_access)
   const accessToken = request.cookies.get('slb_access')?.value;
   if (accessToken) {
     try {
-      const payload = await verifyAccessToken(accessToken);
-      if (needsAdmin && payload.role !== 'admin') {
-        return NextResponse.redirect(new URL('/', request.url));
-      }
+      await verifyAccessToken(accessToken);
       return NextResponse.next({ request });
     } catch {}
   }
 
-  // Fall back to Supabase session for regular auth routes
+  // Fall back to Supabase session
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
@@ -49,14 +69,9 @@ export async function middleware(request: NextRequest) {
         setAll: (list) => captured.push(...list),
       },
     });
-
     try {
       const { data: { user } } = await supabase.auth.getUser();
       if (user) {
-        if (needsAdmin) {
-          // Admin routes require slb_access JWT with admin role
-          return NextResponse.redirect(new URL('/', request.url));
-        }
         const res = NextResponse.next({ request });
         captured.forEach(({ name, value, options }) => res.cookies.set(name, value, options as any));
         return res;
