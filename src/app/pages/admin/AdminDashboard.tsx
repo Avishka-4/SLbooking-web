@@ -1499,8 +1499,8 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isReady) return;
-    const adminPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m';
-    if (!isAdminLoggedIn) { router.push(`/${adminPath}`); return; }
+    const adminDashPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m/dashboard';
+    if (!isAdminLoggedIn) { router.push(`/${adminDashPath.split('/')[0]}`); return; }
 
     setStatsLoading(true);
     fetch('/api/admin/stats', { credentials: 'include' })
@@ -1561,7 +1561,8 @@ export default function AdminDashboard() {
 
   const handleLogout = () => {
     adminLogout();
-    router.push(`/${process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m'}`);
+    const adminDashPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m/dashboard';
+    router.push(`/${adminDashPath.split('/')[0]}`);
   };
 
   return (

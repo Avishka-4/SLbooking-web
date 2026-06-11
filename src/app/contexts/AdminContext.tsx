@@ -30,8 +30,9 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
     // Admin check is only needed on /admin pages — skip it everywhere else to avoid
     // spamming /api/auth/me and /api/admin/stats on every public page load.
-    const adminPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m';
-    if (typeof window !== 'undefined' && !window.location.pathname.startsWith(`/${adminPath}`)) {
+    const adminPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m/dashboard';
+    const adminBase = adminPath.split('/')[0];
+    if (typeof window !== 'undefined' && !window.location.pathname.startsWith(`/${adminBase}`)) {
       setIsReady(true);
       return;
     }
