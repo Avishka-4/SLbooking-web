@@ -19,20 +19,25 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next({ request });
   }
 
-  // Try custom JWT (slb_access) — required for admin role
+  // Admin routes: verify the slba_access (admin-only) cookie
+  if (needsAdmin) {
+    const adminToken = request.cookies.get('slba_access')?.value;
+    if (adminToken) {
+      try {
+        const payload = await verifyAccessToken(adminToken);
+        if (payload.role === 'admin') return NextResponse.next({ request });
+      } catch {}
+    }
+    return NextResponse.redirect(new URL('/slbk-portal-9x2m', request.url));
+  }
+
+  // Regular auth routes: verify slb_access (user) cookie
   const accessToken = request.cookies.get('slb_access')?.value;
   if (accessToken) {
     try {
-      const payload = await verifyAccessToken(accessToken);
-      if (needsAdmin && payload.role !== 'admin') {
-        return NextResponse.redirect(new URL('/', request.url));
-      }
+      await verifyAccessToken(accessToken);
       return NextResponse.next({ request });
     } catch {}
-  }
-
-  if (needsAdmin) {
-    return NextResponse.redirect(new URL('/slbk-portal-9x2m', request.url));
   }
 
   // Fall back to Supabase session for regular auth routes

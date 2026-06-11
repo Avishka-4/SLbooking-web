@@ -43,13 +43,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const fetchMe = async () => {
       try {
         const me = await api.get<User>('/api/auth/me');
-        if (!cancelled) setUser(me);
+        // Admin accounts belong to the admin portal only — treat them as not logged in here.
+        if (!cancelled) setUser(me.role === 'admin' ? null : me);
       } catch {
         // Access token may have expired — try refreshing with the 30-day refresh token cookie
         try {
           await api.post('/api/auth/refresh', {});
           const me = await api.get<User>('/api/auth/me');
-          if (!cancelled) setUser(me);
+          if (!cancelled) setUser(me.role === 'admin' ? null : me);
         } catch {
           if (!cancelled) setUser(null);
         }

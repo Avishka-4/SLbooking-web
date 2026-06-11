@@ -61,6 +61,19 @@ export async function getAuth(request: NextRequest): Promise<AuthUser | null> {
   }
 }
 
+/** Admin-only auth — reads the separate slba_access cookie, never slb_access. */
+export async function getAdminAuth(request: NextRequest): Promise<AuthUser | null> {
+  const token = request.cookies.get('slba_access')?.value;
+  if (!token) return null;
+  try {
+    const payload = await verifyAccessToken(token);
+    if (payload.role !== 'admin') return null;
+    return { sub: payload.sub, role: 'admin' };
+  } catch {
+    return null;
+  }
+}
+
 export function unauthorized(message = 'Not authenticated'): NextResponse {
   return NextResponse.json({ error: { message, code: 'UNAUTHORIZED' } }, { status: 401 });
 }

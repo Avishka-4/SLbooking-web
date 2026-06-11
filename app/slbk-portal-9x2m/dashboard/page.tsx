@@ -7,7 +7,7 @@ export const dynamic = 'force-dynamic';
 
 export default async function Page() {
   const cookieStore = await cookies();
-  const token = cookieStore.get('slb_access')?.value;
+  const token = cookieStore.get('slba_access')?.value;
 
   if (!token) {
     redirect('/slbk-portal-9x2m');

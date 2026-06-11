@@ -129,6 +129,95 @@
   50%       { opacity: 0.3; }
 }
 
+@keyframes adBorderRotate {
+  0%   { background-position: 0% 50%; }
+  50%  { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+@keyframes shimmerSlide {
+  0%   { transform: translateX(-100%) skewX(-15deg); }
+  100% { transform: translateX(200%) skewX(-15deg); }
+}
+
+@keyframes adPulse {
+  0%, 100% { box-shadow: 0 0 8px 0 rgba(245, 158, 11, 0.25), 0 2px 12px rgba(0,0,0,0.08); }
+  50%       { box-shadow: 0 0 22px 4px rgba(245, 158, 11, 0.45), 0 4px 20px rgba(0,0,0,0.12); }
+}
+
+@keyframes cardEntrance {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.ad-border-glow {
+  background: linear-gradient(135deg, #f59e0b, #ef4444, #f97316, #eab308, #f59e0b);
+  background-size: 300% 300%;
+  animation: adBorderRotate 3s ease infinite, adPulse 2.5s ease-in-out infinite;
+  transition: box-shadow 0.3s ease, padding 0.15s ease;
+}
+
+.group:hover .ad-border-glow {
+  box-shadow: 0 0 35px rgba(245, 158, 11, 0.65), 0 12px 30px rgba(0, 0, 0, 0.15) !important;
+  animation: adBorderRotate 1.2s ease infinite;
+  padding: 3px;
+}
+
+.ad-shimmer-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    105deg,
+    transparent 35%,
+    rgba(255, 255, 255, 0.45) 50%,
+    transparent 65%
+  );
+  transform: translateX(-100%) skewX(-15deg);
+  pointer-events: none;
+}
+
+.group:hover .ad-shimmer-overlay {
+  animation: shimmerSlide 0.9s ease forwards;
+}
+
+.listing-card-enter {
+  animation: cardEntrance 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes rippleCard {
+  0%   { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
+  100% { transform: translate(-50%, -50%) scale(35); opacity: 0; }
+}
+
+.ripple-card {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(16, 185, 129, 0.45);
+  animation: rippleCard 0.55s ease-out forwards;
+  pointer-events: none;
+  z-index: 50;
+  transform: translate(-50%, -50%) scale(0);
+}
+
+@keyframes rippleAd {
+  0%   { transform: translate(-50%, -50%) scale(0); opacity: 0.7; }
+  100% { transform: translate(-50%, -50%) scale(35); opacity: 0; }
+}
+
+.ripple-ad {
+  position: absolute;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: rgba(245, 158, 11, 0.45);
+  animation: rippleAd 0.55s ease-out forwards;
+  pointer-events: none;
+  z-index: 50;
+  transform: translate(-50%, -50%) scale(0);
+}
+
 .fade-up { animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; }
 .d1 { animation-delay: 0.05s; }
 .d2 { animation-delay: 0.12s; }

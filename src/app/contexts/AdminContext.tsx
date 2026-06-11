@@ -39,8 +39,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
     const init = async () => {
       try {
-        const me = await api.get<{ id: string; name: string; email: string }>('/api/auth/me');
-        await api.get('/api/admin/stats');
+        const me = await api.get<{ id: string; name: string; email: string }>('/api/admin/me');
         if (!cancelled) {
           setAdmin({
             id: me.id,
@@ -62,8 +61,7 @@ export function AdminProvider({ children }: { children: ReactNode }) {
 
   const adminLogin = async (email: string, password: string): Promise<boolean> => {
     try {
-      const me = await api.post<{ id: string; name: string; email: string }>('/api/auth/login', { email, password });
-      await api.get('/api/admin/stats');
+      const me = await api.post<{ id: string; name: string; email: string }>('/api/admin/login', { email, password });
       setAdmin({
         id: me.id,
         name: me.name,
@@ -72,14 +70,13 @@ export function AdminProvider({ children }: { children: ReactNode }) {
       });
       return true;
     } catch {
-      await api.post('/api/auth/logout', {}).catch(() => {});
       setAdmin(null);
       return false;
     }
   };
 
   const adminLogout = () => {
-    api.post('/api/auth/logout', {}).catch(() => {});
+    api.post('/api/admin/logout', {}).catch(() => {});
     setAdmin(null);
   };
 

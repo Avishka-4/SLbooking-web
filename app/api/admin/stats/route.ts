@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase as db } from '@/app/lib/supabase';
-import { getAuth, unauthorized, forbidden } from '@/app/lib/auth';
+import { getAdminAuth, unauthorized } from '@/app/lib/auth';
 
 /* ── Traffic helper: bucket user + listing creation timestamps into monthly bins ── */
 function buildTraffic(
@@ -32,9 +32,8 @@ function buildTraffic(
 }
 
 export async function GET(req: NextRequest) {
-  const auth = await getAuth(req);
+  const auth = await getAdminAuth(req);
   if (!auth) return unauthorized();
-  if (auth.role !== 'admin') return forbidden();
 
   const sixMonthsAgo = new Date(Date.now() - 183 * 86_400_000).toISOString();
 

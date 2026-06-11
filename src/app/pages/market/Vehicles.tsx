@@ -8,6 +8,8 @@ import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { AdCard } from '../../components/AdCard';
+import { interleaveAds, mockAds } from '../../lib/adUtils';
 
 const allVehicles: any[] = [];
 
@@ -95,13 +97,26 @@ export default function Vehicles() {
               </div>
             ) : (
               <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                {filtered.map((vehicle, i) => (
-                  <ListingCard 
-                    key={i} 
-                    {...vehicle} 
-                    onViewDetails={() => handleViewDetails(vehicle)}
-                  />
-                ))}
+                {interleaveAds(filtered, mockAds).map((item, i) => {
+                  if ('isAd' in item) {
+                    return (
+                      <AdCard
+                        key={item.id}
+                        ad={item}
+                        style={{ animationDelay: `${i * 0.04}s` }}
+                      />
+                    );
+                  }
+                  const vehicle = item as typeof filtered[0];
+                  return (
+                    <ListingCard
+                      key={i}
+                      {...vehicle}
+                      onViewDetails={() => handleViewDetails(vehicle)}
+                      style={{ animationDelay: `${i * 0.04}s` }}
+                    />
+                  );
+                })}
               </div>
             )}
           </main>

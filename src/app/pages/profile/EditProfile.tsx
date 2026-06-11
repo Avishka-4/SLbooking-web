@@ -9,7 +9,7 @@ import { sriLankaDistricts } from '../../utils/districts';
 import {
   User, MapPin, Phone, Mail, FileText, Save, ArrowLeft, Camera,
   Shield, Bell, Globe, Lock, Eye, EyeOff, CheckCircle, ChevronRight,
-  Instagram, Twitter, Facebook, Link2, Trash2, AlertCircle, Sun
+  Instagram, Linkedin, Facebook, Link2, Trash2, AlertCircle, Sun
 } from 'lucide-react';
 
 type Tab = 'personal' | 'security' | 'notifications' | 'social';
@@ -104,7 +104,7 @@ export default function EditProfile() {
     bio: user?.bio ?? '',
     website: '',
     instagram: '',
-    twitter: '',
+    linkedin: '',
     facebook: '',
     currentPassword: '',
     newPassword: '',
@@ -728,7 +728,7 @@ export default function EditProfile() {
                     <div className="p-6 space-y-5">
                       {[
                         { name: 'instagram', label: 'Instagram', icon: <Instagram className="h-5 w-5" />, placeholder: '@yourhandle', color: '#e1306c', bg: '#fce4ec' },
-                        { name: 'twitter', label: 'Twitter / X', icon: <Twitter className="h-5 w-5" />, placeholder: '@yourhandle', color: '#1da1f2', bg: '#e3f2fd' },
+                        { name: 'linkedin', label: 'LinkedIn', icon: <Linkedin className="h-5 w-5" />, placeholder: 'linkedin.com/in/yourprofile', color: '#0a66c2', bg: '#e8f0fe' },
                         { name: 'facebook', label: 'Facebook', icon: <Facebook className="h-5 w-5" />, placeholder: 'facebook.com/yourpage', color: '#1877f2', bg: '#e8f4fd' },
                         { name: 'website', label: 'Personal Website', icon: <Link2 className="h-5 w-5" />, placeholder: 'https://yoursite.com', color: '#10b981', bg: '#ecfdf5' },
                       ].map((social) => {

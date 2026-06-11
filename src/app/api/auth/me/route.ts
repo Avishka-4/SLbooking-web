@@ -5,6 +5,13 @@ import { getAuth, unauthorized } from '@/app/lib/auth';
 export async function GET(req: NextRequest) {
   const auth = await getAuth(req);
   if (!auth) return unauthorized();
+  // Admin accounts must use /api/admin/me. Clear any stale public cookies and reject.
+  if (auth.role === 'admin') {
+    const res = unauthorized('Admin must use admin portal');
+    res.cookies.set('slb_access',  '', { httpOnly: true, path: '/', maxAge: 0 });
+    res.cookies.set('slb_refresh', '', { httpOnly: true, path: '/', maxAge: 0 });
+    return res;
+  }
 
   const [{ data: u }, { data: p }] = await Promise.all([
     db.from('users').select('email').eq('id', auth.sub).maybeSingle(),

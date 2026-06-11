@@ -55,3 +55,12 @@ export function clearAuthCookies(res: NextResponse): void {
   res.cookies.set('slb_access',  '', { ...BASE_COOKIE, maxAge: 0 });
   res.cookies.set('slb_refresh', '', { ...BASE_COOKIE, maxAge: 0 });
 }
+
+// Admin-specific cookies — separate namespace so admin sessions never bleed into the public site.
+export function setAdminAuthCookie(res: NextResponse, accessToken: string): void {
+  res.cookies.set('slba_access', accessToken, { ...BASE_COOKIE, maxAge: 7 * 24 * 60 * 60 });
+}
+
+export function clearAdminAuthCookie(res: NextResponse): void {
+  res.cookies.set('slba_access', '', { ...BASE_COOKIE, maxAge: 0 });
+}

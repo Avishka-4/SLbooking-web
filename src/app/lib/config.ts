@@ -18,7 +18,7 @@ export const APP_DESCRIPTION =
 
 // ─── Contact ─────────────────────────────────────────────────────────────────
 export const SUPPORT_EMAIL =
-  process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'support@slbooking.lk';
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'slbooking.lk@gmail.com';
 
 export const SUPPORT_PHONE =
   process.env.NEXT_PUBLIC_SUPPORT_PHONE ?? '+94 11 234 5678';
@@ -36,5 +36,5 @@ export const SOCIAL_FACEBOOK =
 export const SOCIAL_INSTAGRAM =
   process.env.NEXT_PUBLIC_SOCIAL_INSTAGRAM ?? '#';
 
-export const SOCIAL_TWITTER =
-  process.env.NEXT_PUBLIC_SOCIAL_TWITTER ?? '#';
+export const SOCIAL_LINKEDIN =
+  process.env.NEXT_PUBLIC_SOCIAL_LINKEDIN ?? '#';

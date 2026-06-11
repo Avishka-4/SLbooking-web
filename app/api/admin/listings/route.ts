@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { getAuth, unauthorized, forbidden } from '@/lib/auth';
+import { getAdminAuth, unauthorized } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
-  const auth = await getAuth(request);
+  const auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
-  if (auth.role !== 'admin') return forbidden();
 
   const { searchParams } = new URL(request.url);
   const status   = searchParams.get('status');

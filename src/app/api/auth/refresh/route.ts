@@ -25,8 +25,9 @@ export async function POST(req: NextRequest) {
   await db.from('refresh_tokens').delete().eq('token_hash', hash);
 
   const { data: user } = await db.from('users').select('role').eq('id', row.user_id).maybeSingle();
-  if (!user) {
-    return NextResponse.json({ error: { message: 'User not found', code: 'UNAUTHORIZED' } }, { status: 401 });
+  if (!user || user.role === 'admin') {
+    // Admin users must authenticate via /api/admin/login — not via the public refresh flow.
+    return NextResponse.json({ error: { message: 'Unauthorized', code: 'UNAUTHORIZED' } }, { status: 401 });
   }
 
   const accessToken = await signAccessToken({ sub: row.user_id, role: user.role });
