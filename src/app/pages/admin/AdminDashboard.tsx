@@ -1499,7 +1499,8 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isReady) return;
-    if (!isAdminLoggedIn) { router.push('/admin'); return; }
+    const adminPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slb-manage';
+    if (!isAdminLoggedIn) { router.push(`/${adminPath}`); return; }
 
     setStatsLoading(true);
     fetch('/api/admin/stats', { credentials: 'include' })
@@ -1560,7 +1561,7 @@ export default function AdminDashboard() {
 
   const handleLogout = () => {
     adminLogout();
-    router.push('/admin');
+    router.push(`/${process.env.NEXT_PUBLIC_ADMIN_PATH || 'slb-manage'}`);
   };
 
   return (
