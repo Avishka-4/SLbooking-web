@@ -3,7 +3,8 @@ import { createServerClient } from '@supabase/ssr';
 import { verifyAccessToken } from '@/lib/jwt';
 
 const AUTH_REQUIRED  = ['/profile', '/create-listing', '/edit-listing', '/messages', '/ad-payment', '/ad-pricing'];
-const ADMIN_REQUIRED = ['/admin/dashboard'];
+const ADMIN_SECRET   = process.env.ADMIN_SECRET_PATH || 'slb-manage';
+const ADMIN_REQUIRED = [`/${ADMIN_SECRET}/dashboard`];
 
 function isProtected(pathname: string, prefixes: string[]) {
   return prefixes.some((p) => pathname === p || pathname.startsWith(p + '/'));
@@ -11,6 +12,12 @@ function isProtected(pathname: string, prefixes: string[]) {
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  // Block direct /admin access — only rewritten paths (via ADMIN_SECRET_PATH) are allowed
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    return new NextResponse(null, { status: 404 });
+  }
+
   const needsAuth  = isProtected(pathname, AUTH_REQUIRED);
   const needsAdmin = isProtected(pathname, ADMIN_REQUIRED);
 
