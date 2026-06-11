@@ -24,7 +24,7 @@ export default function AdminLogin() {
     const success = await adminLogin(email, password);
     setLoading(false);
     if (success) {
-      router.push(`/${process.env.NEXT_PUBLIC_ADMIN_PATH || 'slb-manage'}/dashboard`);
+      router.push(`/${process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m'}/dashboard`);
     } else {
       setError('Invalid credentials. Please try again.');
     }

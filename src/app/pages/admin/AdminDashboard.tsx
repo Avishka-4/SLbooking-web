@@ -1499,7 +1499,7 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     if (!isReady) return;
-    const adminPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slb-manage';
+    const adminPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m';
     if (!isAdminLoggedIn) { router.push(`/${adminPath}`); return; }
 
     setStatsLoading(true);
@@ -1561,7 +1561,7 @@ export default function AdminDashboard() {
 
   const handleLogout = () => {
     adminLogout();
-    router.push(`/${process.env.NEXT_PUBLIC_ADMIN_PATH || 'slb-manage'}`);
+    router.push(`/${process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m'}`);
   };
 
   return (
