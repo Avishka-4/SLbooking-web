@@ -12,8 +12,14 @@ export async function GET(request: NextRequest) {
   const state = searchParams.get('state');
   const storedState = request.cookies.get('google_oauth_state')?.value;
 
-  if (!code || !state || state !== storedState) {
-    return NextResponse.redirect(`${appUrl}/login?error=oauth_failed`);
+  console.log('[google/callback] code:', !!code, 'state:', state, 'storedState:', storedState);
+
+  if (!code) {
+    return NextResponse.redirect(`${appUrl}/login?error=no_code`);
+  }
+  if (!state || state !== storedState) {
+    console.error('[google/callback] state mismatch — state:', state, 'storedState:', storedState);
+    return NextResponse.redirect(`${appUrl}/login?error=state_mismatch`);
   }
 
   try {
@@ -30,7 +36,9 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      return NextResponse.redirect(`${appUrl}/login?error=oauth_failed`);
+      const body = await tokenRes.text();
+      console.error('[google/callback] token exchange failed:', body);
+      return NextResponse.redirect(`${appUrl}/login?error=token_exchange_failed`);
     }
 
     const { access_token } = await tokenRes.json() as { access_token: string };
@@ -40,7 +48,8 @@ export async function GET(request: NextRequest) {
     });
 
     if (!userRes.ok) {
-      return NextResponse.redirect(`${appUrl}/login?error=oauth_failed`);
+      console.error('[google/callback] userinfo failed:', userRes.status);
+      return NextResponse.redirect(`${appUrl}/login?error=userinfo_failed`);
     }
 
     const googleUser = await userRes.json() as {
@@ -49,6 +58,8 @@ export async function GET(request: NextRequest) {
       name: string;
       picture?: string;
     };
+
+    console.log('[google/callback] google user email:', googleUser.email);
 
     const email = googleUser.email.toLowerCase().trim();
 
@@ -69,8 +80,8 @@ export async function GET(request: NextRequest) {
       });
 
       if (insertErr) {
-        console.error('[google/callback] insert user:', insertErr);
-        return NextResponse.redirect(`${appUrl}/login?error=oauth_failed`);
+        console.error('[google/callback] insert user error:', insertErr);
+        return NextResponse.redirect(`${appUrl}/login?error=db_insert_failed`);
       }
 
       await db.from('profiles').insert({
@@ -92,7 +103,7 @@ export async function GET(request: NextRequest) {
     res.cookies.set('google_oauth_state', '', { maxAge: 0, path: '/' });
     return res;
   } catch (err) {
-    console.error('[google/callback]', err);
-    return NextResponse.redirect(`${appUrl}/login?error=oauth_failed`);
+    console.error('[google/callback] unexpected error:', err);
+    return NextResponse.redirect(`${appUrl}/login?error=unexpected`);
   }
 }
