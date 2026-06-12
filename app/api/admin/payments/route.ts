@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { getAdminAuth, unauthorized } from '@/lib/auth';
+import { getAdminAuth, unauthorized, forbidden } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
   const auth = await getAdminAuth(request);
@@ -50,9 +50,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const auth = await getAuth(request);
+  const auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
-  if (auth.role !== 'admin') return forbidden();
 
   try {
     const { id, action } = await request.json() as { id?: string; action?: 'verify' | 'reject' };

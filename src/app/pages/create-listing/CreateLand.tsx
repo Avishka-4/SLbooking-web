@@ -44,6 +44,7 @@ export default function CreateLand() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.district) { toast.error('Please select a district'); return; }
+    if (!formData.images.length) { toast.error('Please upload at least one image before proceeding to payment.'); return; }
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];

@@ -894,350 +894,329 @@ function ContactSection() {
 
 
 function MonitoringSection() {
-  type AdminUserRow = {
+  type ActivityItem = {
     id: string;
-    email: string;
-    role: string;
-    is_verified: boolean;
+    type: 'payment' | 'listing' | 'signup';
+    user_name: string;
+    user_email: string;
+    user_avatar: string | null;
+    description: string;
     created_at: string;
-    name: string;
-    phone: string | null;
-    location: string | null;
-    avatar_url?: string | null;
-    listing_count: string | number;
+    payment_id?: string;
+    payment_amount?: number;
+    payment_status?: string;
+    payment_ref?: string;
+    slip_url?: string;
+    listing_category?: string | null;
   };
 
-  type SelectedUser = {
-    id: string;
-    name: string;
-    email: string;
-    phone: string;
-    location: string;
-    joinedDate: string;
-    avatar: string;
-    status: string;
-    verified: boolean;
-    totalBookings: number;
-    totalSpent: string;
-    listings: number;
-    transactions: Array<{ id: string; type: string; amount: string; date: string; status: string; description: string }>;
-    ads: Array<{ id: string; title: string; category: string; price: string; status: string; views: number; date: string }>;
-  };
+  const [activities, setActivities]         = useState<ActivityItem[]>([]);
+  const [loading, setLoading]               = useState(true);
+  const [selectedItem, setSelectedItem]     = useState<ActivityItem | null>(null);
+  const [actionLoading, setActionLoading]   = useState(false);
+  const [filter, setFilter]                 = useState<'all' | 'payment' | 'listing' | 'signup'>('all');
+  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [selectedUser, setSelectedUser] = useState<SelectedUser | null>(null);
-  const [userResults, setUserResults] = useState<AdminUserRow[]>([]);
-  const [activeTab, setActiveTab] = useState<'profile' | 'transactions' | 'ads'>('profile');
-  const searchRef = useRef<HTMLDivElement>(null);
+  const AV_COLORS = ['#4f46e5','#7c3aed','#0891b2','#059669','#d97706','#db2777'];
+  function AvatarSmall({ name, url, idx }: { name: string; url: string | null; idx: number }) {
+    const sz = 38;
+    const st: React.CSSProperties = { width: sz, height: sz, borderRadius: '50%', flexShrink: 0 };
+    if (url) return <img src={url} alt={name} style={{ ...st, objectFit: 'cover' }} />;
+    return (
+      <div style={{ ...st, background: AV_COLORS[idx % AV_COLORS.length], display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 14 }}>
+        {name.split(' ').map((n: string) => n[0]).join('').slice(0, 2).toUpperCase()}
+      </div>
+    );
+  }
+
+  const load = async () => {
+    try {
+      const res = await api.get<{ data: ActivityItem[] }>('/api/admin/activity?limit=60');
+      const items = res.data ?? [];
+      setActivities(items);
+      if (!selectedItem && items.length) setSelectedItem(items[0]);
+    } catch { /* silent */ } finally { setLoading(false); }
+  };
 
   useEffect(() => {
-    const handler = (e: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setShowDropdown(false);
-    };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
+    void load();
+    intervalRef.current = setInterval(() => void load(), 30_000);
+    return () => { if (intervalRef.current) clearInterval(intervalRef.current); };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!searchQuery.trim()) {
-      setUserResults([]);
-      return;
+  const handlePaymentAction = async (action: 'verify' | 'reject') => {
+    if (!selectedItem?.payment_id || actionLoading) return;
+    if (action === 'reject') {
+      const reason = prompt('Reason for rejection (optional):');
+      if (reason === null) return;
     }
-
-    const load = async () => {
-      try {
-        const res = await api.get<{ data: AdminUserRow[] }>(`/api/admin/users?q=${encodeURIComponent(searchQuery)}&limit=6`);
-        if (!cancelled) setUserResults(res.data ?? []);
-      } catch {
-        if (!cancelled) setUserResults([]);
-      }
-    };
-
-    void load();
-    return () => { cancelled = true; };
-  }, [searchQuery]);
-
-  const selectUser = (u: AdminUserRow) => {
-    const joined = u.created_at ? new Date(u.created_at).toLocaleString('en-US', { month: 'long', year: 'numeric' }) : '—';
-    setSelectedUser({
-      id: u.id,
-      name: u.name,
-      email: u.email,
-      phone: u.phone ?? '—',
-      location: u.location ?? '—',
-      joinedDate: joined,
-      avatar: u.name?.[0] ?? 'U',
-      status: 'active',
-      verified: !!u.is_verified,
-      totalBookings: 0,
-      totalSpent: 'Rs 0',
-      listings: Number(u.listing_count ?? 0),
-      transactions: [],
-      ads: [],
-    });
-    setSearchQuery(u.name);
-    setShowDropdown(false);
-    setActiveTab('profile');
+    setActionLoading(true);
+    try {
+      await api.patch('/api/admin/payments', { id: selectedItem.payment_id, action });
+      await load();
+      toast.success(action === 'verify' ? 'Payment approved!' : 'Payment rejected.');
+    } catch {
+      toast.error('Action failed. Please try again.');
+    } finally { setActionLoading(false); }
   };
 
-  const clearUser = () => {
-    setSelectedUser(null);
-    setSearchQuery('');
+  const statusColors: Record<string, { color: string; bg: string; label: string }> = {
+    pending_verification: { color: '#d97706', bg: '#fffbeb', label: 'Pending' },
+    pending:              { color: '#d97706', bg: '#fffbeb', label: 'Pending' },
+    completed:            { color: '#059669', bg: '#ecfdf5', label: 'Approved' },
+    failed:               { color: '#dc2626', bg: '#fef2f2', label: 'Rejected' },
   };
 
-  const statusBadge = (status: string) => {
-    const map: Record<string, { bg: string; color: string }> = {
-      completed: { bg: '#ecfdf5', color: '#059669' },
-      pending: { bg: '#fffbeb', color: '#d97706' },
-      refunded: { bg: '#fef2f2', color: '#dc2626' },
-      active: { bg: '#ecfdf5', color: '#059669' },
-      paused: { bg: '#fffbeb', color: '#d97706' },
-      suspended: { bg: '#fef2f2', color: '#dc2626' },
-    };
-    const s = map[status] ?? { bg: '#f3f4f6', color: '#6b7280' };
-    return <span className="text-xs px-2.5 py-1 rounded-full capitalize" style={{ background: s.bg, color: s.color, fontWeight: 600 }}>{status}</span>;
+  const typeIcon = (type: string, category?: string | null) => {
+    if (type === 'payment') return <CreditCard style={{ width: 16, height: 16 }} />;
+    if (type === 'signup')  return <Users style={{ width: 16, height: 16 }} />;
+    if (category === 'rental')   return <Home style={{ width: 16, height: 16 }} />;
+    if (category === 'vehicle')  return <Car style={{ width: 16, height: 16 }} />;
+    if (category === 'tutoring') return <GraduationCap style={{ width: 16, height: 16 }} />;
+    if (category === 'land')     return <MapPin style={{ width: 16, height: 16 }} />;
+    return <Megaphone style={{ width: 16, height: 16 }} />;
   };
+
+  const typeColor = (type: string) =>
+    type === 'payment' ? '#d97706' : type === 'signup' ? '#6366f1' : '#059669';
+
+  const typeLabel = (type: string) =>
+    type === 'payment' ? 'Payment' : type === 'signup' ? 'New User' : 'New Listing';
+
+  function relTime(iso: string) {
+    const diff = Date.now() - new Date(iso).getTime();
+    if (diff < 60_000)       return 'just now';
+    if (diff < 3_600_000)    return `${Math.floor(diff / 60_000)}m ago`;
+    if (diff < 86_400_000)   return `${Math.floor(diff / 3_600_000)}h ago`;
+    return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  const filtered = filter === 'all' ? activities : activities.filter(a => a.type === filter);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-gray-900" style={{ fontWeight: 700, fontSize: '1.5rem' }}>User Monitoring</h2>
-        <p className="text-gray-500 text-sm mt-1">Search and inspect any user's profile, transactions, and ads</p>
+    <div className="space-y-5">
+      {/* Header */}
+      <div className="flex items-center justify-between flex-wrap gap-3">
+        <div>
+          <h2 className="text-gray-900" style={{ fontWeight: 700, fontSize: '1.5rem' }}>Live Monitoring</h2>
+          <p className="text-gray-500 text-sm mt-1">Real-time feed of all user activity — auto-refreshes every 30 seconds</p>
+        </div>
+        <button
+          onClick={() => { setLoading(true); void load(); }}
+          className="flex items-center gap-2 px-4 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded-xl text-sm font-semibold transition-colors border border-emerald-200"
+        >
+          <Loader2 style={{ width: 14, height: 14, animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+          Refresh
+        </button>
       </div>
 
-      {/* Search Bar */}
-      <div ref={searchRef} className="relative">
-        <div className="flex items-center gap-3 bg-white border-2 rounded-2xl px-5 py-4 shadow-sm transition-all"
-          style={{ borderColor: searchQuery ? '#10b981' : '#d1fae5', boxShadow: searchQuery ? '0 0 0 4px rgba(16,185,129,0.1)' : undefined }}>
-          <Search className="h-6 w-6 text-emerald-500 flex-shrink-0" />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => { setSearchQuery(e.target.value); setShowDropdown(true); if (!e.target.value) setSelectedUser(null); }}
-            onFocus={() => setShowDropdown(true)}
-            placeholder="Search by name or emailâ€¦"
-            className="flex-1 bg-transparent text-gray-900 placeholder-gray-400 focus:outline-none"
-          />
-          {searchQuery && (
-            <button onClick={clearUser} className="text-gray-400 hover:text-gray-600">
-              <X className="h-5 w-5" />
-            </button>
-          )}
-        </div>
-
-        {showDropdown && userResults.length > 0 && (
-          <div className="absolute top-full left-0 right-0 mt-2 bg-white rounded-2xl shadow-xl border border-emerald-100 overflow-hidden z-20">
-            {userResults.map((u) => (
-              <button
-                key={u.id}
-                onClick={() => selectUser(u)}
-                className="w-full flex items-center gap-4 px-5 py-3.5 hover:bg-emerald-50 transition-colors text-left border-b border-gray-50 last:border-0"
-              >
-                <div className="w-9 h-9 rounded-xl flex items-center justify-center text-white text-sm flex-shrink-0" style={{ fontWeight: 700, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                  {u.name?.[0] ?? 'U'}
-                </div>
-                <div>
-                  <p className="text-sm text-gray-900" style={{ fontWeight: 600 }}>{u.name}</p>
-                  <p className="text-xs text-gray-400">{u.email}</p>
-                </div>
-                <ChevronRight className="h-4 w-4 text-gray-300 ml-auto" />
-              </button>
-            ))}
-          </div>
-        )}
+      {/* Filter pills */}
+      <div className="flex gap-2 flex-wrap">
+        {(['all', 'payment', 'listing', 'signup'] as const).map(f => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className="px-4 py-1.5 rounded-full text-xs font-semibold transition-all border"
+            style={{
+              background: filter === f ? '#10b981' : '#fff',
+              color:      filter === f ? '#fff' : '#6b7280',
+              borderColor: filter === f ? '#10b981' : '#e5e7eb',
+            }}
+          >
+            {f === 'all' ? 'All Activity' : f === 'payment' ? 'Payments' : f === 'listing' ? 'Listings' : 'Signups'}
+          </button>
+        ))}
+        <span className="ml-auto text-xs text-gray-400 self-center">{filtered.length} events</span>
       </div>
 
-      {/* Hint when no user selected */}
-      {!selectedUser && (
-        <div className="bg-white rounded-3xl border border-emerald-100 p-12 text-center shadow-sm">
-          <div className="w-20 h-20 rounded-3xl flex items-center justify-center mx-auto mb-4" style={{ background: 'linear-gradient(135deg, #ecfdf5, #d1fae5)' }}>
-            <Users className="h-10 w-10 text-emerald-400" />
-          </div>
-          <h3 className="text-gray-700 mb-2" style={{ fontWeight: 600 }}>Search for a User</h3>
-          <p className="text-gray-400 text-sm max-w-sm mx-auto">Enter a user's name or email in the search bar above to view their complete profile, transaction history, and active ads.</p>
-          <div className="flex items-center justify-center gap-3 mt-6 flex-wrap" />
+      {loading ? (
+        <div className="flex items-center justify-center py-20 bg-white rounded-3xl border border-emerald-100">
+          <Loader2 className="animate-spin h-8 w-8 text-emerald-400" />
         </div>
-      )}
+      ) : (
+        <div className="flex gap-5" style={{ height: 'calc(100vh - 300px)', minHeight: 520 }}>
 
-      {/* User Detail */}
-      {selectedUser && (
-        <div className="space-y-6">
-          {/* User Header Card */}
-          <div className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
-            <div className="flex items-start gap-5 flex-wrap">
-              <div className="w-20 h-20 rounded-2xl flex items-center justify-center text-white text-3xl flex-shrink-0" style={{ fontWeight: 700, background: 'linear-gradient(135deg, #10b981, #059669)' }}>
-                {selectedUser.avatar}
-              </div>
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-3 flex-wrap">
-                  <h3 className="text-gray-900" style={{ fontWeight: 700, fontSize: '1.25rem' }}>{selectedUser.name}</h3>
-                  {statusBadge(selectedUser.status)}
-                  {selectedUser.verified && (
-                    <span className="flex items-center gap-1 text-xs text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-full" style={{ fontWeight: 500 }}>
-                      <CheckCircle className="h-3 w-3" /> Verified
+          {/* ── LEFT: Activity Feed ── */}
+          <div className="w-80 flex-shrink-0 flex flex-col bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
+            <div className="p-4 border-b border-emerald-50 flex-shrink-0">
+              <p className="text-xs text-gray-400 font-semibold uppercase tracking-wide">Activity Feed</p>
+            </div>
+            <div className="flex-1 overflow-y-auto divide-y divide-gray-50">
+              {filtered.length === 0 ? (
+                <div className="flex flex-col items-center justify-center h-full text-gray-400 gap-3 py-12">
+                  <Activity style={{ width: 32, height: 32, opacity: 0.3 }} />
+                  <p className="text-sm">No activity yet</p>
+                </div>
+              ) : filtered.map((item, idx) => {
+                const sc = item.payment_status ? statusColors[item.payment_status] : null;
+                const isSelected = selectedItem?.id === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setSelectedItem(item)}
+                    className="w-full flex items-start gap-3 p-4 text-left transition-all"
+                    style={{
+                      background: isSelected ? '#f0fdf4' : 'transparent',
+                      borderLeft: isSelected ? '3px solid #10b981' : '3px solid transparent',
+                    }}
+                    onMouseEnter={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = '#f9fafb'; }}
+                    onMouseLeave={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = 'transparent'; }}
+                  >
+                    <AvatarSmall name={item.user_name} url={item.user_avatar} idx={idx} />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                        <span className="text-xs font-semibold truncate" style={{ color: typeColor(item.type) }}>
+                          {typeIcon(item.type, item.listing_category)}
+                        </span>
+                        <span className="text-xs text-gray-400 flex-shrink-0">{relTime(item.created_at)}</span>
+                      </div>
+                      <p className="text-sm font-semibold text-gray-900 truncate">{item.user_name}</p>
+                      <p className="text-xs text-gray-500 truncate mt-0.5">{item.description}</p>
+                      {sc && (
+                        <span className="inline-block mt-1 text-[10px] px-2 py-0.5 rounded-full font-semibold"
+                          style={{ color: sc.color, background: sc.bg }}>
+                          {sc.label}
+                        </span>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── RIGHT: Detail Panel ── */}
+          <div className="flex-1 flex flex-col bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
+            {selectedItem ? (
+              <>
+                {/* Header */}
+                <div className="p-5 border-b border-emerald-50 flex-shrink-0">
+                  <div className="flex items-center gap-3 mb-3">
+                    <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white text-sm flex-shrink-0"
+                      style={{ fontWeight: 700, background: `linear-gradient(135deg, ${typeColor(selectedItem.type)}, ${typeColor(selectedItem.type)}cc)` }}>
+                      {selectedItem.user_name[0]?.toUpperCase() ?? 'U'}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <p className="font-semibold text-gray-900">{selectedItem.user_name}</p>
+                      {selectedItem.user_email && <p className="text-xs text-gray-400">{selectedItem.user_email}</p>}
+                    </div>
+                    <span className="text-xs px-3 py-1 rounded-full font-semibold"
+                      style={{ background: '#f0fdf4', color: '#059669', border: '1px solid #a7f3d0' }}>
+                      {typeLabel(selectedItem.type)}
                     </span>
+                  </div>
+                  <p className="text-sm text-gray-700 font-medium">{selectedItem.description}</p>
+                  <p className="text-xs text-gray-400 mt-1">{new Date(selectedItem.created_at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}</p>
+
+                  {/* Payment info grid */}
+                  {selectedItem.type === 'payment' && (
+                    <div className="grid grid-cols-2 gap-3 mt-4">
+                      <div className="bg-gray-50 rounded-xl p-3">
+                        <p className="text-xs text-gray-400 mb-1">Amount</p>
+                        <p className="font-semibold text-gray-900">Rs {Number(selectedItem.payment_amount ?? 0).toLocaleString()}</p>
+                      </div>
+                      <div className="bg-gray-50 rounded-xl p-3">
+                        <p className="text-xs text-gray-400 mb-1">Reference</p>
+                        <p className="font-semibold text-gray-900 truncate text-sm font-mono">{selectedItem.payment_ref ?? '—'}</p>
+                      </div>
+                      {selectedItem.payment_status && (() => {
+                        const sc = statusColors[selectedItem.payment_status] ?? { color: '#6b7280', bg: '#f3f4f6', label: selectedItem.payment_status };
+                        return (
+                          <div className="col-span-2 flex items-center gap-2">
+                            <span className="text-xs font-semibold text-gray-500">Status:</span>
+                            <span className="text-xs px-2.5 py-1 rounded-full font-semibold" style={{ color: sc.color, background: sc.bg }}>{sc.label}</span>
+                          </div>
+                        );
+                      })()}
+                    </div>
                   )}
                 </div>
-                <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
-                  <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Mail className="h-4 w-4 text-emerald-400" />
-                    <span className="truncate">{selectedUser.email}</span>
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Phone className="h-4 w-4 text-emerald-400" />
-                    {selectedUser.phone}
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <MapPin className="h-4 w-4 text-emerald-400" />
-                    {selectedUser.location}
-                  </div>
-                  <div className="flex items-center gap-2 text-sm text-gray-500">
-                    <Calendar className="h-4 w-4 text-emerald-400" />
-                    Joined {selectedUser.joinedDate}
-                  </div>
-                </div>
-              </div>
-            </div>
 
-            <div className="grid grid-cols-3 gap-4 mt-6 pt-5 border-t border-emerald-50">
-              <div className="text-center">
-                <div className="text-2xl text-emerald-600" style={{ fontWeight: 700 }}>{selectedUser.totalBookings}</div>
-                <div className="text-xs text-gray-500 mt-0.5">Total Bookings</div>
-              </div>
-              <div className="text-center border-x border-emerald-50">
-                <div className="text-2xl text-emerald-600" style={{ fontWeight: 700 }}>{selectedUser.totalSpent}</div>
-                <div className="text-xs text-gray-500 mt-0.5">Total Spent</div>
-              </div>
-              <div className="text-center">
-                <div className="text-2xl text-emerald-600" style={{ fontWeight: 700 }}>{selectedUser.listings}</div>
-                <div className="text-xs text-gray-500 mt-0.5">Active Listings</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Tabs */}
-          <div className="flex gap-2 bg-white p-2 rounded-2xl shadow-sm border border-emerald-100 w-fit">
-            {([
-              { key: 'profile', label: 'Profile', icon: <User className="h-4 w-4" /> },
-              { key: 'transactions', label: 'Transactions', icon: <CreditCard className="h-4 w-4" /> },
-              { key: 'ads', label: 'Ads', icon: <Megaphone className="h-4 w-4" /> },
-            ] as const).map((tab) => (
-              <button
-                key={tab.key}
-                onClick={() => setActiveTab(tab.key)}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl text-sm transition-all"
-                style={{
-                  background: activeTab === tab.key ? 'linear-gradient(135deg, #10b981, #059669)' : 'transparent',
-                  color: activeTab === tab.key ? '#fff' : '#6b7280',
-                  fontWeight: activeTab === tab.key ? 600 : 400,
-                  boxShadow: activeTab === tab.key ? '0 4px 12px rgba(16,185,129,0.25)' : 'none',
-                }}
-              >
-                {tab.icon} {tab.label}
-              </button>
-            ))}
-          </div>
-
-          {/* Tab Content */}
-          {activeTab === 'profile' && (
-            <div className="bg-white rounded-3xl p-6 shadow-sm border border-emerald-100">
-              <h4 className="text-gray-800 mb-5" style={{ fontWeight: 600 }}>Account Details</h4>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                {[
-                  { label: 'User ID', value: selectedUser.id, icon: <FileText className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Full Name', value: selectedUser.name, icon: <User className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Email Address', value: selectedUser.email, icon: <Mail className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Phone Number', value: selectedUser.phone, icon: <Phone className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Location', value: selectedUser.location, icon: <MapPin className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Member Since', value: selectedUser.joinedDate, icon: <Calendar className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Account Status', value: selectedUser.status, icon: <Activity className="h-4 w-4 text-emerald-400" /> },
-                  { label: 'Verified', value: selectedUser.verified ? 'Yes — Identity Verified' : 'No — Not Verified', icon: <CheckCircle className="h-4 w-4 text-emerald-400" /> },
-                ].map(({ label, value, icon }) => (
-                  <div key={label} className="flex items-start gap-3 p-4 bg-gray-50 rounded-2xl">
-                    <div className="mt-0.5">{icon}</div>
-                    <div>
-                      <p className="text-xs text-gray-400 uppercase tracking-wide">{label}</p>
-                      <p className="text-sm text-gray-800 mt-0.5 capitalize" style={{ fontWeight: 500 }}>{value}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex gap-3 mt-6 pt-5 border-t border-emerald-50">
-                <button className="px-5 py-2.5 text-sm text-white rounded-xl transition-all hover:opacity-90" style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 500 }}>
-                  Send Message
-                </button>
-                <button className="px-5 py-2.5 text-sm text-amber-600 bg-amber-50 rounded-xl hover:bg-amber-100 transition-colors border border-amber-200" style={{ fontWeight: 500 }}>
-                  Suspend Account
-                </button>
-                <button className="px-5 py-2.5 text-sm text-red-600 bg-red-50 rounded-xl hover:bg-red-100 transition-colors border border-red-100" style={{ fontWeight: 500 }}>
-                  Delete Account
-                </button>
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'transactions' && (
-            <div className="bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
-              <div className="p-6 border-b border-emerald-50">
-                <h4 className="text-gray-800" style={{ fontWeight: 600 }}>Transaction History</h4>
-                <p className="text-xs text-gray-400 mt-0.5">{selectedUser.transactions.length} transactions found</p>
-              </div>
-              <div className="divide-y divide-emerald-50">
-                {selectedUser.transactions.map((txn) => (
-                  <div key={txn.id} className="p-5 flex items-center gap-4 hover:bg-emerald-50/30 transition-colors">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                      <CreditCard className="h-5 w-5 text-emerald-500" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-gray-900" style={{ fontWeight: 500 }}>{txn.description}</p>
-                      <p className="text-xs text-gray-400 mt-0.5">{txn.id} Â· {txn.date}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-sm text-gray-900" style={{ fontWeight: 600 }}>{txn.amount}</p>
-                      <div className="mt-0.5">{statusBadge(txn.status)}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === 'ads' && (
-            <div className="bg-white rounded-3xl shadow-sm border border-emerald-100 overflow-hidden">
-              <div className="p-6 border-b border-emerald-50">
-                <h4 className="text-gray-800" style={{ fontWeight: 600 }}>Active Advertisements</h4>
-                <p className="text-xs text-gray-400 mt-0.5">{selectedUser.ads.length} listings found</p>
-              </div>
-              <div className="divide-y divide-emerald-50">
-                {selectedUser.ads.map((ad) => (
-                  <div key={ad.id} className="p-5 flex items-center gap-4 hover:bg-emerald-50/30 transition-colors">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-100 to-green-50 flex items-center justify-center flex-shrink-0">
-                      {ad.category === 'Rentals' ? <Home className="h-5 w-5 text-emerald-500" /> :
-                       ad.category === 'Vehicles' ? <Car className="h-5 w-5 text-emerald-500" /> :
-                       ad.category === 'Tutoring' ? <GraduationCap className="h-5 w-5 text-emerald-500" /> :
-                       ad.category === 'Lands' ? <MapPin className="h-5 w-5 text-emerald-500" /> :
-                       <Briefcase className="h-5 w-5 text-emerald-500" />}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm text-gray-900" style={{ fontWeight: 600 }}>{ad.title}</p>
-                      <div className="flex items-center gap-3 mt-0.5">
-                        <span className="text-xs text-gray-400">{ad.id}</span>
-                        <span className="text-xs text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full">{ad.category}</span>
-                        <span className="text-xs text-gray-400 flex items-center gap-1"><Eye className="h-3 w-3" /> {ad.views.toLocaleString()} views</span>
+                {/* Receipt image (for payments) */}
+                <div className="flex-1 overflow-y-auto p-5">
+                  {selectedItem.type === 'payment' && (
+                    selectedItem.slip_url ? (
+                      <div>
+                        <p className="text-xs text-gray-400 mb-3 font-semibold uppercase tracking-wide">Payment Receipt / Slip</p>
+                        <div className="rounded-2xl overflow-hidden border-2 border-emerald-200 shadow-lg">
+                          <img src={selectedItem.slip_url} alt="Payment receipt" className="w-full h-auto" />
+                        </div>
+                        <a
+                          href={selectedItem.slip_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="mt-3 flex items-center justify-center gap-2 py-2 px-4 bg-emerald-50 text-emerald-700 rounded-xl text-sm font-semibold hover:bg-emerald-100 transition-colors border border-emerald-200"
+                        >
+                          <Eye style={{ width: 14, height: 14 }} /> Open Full Size
+                        </a>
                       </div>
+                    ) : (
+                      <div className="flex flex-col items-center justify-center h-40 bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200">
+                        <FileText style={{ width: 28, height: 28, color: '#d1d5db', marginBottom: 8 }} />
+                        <p className="text-sm text-gray-400">No receipt uploaded</p>
+                      </div>
+                    )
+                  )}
+
+                  {selectedItem.type === 'listing' && (
+                    <div className="flex flex-col items-center justify-center h-40 gap-3">
+                      <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #ecfdf5, #d1fae5)' }}>
+                        {typeIcon(selectedItem.type, selectedItem.listing_category)}
+                      </div>
+                      <p className="text-sm text-gray-500">New listing submitted by {selectedItem.user_name}</p>
+                      {selectedItem.listing_category && (
+                        <span className="text-xs px-3 py-1 bg-emerald-50 text-emerald-700 rounded-full font-semibold capitalize">{selectedItem.listing_category}</span>
+                      )}
                     </div>
-                    <div className="text-right">
-                      <p className="text-sm text-gray-900" style={{ fontWeight: 600 }}>{ad.price}</p>
-                      <div className="mt-0.5">{statusBadge(ad.status)}</div>
+                  )}
+
+                  {selectedItem.type === 'signup' && (
+                    <div className="flex flex-col items-center justify-center h-40 gap-3">
+                      <div className="w-16 h-16 rounded-2xl flex items-center justify-center" style={{ background: 'linear-gradient(135deg, #ede9fe, #ddd6fe)' }}>
+                        <Users style={{ width: 28, height: 28, color: '#7c3aed' }} />
+                      </div>
+                      <p className="text-sm text-gray-500">New user registered</p>
+                      <p className="font-semibold text-gray-800">{selectedItem.user_name}</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Action buttons for pending payments */}
+                {selectedItem.type === 'payment' &&
+                  (selectedItem.payment_status === 'pending_verification' || selectedItem.payment_status === 'pending') && (
+                  <div className="p-4 border-t border-emerald-50 flex-shrink-0">
+                    <p className="text-xs text-gray-400 mb-3 font-semibold uppercase tracking-wide">Verify This Payment</p>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={() => void handlePaymentAction('verify')}
+                        disabled={actionLoading}
+                        className="flex-1 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all disabled:opacity-50"
+                        style={{ background: 'linear-gradient(135deg, #10b981, #059669)', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}
+                      >
+                        <CheckCircle style={{ width: 16, height: 16 }} />
+                        {actionLoading ? 'Processing…' : 'Approve Payment'}
+                      </button>
+                      <button
+                        onClick={() => void handlePaymentAction('reject')}
+                        disabled={actionLoading}
+                        className="flex-1 py-3 rounded-xl font-semibold text-sm text-white flex items-center justify-center gap-2 transition-all hover:bg-red-600 disabled:opacity-50"
+                        style={{ background: '#ef4444' }}
+                      >
+                        <XCircle style={{ width: 16, height: 16 }} />
+                        Reject
+                      </button>
                     </div>
                   </div>
-                ))}
+                )}
+              </>
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full gap-4 text-gray-400">
+                <Activity style={{ width: 48, height: 48, opacity: 0.2 }} />
+                <p className="text-sm font-medium">Select an activity to view details</p>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
       )}
     </div>

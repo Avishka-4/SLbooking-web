@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react';
-import { Sparkles, ExternalLink, TrendingUp, Zap } from 'lucide-react';
+import { Sparkles, ExternalLink, Zap, TrendingUp } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 
 export interface Ad {
@@ -22,122 +22,157 @@ interface AdCardProps {
 }
 
 export function AdCard({ ad, style }: AdCardProps) {
-  const [rippleKey, setRippleKey] = useState(0);
-  const [ripplePos, setRipplePos] = useState({ x: 0, y: 0 });
-  const [showRipple, setShowRipple] = useState(false);
+  const [hovered, setHovered] = useState(false);
   const router = useRouter();
 
-  const handleClick = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    setRipplePos({ x: e.clientX - rect.left, y: e.clientY - rect.top });
-    setRippleKey((k) => k + 1);
-    setShowRipple(true);
-    setTimeout(() => setShowRipple(false), 600);
-
-    if (ad.link) {
-      setTimeout(() => router.push(ad.link!), 120);
-    }
+  const handleClick = () => {
+    if (ad.link) router.push(ad.link);
   };
 
   return (
     <div
-      className="group cursor-pointer listing-card-enter"
-      style={style}
       onClick={handleClick}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      style={{
+        ...style,
+        cursor: ad.link ? 'pointer' : 'default',
+        position: 'relative',
+        borderRadius: 20,
+        /* Glowing animated border via box-shadow */
+        boxShadow: hovered
+          ? '0 0 0 3px #f59e0b, 0 16px 40px rgba(245,158,11,0.35), 0 4px 12px rgba(0,0,0,0.12)'
+          : '0 0 0 2.5px #fbbf24, 0 8px 24px rgba(245,158,11,0.2)',
+        transform: hovered ? 'translateY(-4px) scale(1.015)' : 'translateY(0) scale(1)',
+        transition: 'all 0.28s cubic-bezier(0.34,1.56,0.64,1)',
+        overflow: 'hidden',
+        background: '#fff',
+      }}
     >
-      {/* Animated gradient border */}
-      <div className="ad-border-glow rounded-2xl transition-all duration-300" style={{ padding: '2px' }}>
-        <div className="bg-white rounded-[14px] overflow-hidden transition-all duration-300 group-hover:-translate-y-1 active:scale-[0.98]">
+      {/* Top ribbon — full-width "SPONSORED AD" bar */}
+      <div style={{
+        background: 'linear-gradient(90deg, #f59e0b 0%, #ef4444 50%, #f59e0b 100%)',
+        backgroundSize: '200% 100%',
+        animation: 'shimmer-ribbon 3s linear infinite',
+        padding: '5px 0',
+        textAlign: 'center',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 6,
+      }}>
+        <Sparkles style={{ width: 11, height: 11, color: '#fff' }} />
+        <span style={{ fontSize: 9, fontWeight: 900, color: '#fff', letterSpacing: '0.18em', textTransform: 'uppercase' }}>
+          Sponsored Advertisement
+        </span>
+        <Sparkles style={{ width: 11, height: 11, color: '#fff' }} />
+      </div>
 
-          {/* Image area */}
-          <div className="relative overflow-hidden bg-muted" style={{ aspectRatio: '1/1' }}>
-            {/* Shimmer on hover */}
-            <div className="ad-shimmer-overlay" />
+      {/* Image — full ratio, no corner fade */}
+      <div style={{ position: 'relative', aspectRatio: '4/3', overflow: 'hidden', background: '#1a1a2e' }}>
+        <img
+          src={ad.imageUrl}
+          alt={ad.headline}
+          style={{
+            width: '100%', height: '100%', objectFit: 'cover',
+            transform: hovered ? 'scale(1.07)' : 'scale(1)',
+            transition: 'transform 0.4s ease',
+          }}
+        />
 
-            {/* Click ripple */}
-            {showRipple && (
-              <span
-                key={rippleKey}
-                className="ripple-ad"
-                style={{ left: ripplePos.x, top: ripplePos.y }}
-              />
-            )}
+        {/* Dark gradient overlay always visible */}
+        <div style={{
+          position: 'absolute', inset: 0,
+          background: 'linear-gradient(0deg, rgba(0,0,0,0.7) 0%, rgba(0,0,0,0.1) 50%, transparent 100%)',
+        }} />
 
-            <img
-              src={ad.imageUrl}
-              alt={ad.headline}
-              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
-            />
-
-            {/* Bottom gradient */}
-            <div className="absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
-
-            {/* Sponsored badge */}
-            <div
-              className="absolute top-3 left-3 flex items-center gap-1.5 rounded-full shadow-lg shadow-amber-500/30"
-              style={{
-                padding: '5px 11px',
-                background: 'linear-gradient(135deg, #f59e0b 0%, #f97316 100%)',
-              }}
-            >
-              <Sparkles className="h-3 w-3 text-white flex-shrink-0" />
-              <span className="text-white text-[10px] font-bold tracking-widest uppercase">Sponsored</span>
-            </div>
-
-            {/* Category badge */}
-            {ad.category && (
-              <div className="absolute top-3 right-3 px-2.5 py-1 bg-white/90 backdrop-blur-md rounded-full text-xs font-semibold text-gray-700 border border-white/50 shadow-sm">
-                {ad.category}
-              </div>
-            )}
-
-            {/* CTA overlay — slides up on hover */}
-            <div className="absolute inset-0 flex items-end justify-center pb-4 opacity-0 group-hover:opacity-100 transition-opacity duration-300">
-              <div className="translate-y-4 group-hover:translate-y-0 transition-transform duration-300 ease-out">
-                <div
-                  className="flex items-center gap-2 rounded-full text-white font-bold text-sm"
-                  style={{
-                    padding: '10px 22px',
-                    background: 'linear-gradient(135deg, #f59e0b 0%, #ef4444 100%)',
-                    boxShadow: '0 6px 24px rgba(245,158,11,0.6)',
-                  }}
-                >
-                  <Zap className="h-4 w-4 fill-white text-white" />
-                  <span>{ad.ctaText}</span>
-                  <ExternalLink className="h-3.5 w-3.5 opacity-80" />
-                </div>
-              </div>
-            </div>
+        {/* Category pill top-right */}
+        {ad.category && (
+          <div style={{
+            position: 'absolute', top: 10, right: 10,
+            background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(6px)',
+            borderRadius: 20, padding: '3px 10px',
+            fontSize: 10, fontWeight: 700, color: '#374151',
+          }}>
+            {ad.category}
           </div>
+        )}
 
-          {/* Text content */}
-          <div
-            className="p-3 space-y-1"
-            style={{ background: 'linear-gradient(180deg, #fffbeb 0%, #ffffff 70%)' }}
-          >
-            <div className="flex items-start justify-between gap-2">
-              <h3 className="font-bold text-gray-900 line-clamp-1 flex-1 text-[0.9rem] leading-snug">
-                {ad.headline}
-              </h3>
-              {/* AD pill */}
-              <div
-                className="flex items-center gap-0.5 flex-shrink-0 rounded-full px-2 py-0.5"
-                style={{
-                  background: 'linear-gradient(135deg, #fef3c7, #fde68a)',
-                  border: '1px solid #f59e0b',
-                }}
-              >
-                <TrendingUp className="h-2.5 w-2.5 text-amber-600" />
-                <span className="text-amber-700 text-[9px] font-extrabold tracking-wider">AD</span>
-              </div>
-            </div>
-
-            <p className="text-gray-500 text-xs line-clamp-2 leading-relaxed">{ad.description}</p>
-
-            <p className="text-[10px] text-gray-400 font-medium truncate">{ad.advertiserName}</p>
+        {/* CTA button overlaid at bottom of image */}
+        <div style={{
+          position: 'absolute', bottom: 12, left: 0, right: 0,
+          display: 'flex', justifyContent: 'center',
+          opacity: hovered ? 1 : 0,
+          transform: hovered ? 'translateY(0)' : 'translateY(8px)',
+          transition: 'all 0.25s ease',
+        }}>
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 6,
+            padding: '9px 20px', borderRadius: 30,
+            background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+            color: '#fff', fontWeight: 800, fontSize: 12,
+            boxShadow: '0 4px 20px rgba(239,68,68,0.5)',
+          }}>
+            <Zap style={{ width: 13, height: 13, fill: '#fff' }} />
+            {ad.ctaText}
+            <ExternalLink style={{ width: 11, height: 11, opacity: 0.8 }} />
           </div>
         </div>
       </div>
+
+      {/* Text content — amber-tinted background to stand out from listings */}
+      <div style={{
+        padding: '12px 14px 14px',
+        background: hovered
+          ? 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)'
+          : 'linear-gradient(180deg, #fffdf7 0%, #fffbeb 100%)',
+        transition: 'background 0.25s',
+        borderTop: '1px solid #fde68a',
+      }}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+          <h3 style={{
+            fontWeight: 800, fontSize: 14, color: '#0f172a',
+            lineHeight: 1.3, flex: 1,
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+          }}>
+            {ad.headline}
+          </h3>
+          {/* AD badge */}
+          <div style={{
+            display: 'flex', alignItems: 'center', gap: 3, flexShrink: 0,
+            padding: '2px 7px', borderRadius: 8,
+            background: 'linear-gradient(135deg, #fef3c7, #fde68a)',
+            border: '1.5px solid #f59e0b',
+          }}>
+            <TrendingUp style={{ width: 9, height: 9, color: '#b45309' }} />
+            <span style={{ fontSize: 9, fontWeight: 900, color: '#b45309', letterSpacing: '0.07em' }}>AD</span>
+          </div>
+        </div>
+
+        <p style={{
+          fontSize: 11, color: '#78716c', lineHeight: 1.5, marginBottom: 8,
+          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+        }}>
+          {ad.description}
+        </p>
+
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <span style={{ fontSize: 10, color: '#92400e', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+            <Sparkles style={{ width: 9, height: 9, color: '#f59e0b' }} />
+            {ad.advertiserName}
+          </span>
+          {ad.link && (
+            <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>View offer →</span>
+          )}
+        </div>
+      </div>
+
+      <style>{`
+        @keyframes shimmer-ribbon {
+          0%   { background-position: 200% center; }
+          100% { background-position: -200% center; }
+        }
+      `}</style>
     </div>
   );
 }

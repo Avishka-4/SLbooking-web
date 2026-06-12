@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
-import { randomUUID } from 'crypto';
+import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getAuth, unauthorized } from '@/lib/auth';
+import { s3, BUCKET, REGION } from '@/lib/s3';
+import { randomUUID } from 'crypto';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/avi', 'video/msvideo'];
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
   try {
     const form = await request.formData();
     file = form.get('file') as File | null;
-  } catch (e) {
+  } catch {
     return NextResponse.json({ error: { message: 'Could not read form data' } }, { status: 400 });
   }
 
@@ -43,15 +43,19 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const buffer   = Buffer.from(await file.arrayBuffer());
-    const ext      = (file.name.split('.').pop() ?? (isImage ? 'jpg' : 'mp4')).toLowerCase();
-    const filename = `${randomUUID()}.${ext}`;
-    const dir      = path.join(process.cwd(), 'public', 'uploads', 'ads');
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const ext    = (file.name.split('.').pop() ?? (isImage ? 'jpg' : 'mp4')).toLowerCase();
+    const key    = `ads/${randomUUID()}.${ext}`;
 
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, filename), buffer);
+    await s3.send(new PutObjectCommand({
+      Bucket:      BUCKET,
+      Key:         key,
+      Body:        buffer,
+      ContentType: mime,
+    }));
 
-    return NextResponse.json({ url: `/uploads/ads/${filename}` });
+    const url = `https://${BUCKET}.s3.${REGION}.amazonaws.com/${key}`;
+    return NextResponse.json({ url });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[POST /api/upload/ad-media]', msg);

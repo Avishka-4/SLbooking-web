@@ -10,8 +10,8 @@ export const s3 = new S3Client({
   },
 });
 
-const BUCKET = process.env.AWS_S3_BUCKET ?? 'slbooking-uploads';
-const REGION = process.env.AWS_REGION ?? 'ap-south-1';
+export const BUCKET = process.env.AWS_S3_BUCKET ?? 'slbooking-uploads';
+export const REGION = process.env.AWS_REGION ?? 'ap-south-1';
 
 const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'application/pdf'];
 

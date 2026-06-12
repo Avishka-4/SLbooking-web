@@ -84,7 +84,7 @@ export default function CreateAd() {
       if (!isPosterMime(mime)) { toast.error('Please upload an image (JPG, PNG, or WebP).'); return; }
       if (file.size > 5 * 1024 * 1024) { toast.error('Image too large — max 5 MB.'); return; }
       const reader = new FileReader();
-      reader.onloadend = () => setMediaPreview(reader.result as string);
+      reader.onloadend = () => { setMediaPreview(reader.result as string); setMediaFile(file); };
       reader.readAsDataURL(file);
     } else {
       if (!isVideoMime(mime) && mime !== '') { toast.error('Please upload a video (MP4, MOV, or AVI).'); return; }
@@ -92,8 +92,8 @@ export default function CreateAd() {
       if (blobRef.current) URL.revokeObjectURL(blobRef.current);
       blobRef.current = URL.createObjectURL(file);
       setMediaPreview(blobRef.current);
+      setMediaFile(file);
     }
-    setMediaFile(file);
   }, [mediaType]);
 
   const removeMedia = () => {

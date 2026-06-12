@@ -94,12 +94,16 @@ export default function Messages() {
   const [peopleLoading, setPeopleLoading]   = useState(false);
   const [startingWith, setStartingWith]     = useState<string | null>(null);
   const [lightbox, setLightbox]             = useState<string | null>(null);
+  const [hasMore, setHasMore]               = useState(false);
+  const [loadingMore, setLoadingMore]       = useState(false);
 
-  const messagesEndRef = useRef<HTMLDivElement>(null);
-  const pollRef        = useRef<ReturnType<typeof setInterval> | null>(null);
-  const lastAtRef      = useRef<string | null>(null);
-  const searchTimer    = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const textareaRef    = useRef<HTMLTextAreaElement>(null);
+  const messagesEndRef  = useRef<HTMLDivElement>(null);
+  const scrollAreaRef   = useRef<HTMLDivElement>(null);
+  const pollRef         = useRef<ReturnType<typeof setInterval> | null>(null);
+  const lastAtRef       = useRef<string | null>(null);
+  const firstAtRef      = useRef<string | null>(null);
+  const searchTimer     = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const textareaRef     = useRef<HTMLTextAreaElement>(null);
 
   /* conversations */
   const loadConversations = useCallback(async () => {
@@ -114,11 +118,16 @@ export default function Messages() {
   }, []);
 
   const openConversation = useCallback(async (convId: string) => {
-    stopPolling(); setLoadingMsgs(true); setMessages([]); lastAtRef.current = null;
+    stopPolling(); setLoadingMsgs(true); setMessages([]); setHasMore(false);
+    lastAtRef.current = null; firstAtRef.current = null;
     try {
-      const res = await api.get<{ data: Message[] }>(`/api/conversations/${convId}/messages`);
+      const res = await api.get<{ data: Message[] }>(`/api/conversations/${convId}/messages?limit=100`);
       setMessages(res.data);
-      if (res.data.length) lastAtRef.current = res.data[res.data.length - 1].created_at;
+      if (res.data.length) {
+        firstAtRef.current = res.data[0].created_at;
+        lastAtRef.current  = res.data[res.data.length - 1].created_at;
+        setHasMore(res.data.length >= 100);
+      }
     } catch {/* silent */} finally { setLoadingMsgs(false); }
 
     pollRef.current = setInterval(async () => {
@@ -139,6 +148,29 @@ export default function Messages() {
       } catch {/* retry */}
     }, 4000);
   }, [stopPolling]);
+
+  const loadMoreMessages = useCallback(async () => {
+    if (!selectedConvId || !firstAtRef.current || loadingMore) return;
+    setLoadingMore(true);
+    const scrollEl = scrollAreaRef.current;
+    const prevScrollHeight = scrollEl?.scrollHeight ?? 0;
+    try {
+      const res = await api.get<{ data: Message[] }>(
+        `/api/conversations/${selectedConvId}/messages?before=${encodeURIComponent(firstAtRef.current)}&limit=100`,
+      );
+      if (res.data.length) {
+        firstAtRef.current = res.data[0].created_at;
+        setHasMore(res.data.length >= 100);
+        setMessages(prev => [...res.data, ...prev]);
+        // Restore scroll position after prepend
+        requestAnimationFrame(() => {
+          if (scrollEl) scrollEl.scrollTop = scrollEl.scrollHeight - prevScrollHeight;
+        });
+      } else {
+        setHasMore(false);
+      }
+    } catch {/* silent */} finally { setLoadingMore(false); }
+  }, [selectedConvId, loadingMore]);
 
   useEffect(() => () => stopPolling(), [stopPolling]);
   useEffect(() => { if (isLoggedIn) loadConversations(); }, [isLoggedIn, loadConversations]);
@@ -390,7 +422,7 @@ export default function Messages() {
                 </div>
 
                 {/* Messages */}
-                <div style={{ flex: 1, overflowY: 'auto', padding: '20px 20px 8px' }}>
+                <div ref={scrollAreaRef} style={{ flex: 1, overflowY: 'auto', padding: '20px 20px 8px' }}>
                   {loadingMsgs ? (
                     <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 60 }}>
                       <Loader2 className="animate-spin" style={{ width: 28, height: 28, color: '#9ca3af' }} />
@@ -402,7 +434,23 @@ export default function Messages() {
                       <p style={{ fontSize: 13, color: '#6b7280' }}>Send a message to start chatting!</p>
                     </div>
                   ) : (
-                    (() => {
+                    <>
+                      {/* Load More button — messages persist for at least 3 months */}
+                      {hasMore && (
+                        <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 16 }}>
+                          <button
+                            onClick={() => void loadMoreMessages()}
+                            disabled={loadingMore}
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 16px', background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 20, cursor: loadingMore ? 'default' : 'pointer', fontSize: 12, color: '#6b7280', fontWeight: 600 }}
+                          >
+                            {loadingMore
+                              ? <Loader2 className="animate-spin" style={{ width: 13, height: 13 }} />
+                              : <ArrowLeft style={{ width: 13, height: 13, transform: 'rotate(90deg)' }} />}
+                            {loadingMore ? 'Loading…' : 'Load older messages'}
+                          </button>
+                        </div>
+                      )}
+                    {(() => {
                       // Group by date
                       const groups: { label: string; msgs: Message[] }[] = [];
                       for (const m of messages) {
@@ -484,7 +532,8 @@ export default function Messages() {
                           })}
                         </div>
                       ));
-                    })()
+                    })()}
+                    </>
                   )}
                   <div ref={messagesEndRef} />
                 </div>
