@@ -315,7 +315,7 @@ export default function AdPayment() {
                 </p>
                 <p className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-emerald-600" />
-                  <span>Phone: +94 11 234 5678</span>
+                  <span>Phone: +94 74 233 0023</span>
                 </p>
                 <p className="text-xs text-gray-400 mt-2">
                   Support available Monday–Friday, 9 AM – 6 PM

@@ -207,7 +207,7 @@ export default function Support() {
 
             <div>
               <h3 className="text-xl font-bold text-foreground mb-3">9. Contact Information</h3>
-              <p>For any questions about these Terms of Service, please contact us at legal@slbooking.lk or +94 11 234 5678.</p>
+              <p>For any questions about these Terms of Service, please contact us at legal@slbooking.lk or +94 74 233 0023.</p>
             </div>
           </div>
         </section>

@@ -8,7 +8,7 @@ import { Footer } from '../components/Footer';
 import {
   Tag, PenLine, BookOpen, Loader2, Play, ImageIcon,
   Sparkles, Users, X, ChevronLeft, ChevronRight,
-  ThumbsUp, ThumbsDown, Search, Trash2, AlertTriangle,
+  ThumbsUp, ThumbsDown, Search, Trash2, AlertTriangle, Heart,
 } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'sonner';
@@ -153,7 +153,7 @@ function VoteButtons({
   );
 }
 
-/* ─── Story Reader Modal ─────────────────────────────────────────────────── */
+/* ─── Story Reader Modal — Instagram-style ───────────────────────────────── */
 function BlogModal({
   story, onClose, userVote, onVote, votingId, canDelete, onDelete,
 }: {
@@ -165,233 +165,304 @@ function BlogModal({
   canDelete: boolean;
   onDelete: () => void;
 }) {
-  const [activeMedia, setActiveMedia]       = useState(0);
-  const [scrollPct, setScrollPct]           = useState(0);
-  const [deleteConfirm, setDeleteConfirm]   = useState(false);
-  const contentRef = useRef<HTMLDivElement>(null);
-  const hasMedia   = story.media_urls.length > 0;
-  const gradient   = CAT_GRADIENTS[story.category] ?? 'linear-gradient(135deg, #10b981, #3b82f6)';
-  const isVoting   = votingId === story.id;
+  const [activeMedia, setActiveMedia] = useState(0);
+  const [scrollPct, setScrollPct]     = useState(0);
+  const [deleteConfirm, setDeleteConfirm] = useState(false);
+  const [imgFading, setImgFading]     = useState(false);
+  const [heartAnim, setHeartAnim]     = useState(false);
+  const contentRef  = useRef<HTMLDivElement>(null);
+  const activeRef   = useRef(0);
+
+  const hasMedia = story.media_urls.length > 0;
+  const gradient = CAT_GRADIENTS[story.category] ?? 'linear-gradient(135deg,#10b981,#3b82f6)';
+  const isVoting = votingId === story.id;
+  const cur      = story.media_urls[activeMedia];
+
+  const changeMedia = useCallback((idx: number) => {
+    if (idx < 0 || idx >= story.media_urls.length || idx === activeRef.current) return;
+    setImgFading(true);
+    setTimeout(() => { setActiveMedia(idx); activeRef.current = idx; setImgFading(false); }, 180);
+  }, [story.media_urls.length]);
 
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      if (e.key === 'ArrowLeft')  changeMedia(activeRef.current - 1);
+      if (e.key === 'ArrowRight') changeMedia(activeRef.current + 1);
+    };
     window.addEventListener('keydown', onKey);
     return () => { document.body.style.overflow = prev; window.removeEventListener('keydown', onKey); };
-  }, [onClose]);
+  }, [onClose, changeMedia]);
+
+  const handleDoubleClick = () => {
+    setHeartAnim(true);
+    onVote('up');
+    setTimeout(() => setHeartAnim(false), 900);
+  };
 
   const onScroll = () => {
     const el = contentRef.current;
     if (!el) return;
-    setScrollPct(Math.min(100, Math.max(0, el.scrollTop / (el.scrollHeight - el.clientHeight) * 100)));
+    setScrollPct(Math.min(100, (el.scrollTop / (el.scrollHeight - el.clientHeight)) * 100));
   };
-
-  const goMedia = (dir: number) =>
-    setActiveMedia(i => Math.min(Math.max(0, i + dir), story.media_urls.length - 1));
-
-  const jumpToMedia = (idx: number) => {
-    setActiveMedia(idx);
-    contentRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const cur = story.media_urls[activeMedia];
 
   return (
     <div
-      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.78)', backdropFilter: 'blur(12px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', animation: 'bm-backdrop 0.25s ease forwards' }}
+      style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,0.86)', backdropFilter: 'blur(16px)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '12px', animation: 'bm-fade 0.22s ease forwards' }}
       onClick={e => { if (e.target === e.currentTarget) onClose(); }}
     >
       <style>{`
-        @keyframes bm-backdrop { from{opacity:0} to{opacity:1} }
-        @keyframes bm-rise { from{opacity:0;transform:translateY(48px) scale(0.95)} to{opacity:1;transform:translateY(0) scale(1)} }
-        .bm-scroll::-webkit-scrollbar{width:5px}
+        @keyframes bm-fade  { from{opacity:0} to{opacity:1} }
+        @keyframes bm-rise  { from{opacity:0;transform:translateY(28px) scale(0.97)} to{opacity:1;transform:none} }
+        @keyframes bm-heart { 0%{opacity:0;transform:translate(-50%,-50%) scale(0.2)} 25%{opacity:1;transform:translate(-50%,-50%) scale(1.5)} 60%{opacity:1;transform:translate(-50%,-50%) scale(1.1)} 100%{opacity:0;transform:translate(-50%,-50%) scale(1.4)} }
+        @keyframes bm-pulse { 0%,100%{transform:scale(1)} 50%{transform:scale(1.08)} }
+        .bm-scroll::-webkit-scrollbar{width:4px}
         .bm-scroll::-webkit-scrollbar-track{background:transparent}
         .bm-scroll::-webkit-scrollbar-thumb{background:#e5e7eb;border-radius:4px}
-        .bm-body p{margin:0 0 18px;line-height:1.82}
+        .bm-body p{margin:0 0 16px;line-height:1.82}
         .bm-body b,.bm-body strong{font-weight:700;color:#111827}
         .bm-body i,.bm-body em{font-style:italic;color:#374151}
-        .bm-body ul,.bm-body ol{margin:0 0 18px;padding-left:26px}
-        .bm-body li{margin-bottom:8px;line-height:1.7}
-        .bm-body h1,.bm-body h2,.bm-body h3{font-weight:700;color:#111827;margin:24px 0 10px}
-        .bm-close:hover{background:rgba(0,0,0,0.72)!important;transform:scale(1.1)}
-        .bm-arrow:hover{background:rgba(0,0,0,0.7)!important}
+        .bm-body ul,.bm-body ol{margin:0 0 16px;padding-left:24px}
+        .bm-body li{margin-bottom:6px;line-height:1.72}
+        .bm-body h1,.bm-body h2,.bm-body h3{font-weight:700;color:#111827;margin:22px 0 8px}
+        .bm-arrow{width:36px;height:36px;border-radius:50%;background:rgba(0,0,0,0.52);border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background 0.15s,transform 0.15s;backdrop-filter:blur(4px)}
+        .bm-arrow:hover{background:rgba(0,0,0,0.82)!important;transform:scale(1.12)!important}
+        .bm-thumb{flex-shrink:0;width:54px;height:54px;border-radius:8px;overflow:hidden;cursor:pointer;border:2.5px solid transparent;transition:all 0.16s;padding:0;background:none}
+        .bm-thumb:hover{transform:scale(1.08)}
+        .bm-close-btn{width:34px;height:34px;border-radius:50%;border:none;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:background 0.15s,transform 0.15s;flex-shrink:0}
+        .bm-close-btn:hover{transform:scale(1.12)}
+        @media (max-width:720px){
+          .bm-modal{flex-direction:column!important;height:95vh!important;width:98vw!important;}
+          .bm-media-panel{flex:0 0 46%!important;max-height:46%!important;}
+        }
       `}</style>
 
-      <div style={{ background: '#fff', borderRadius: 28, width: '100%', maxWidth: 800, maxHeight: '92vh', overflow: 'hidden', display: 'flex', flexDirection: 'column', boxShadow: '0 40px 120px rgba(0,0,0,0.5)', position: 'relative', animation: 'bm-rise 0.38s cubic-bezier(0.34,1.42,0.64,1) forwards' }}>
+      <div
+        className="bm-modal"
+        style={{ display: 'flex', borderRadius: 20, overflow: 'hidden', width: '94vw', maxWidth: 1080, height: '90vh', boxShadow: '0 48px 130px rgba(0,0,0,0.65)', animation: 'bm-rise 0.34s cubic-bezier(0.34,1.22,0.64,1) forwards' }}
+      >
 
-        {/* Reading progress */}
-        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, zIndex: 20, background: 'rgba(0,0,0,0.08)', borderRadius: '28px 28px 0 0', overflow: 'hidden' }}>
-          <div style={{ height: '100%', width: `${scrollPct}%`, background: gradient, transition: 'width 0.1s linear', borderRadius: 3 }} />
-        </div>
-
-        {/* Close */}
-        <button
-          className="bm-close"
-          onClick={onClose}
-          style={{ position: 'absolute', top: 14, right: 14, zIndex: 30, width: 40, height: 40, borderRadius: '50%', background: hasMedia ? 'rgba(0,0,0,0.48)' : 'rgba(0,0,0,0.07)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(6px)', transition: 'background 0.15s, transform 0.15s' }}
+        {/* ══ LEFT: Media panel ══════════════════════════════════════════════ */}
+        <div
+          className="bm-media-panel"
+          style={{ flex: '0 0 54%', background: '#07090f', position: 'relative', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
         >
-          <X style={{ width: 18, height: 18, color: hasMedia ? '#fff' : '#374151' }} />
-        </button>
+          {hasMedia ? (
+            <>
+              {/* Main viewer */}
+              <div
+                style={{ flex: 1, position: 'relative', overflow: 'hidden', cursor: 'pointer', minHeight: 0 }}
+                onDoubleClick={handleDoubleClick}
+              >
+                {cur.type === 'image' ? (
+                  <img
+                    key={cur.url}
+                    src={cur.url}
+                    alt=""
+                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block', opacity: imgFading ? 0 : 1, transition: 'opacity 0.18s ease' }}
+                  />
+                ) : (
+                  <video
+                    key={cur.url}
+                    src={cur.url}
+                    controls
+                    style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: imgFading ? 0 : 1, transition: 'opacity 0.18s ease' }}
+                  />
+                )}
 
-        {/* Hero */}
-        {hasMedia ? (
-          <div style={{ position: 'relative', height: 300, background: '#0f172a', flexShrink: 0, overflow: 'hidden' }}>
-            {cur.type === 'image' ? (
-              <img src={cur.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-            ) : (
-              <video src={cur.url} controls style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-            )}
-            <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 100, background: 'linear-gradient(to top, rgba(0,0,0,0.55), transparent)', pointerEvents: 'none' }} />
-            <div style={{ position: 'absolute', bottom: 16, left: 20, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.28)', borderRadius: 20, padding: '5px 14px' }}>
-              <Tag style={{ width: 11, height: 11, color: '#fff' }} />
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', letterSpacing: '0.05em' }}>{story.category}</span>
-            </div>
-            {story.media_urls.length > 1 && (
-              <>
+                {/* Gradient overlay (bottom) */}
+                <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: 120, background: 'linear-gradient(to top,rgba(0,0,0,0.62),transparent)', pointerEvents: 'none' }} />
+
+                {/* Heart burst on double-click */}
+                {heartAnim && (
+                  <div style={{ position: 'absolute', top: '50%', left: '50%', pointerEvents: 'none', zIndex: 20 }}>
+                    <Heart style={{ width: 86, height: 86, color: '#ef4444', fill: '#ef4444', filter: 'drop-shadow(0 0 18px rgba(239,68,68,0.7))', animation: 'bm-heart 0.9s ease forwards' }} />
+                  </div>
+                )}
+
+                {/* Image counter */}
+                {story.media_urls.length > 1 && (
+                  <div style={{ position: 'absolute', top: 14, right: 14, background: 'rgba(0,0,0,0.58)', backdropFilter: 'blur(6px)', borderRadius: 20, padding: '4px 13px', fontSize: 12, color: '#fff', fontWeight: 700, letterSpacing: '0.06em' }}>
+                    {activeMedia + 1} / {story.media_urls.length}
+                  </div>
+                )}
+
+                {/* Category badge */}
+                <div style={{ position: 'absolute', bottom: story.media_urls.length > 1 ? 82 : 16, left: 16, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.14)', backdropFilter: 'blur(10px)', border: '1px solid rgba(255,255,255,0.26)', borderRadius: 20, padding: '5px 14px' }}>
+                  <Tag style={{ width: 11, height: 11, color: '#fff' }} />
+                  <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', letterSpacing: '0.05em' }}>{story.category}</span>
+                </div>
+
+                {/* Double-tap hint */}
+                {story.media_urls.length > 0 && (
+                  <div style={{ position: 'absolute', bottom: story.media_urls.length > 1 ? 82 : 16, right: 14, fontSize: 10, color: 'rgba(255,255,255,0.44)', fontWeight: 500, letterSpacing: '0.04em' }}>
+                    double-tap to like ♥
+                  </div>
+                )}
+
+                {/* Arrow nav */}
                 {activeMedia > 0 && (
-                  <button className="bm-arrow" onClick={() => goMedia(-1)} style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, borderRadius: '50%', background: 'rgba(0,0,0,0.45)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)', transition: 'background 0.15s' }}>
+                  <button className="bm-arrow" onClick={() => changeMedia(activeMedia - 1)} style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)' }}>
                     <ChevronLeft style={{ width: 20, height: 20, color: '#fff' }} />
                   </button>
                 )}
                 {activeMedia < story.media_urls.length - 1 && (
-                  <button className="bm-arrow" onClick={() => goMedia(1)} style={{ position: 'absolute', right: 58, top: '50%', transform: 'translateY(-50%)', width: 36, height: 36, borderRadius: '50%', background: 'rgba(0,0,0,0.45)', border: 'none', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', backdropFilter: 'blur(4px)', transition: 'background 0.15s' }}>
+                  <button className="bm-arrow" onClick={() => changeMedia(activeMedia + 1)} style={{ position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)' }}>
                     <ChevronRight style={{ width: 20, height: 20, color: '#fff' }} />
                   </button>
                 )}
-                <div style={{ position: 'absolute', bottom: 16, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 6 }}>
-                  {story.media_urls.map((_, idx) => (
-                    <button key={idx} onClick={() => jumpToMedia(idx)} style={{ width: activeMedia === idx ? 22 : 7, height: 7, borderRadius: 4, background: activeMedia === idx ? '#fff' : 'rgba(255,255,255,0.45)', border: 'none', cursor: 'pointer', padding: 0, transition: 'width 0.22s, background 0.22s' }} />
+              </div>
+
+              {/* Thumbnail strip */}
+              {story.media_urls.length > 1 && (
+                <div style={{ height: 70, background: 'rgba(0,0,0,0.75)', display: 'flex', alignItems: 'center', gap: 7, padding: '0 14px', overflowX: 'auto', flexShrink: 0 }}>
+                  {story.media_urls.map((m, i) => (
+                    <button
+                      key={i}
+                      className="bm-thumb"
+                      onClick={() => changeMedia(i)}
+                      style={{ borderColor: i === activeMedia ? '#10b981' : 'rgba(255,255,255,0.18)', opacity: i === activeMedia ? 1 : 0.55 }}
+                    >
+                      {m.type === 'image' ? (
+                        <img src={m.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
+                      ) : (
+                        <div style={{ width: '100%', height: '100%', background: '#1a2035', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                          <Play style={{ width: 16, height: 16, color: '#fff' }} />
+                        </div>
+                      )}
+                    </button>
                   ))}
                 </div>
-              </>
-            )}
-          </div>
-        ) : (
-          <div style={{ height: 150, flexShrink: 0, background: gradient, position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ position: 'absolute', width: 260, height: 260, borderRadius: '50%', background: 'rgba(255,255,255,0.08)', top: -90, left: -60 }} />
-            <div style={{ position: 'absolute', width: 180, height: 180, borderRadius: '50%', background: 'rgba(255,255,255,0.06)', bottom: -100, right: 30 }} />
-            <div style={{ width: 56, height: 56, borderRadius: 18, background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(8px)', display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255,255,255,0.3)' }}>
-              <BookOpen style={{ width: 28, height: 28, color: '#fff' }} />
-            </div>
-            <div style={{ position: 'absolute', bottom: 14, left: 20, display: 'inline-flex', alignItems: 'center', gap: 6, background: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 20, padding: '5px 14px' }}>
-              <Tag style={{ width: 11, height: 11, color: '#fff' }} />
-              <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', letterSpacing: '0.05em' }}>{story.category}</span>
-            </div>
-          </div>
-        )}
-
-        {/* Scrollable content */}
-        <div ref={contentRef} className="bm-scroll" onScroll={onScroll} style={{ flex: 1, overflowY: 'auto', padding: '28px 40px 8px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 14, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 12, color: '#9ca3af', fontWeight: 500, display: 'flex', alignItems: 'center', gap: 5 }}>
-              <BookOpen style={{ width: 12, height: 12 }} />{readingTime(story.description)}
-            </span>
-            <span style={{ color: '#e5e7eb', fontSize: 12 }}>·</span>
-            <span style={{ fontSize: 12, color: '#9ca3af' }}>{storyAge(story.created_at)}</span>
-          </div>
-
-          <h1 style={{ fontSize: 'clamp(22px, 4vw, 30px)', fontWeight: 800, color: '#0f172a', lineHeight: 1.22, marginBottom: 22, letterSpacing: '-0.02em' }}>
-            {story.title}
-          </h1>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '14px 18px', background: '#f8fafc', borderRadius: 16, marginBottom: 28, border: '1px solid #f1f5f9' }}>
-            <AuthorAvatar name={story.author_name} url={story.author_avatar} px={44} />
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <p style={{ fontSize: 15, fontWeight: 700, color: '#111827', margin: 0 }}>{story.author_name}</p>
-              <p style={{ fontSize: 12, color: '#9ca3af', margin: '2px 0 0' }}>Community Member</p>
-            </div>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: gradient, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-              <PenLine style={{ width: 15, height: 15, color: '#fff' }} />
-            </div>
-          </div>
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 26 }}>
-            <div style={{ flex: 1, height: 1, background: '#f1f5f9' }} />
-            <div style={{ width: 7, height: 7, borderRadius: '50%', background: gradient }} />
-            <div style={{ flex: 1, height: 1, background: '#f1f5f9' }} />
-          </div>
-
-          <div
-            className="bm-body"
-            style={{ fontSize: 16, color: '#374151', lineHeight: 1.82, letterSpacing: '0.01em' }}
-            dangerouslySetInnerHTML={{ __html: story.description }}
-          />
-
-          {story.media_urls.length > 1 && (
-            <div style={{ marginTop: 32, paddingTop: 24, borderTop: '1.5px solid #f1f5f9' }}>
-              <p style={{ fontSize: 13, fontWeight: 600, color: '#6b7280', marginBottom: 12, display: 'flex', alignItems: 'center', gap: 7 }}>
-                <ImageIcon style={{ width: 13, height: 13 }} />{story.media_urls.length} media items
-              </p>
-              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                {story.media_urls.map((media, idx) => (
-                  <button key={idx} onClick={() => jumpToMedia(idx)} style={{ width: 80, height: 58, borderRadius: 10, overflow: 'hidden', cursor: 'pointer', border: '2.5px solid', transition: 'opacity 0.15s, transform 0.15s, border-color 0.15s', borderColor: activeMedia === idx ? '#10b981' : 'transparent', opacity: activeMedia === idx ? 1 : 0.62, padding: 0, background: 'none', flexShrink: 0 }}>
-                    {media.type === 'image' ? (
-                      <img src={media.url} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }} />
-                    ) : (
-                      <div style={{ width: '100%', height: '100%', background: '#1e293b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                        <Play style={{ width: 20, height: 20, color: '#fff' }} />
-                      </div>
-                    )}
-                  </button>
-                ))}
+              )}
+            </>
+          ) : (
+            /* No media — decorative gradient panel */
+            <div style={{ flex: 1, background: gradient, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', position: 'relative', overflow: 'hidden', gap: 20 }}>
+              <div style={{ position: 'absolute', width: 340, height: 340, borderRadius: '50%', background: 'rgba(255,255,255,0.07)', top: -110, left: -80 }} />
+              <div style={{ position: 'absolute', width: 240, height: 240, borderRadius: '50%', background: 'rgba(255,255,255,0.05)', bottom: -90, right: -50 }} />
+              <div style={{ position: 'absolute', width: 160, height: 160, borderRadius: '50%', background: 'rgba(255,255,255,0.04)', top: '35%', right: -50 }} />
+              <div style={{ width: 92, height: 92, background: 'rgba(255,255,255,0.18)', backdropFilter: 'blur(10px)', borderRadius: 28, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid rgba(255,255,255,0.3)' }}>
+                <BookOpen style={{ width: 46, height: 46, color: '#fff' }} />
+              </div>
+              <div style={{ display: 'inline-flex', alignItems: 'center', gap: 7, background: 'rgba(255,255,255,0.2)', backdropFilter: 'blur(8px)', border: '1px solid rgba(255,255,255,0.3)', borderRadius: 24, padding: '8px 20px' }}>
+                <Tag style={{ width: 13, height: 13, color: '#fff' }} />
+                <span style={{ fontSize: 14, fontWeight: 700, color: '#fff', letterSpacing: '0.06em' }}>{story.category}</span>
               </div>
             </div>
           )}
-
-          {/* Bottom spacer so footer doesn't cut content */}
-          <div style={{ height: 24 }} />
         </div>
 
-        {/* ── Sticky footer: votes + delete + close ── */}
-        <div style={{ padding: '12px 24px', borderTop: '1px solid #f1f5f9', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 12, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 12, color: '#9ca3af', fontWeight: 500 }}>Was this helpful?</span>
-            <VoteButtons story={story} userVote={userVote} onVote={onVote} voting={isVoting} size="lg" />
+        {/* ══ RIGHT: Content panel ══════════════════════════════════════════ */}
+        <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff', minWidth: 0, position: 'relative' }}>
+
+          {/* Reading progress bar */}
+          <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: 3, zIndex: 20, background: 'rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+            <div style={{ height: '100%', width: `${scrollPct}%`, background: gradient, transition: 'width 0.12s linear' }} />
           </div>
 
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            {/* Delete — two-step confirmation */}
-            {canDelete && (
-              deleteConfirm ? (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 14px', borderRadius: 12, background: '#fef2f2', border: '1.5px solid #fca5a5', animation: 'bm-rise 0.18s ease forwards' }}>
-                  <AlertTriangle style={{ width: 14, height: 14, color: '#ef4444', flexShrink: 0 }} />
-                  <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>Delete permanently?</span>
-                  <button
-                    onClick={onDelete}
-                    style={{ padding: '4px 12px', borderRadius: 8, background: '#ef4444', border: 'none', cursor: 'pointer', fontSize: 12, color: '#fff', fontWeight: 700, transition: 'background 0.15s' }}
-                    onMouseEnter={e => (e.currentTarget.style.background = '#dc2626')}
-                    onMouseLeave={e => (e.currentTarget.style.background = '#ef4444')}
-                  >
-                    Yes, delete
-                  </button>
-                  <button
-                    onClick={() => setDeleteConfirm(false)}
-                    style={{ padding: '4px 10px', borderRadius: 8, background: 'transparent', border: '1px solid #fca5a5', cursor: 'pointer', fontSize: 12, color: '#6b7280', fontWeight: 500 }}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              ) : (
-                <button
-                  onClick={() => setDeleteConfirm(true)}
-                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 16px', borderRadius: 12, border: '1.5px solid #fca5a5', background: '#fff', cursor: 'pointer', fontSize: 13, color: '#ef4444', fontWeight: 500, transition: 'all 0.15s' }}
-                  onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#fef2f2'; }}
-                  onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#fff'; }}
-                >
-                  <Trash2 style={{ width: 14, height: 14 }} /> Delete
-                </button>
-              )
-            )}
-
+          {/* ── Author header ── */}
+          <div style={{ padding: '18px 20px 14px', borderBottom: '1px solid #f1f5f9', display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+            <div style={{ position: 'relative' }}>
+              <AuthorAvatar name={story.author_name} url={story.author_avatar} px={46} />
+              {/* Story ring (Instagram-style) */}
+              <div style={{ position: 'absolute', inset: -3, borderRadius: '50%', background: gradient, zIndex: -1, opacity: 0.8 }} />
+            </div>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <p style={{ fontSize: 14, fontWeight: 700, color: '#111827', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{story.author_name}</p>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginTop: 2, flexWrap: 'wrap' }}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 700, color: '#059669', background: '#ecfdf5', padding: '2px 9px', borderRadius: 10 }}>
+                  <Tag style={{ width: 9, height: 9 }} />{story.category}
+                </span>
+                <span style={{ fontSize: 11, color: '#d1d5db' }}>·</span>
+                <span style={{ fontSize: 11, color: '#9ca3af', display: 'flex', alignItems: 'center', gap: 3 }}><BookOpen style={{ width: 10, height: 10 }} />{readingTime(story.description)}</span>
+                <span style={{ fontSize: 11, color: '#d1d5db' }}>·</span>
+                <span style={{ fontSize: 11, color: '#9ca3af' }}>{storyAge(story.created_at)}</span>
+              </div>
+            </div>
             <button
+              className="bm-close-btn"
               onClick={onClose}
-              style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '9px 20px', borderRadius: 12, border: '1.5px solid #e5e7eb', background: 'transparent', cursor: 'pointer', fontSize: 13, color: '#374151', fontWeight: 500, transition: 'background 0.15s' }}
-              onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
-              onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+              style={{ background: '#f1f5f9', color: '#374151' }}
+              onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#e5e7eb'; }}
+              onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#f1f5f9'; }}
             >
-              Close
+              <X style={{ width: 16, height: 16 }} />
             </button>
+          </div>
+
+          {/* ── Scrollable body ── */}
+          <div
+            ref={contentRef}
+            className="bm-scroll"
+            onScroll={onScroll}
+            style={{ flex: 1, overflowY: 'auto', padding: '24px 26px 12px', minHeight: 0 }}
+          >
+            <h1 style={{ fontSize: 'clamp(17px,2.4vw,24px)', fontWeight: 800, color: '#0f172a', lineHeight: 1.28, marginBottom: 18, letterSpacing: '-0.02em' }}>
+              {story.title}
+            </h1>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 22 }}>
+              <div style={{ flex: 1, height: 1, background: '#f1f5f9' }} />
+              <div style={{ width: 6, height: 6, borderRadius: '50%', background: gradient }} />
+              <div style={{ flex: 1, height: 1, background: '#f1f5f9' }} />
+            </div>
+
+            <div
+              className="bm-body"
+              style={{ fontSize: 15, color: '#374151', lineHeight: 1.82, letterSpacing: '0.01em' }}
+              dangerouslySetInnerHTML={{ __html: story.description }}
+            />
+
+            <div style={{ height: 12 }} />
+          </div>
+
+          {/* ── Sticky footer: votes + actions ── */}
+          <div style={{ padding: '12px 20px', borderTop: '1px solid #f1f5f9', background: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0, gap: 10, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span style={{ fontSize: 12, color: '#9ca3af', fontWeight: 500 }}>Helpful?</span>
+              <VoteButtons story={story} userVote={userVote} onVote={onVote} voting={isVoting} size="lg" />
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {canDelete && (
+                deleteConfirm ? (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '7px 12px', borderRadius: 12, background: '#fef2f2', border: '1.5px solid #fca5a5', animation: 'bm-rise 0.18s ease' }}>
+                    <AlertTriangle style={{ width: 13, height: 13, color: '#ef4444', flexShrink: 0 }} />
+                    <span style={{ fontSize: 12, color: '#dc2626', fontWeight: 600 }}>Delete permanently?</span>
+                    <button
+                      onClick={onDelete}
+                      style={{ padding: '4px 12px', borderRadius: 8, background: '#ef4444', border: 'none', cursor: 'pointer', fontSize: 12, color: '#fff', fontWeight: 700, transition: 'background 0.15s' }}
+                      onMouseEnter={e => (e.currentTarget.style.background = '#dc2626')}
+                      onMouseLeave={e => (e.currentTarget.style.background = '#ef4444')}
+                    >Yes</button>
+                    <button
+                      onClick={() => setDeleteConfirm(false)}
+                      style={{ padding: '4px 10px', borderRadius: 8, background: 'transparent', border: '1px solid #fca5a5', cursor: 'pointer', fontSize: 12, color: '#6b7280', fontWeight: 500 }}
+                    >Cancel</button>
+                  </div>
+                ) : (
+                  <button
+                    onClick={() => setDeleteConfirm(true)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', borderRadius: 10, border: '1.5px solid #fca5a5', background: '#fff', cursor: 'pointer', fontSize: 12, color: '#ef4444', fontWeight: 600, transition: 'all 0.15s' }}
+                    onMouseEnter={e => { (e.currentTarget as HTMLButtonElement).style.background = '#fef2f2'; }}
+                    onMouseLeave={e => { (e.currentTarget as HTMLButtonElement).style.background = '#fff'; }}
+                  >
+                    <Trash2 style={{ width: 13, height: 13 }} />Delete
+                  </button>
+                )
+              )}
+
+              <button
+                onClick={onClose}
+                style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 18px', borderRadius: 10, border: '1.5px solid #e5e7eb', background: 'transparent', cursor: 'pointer', fontSize: 13, color: '#374151', fontWeight: 500, transition: 'background 0.15s' }}
+                onMouseEnter={e => (e.currentTarget.style.background = '#f9fafb')}
+                onMouseLeave={e => (e.currentTarget.style.background = 'transparent')}
+              >
+                Close
+              </button>
+            </div>
           </div>
         </div>
       </div>
