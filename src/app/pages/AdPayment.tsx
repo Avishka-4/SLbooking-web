@@ -314,7 +314,7 @@ export default function AdPayment() {
               <div className="space-y-2 text-sm text-gray-600">
                 <p className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-emerald-600" />
-                  <span>Email: payments@slbooking.lk</span>
+                  <span>Email: slbooking.lk@gmail.com</span>
                 </p>
                 <p className="flex items-center gap-2">
                   <CreditCard className="h-4 w-4 text-emerald-600" />

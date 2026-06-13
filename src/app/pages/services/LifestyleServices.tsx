@@ -10,26 +10,45 @@ import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 
-const allServices: any[] = [];
-
+function mapListing(item: any) {
+  const price = item.price != null
+    ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+    : 'Price on request';
+  return {
+    ...item,
+    image: item.images?.[0] ?? '',
+    location: item.address ?? item.district ?? '',
+    price,
+    rating: Number(item.avg_rating ?? 0),
+    reviews: Number(item.review_count ?? 0),
+  };
+}
 
 export default function LifestyleServices() {
+  const [allServices, setAllServices] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<LifestyleFilters>({
     category: '',
     district: '',
   });
-  const [selectedListing, setSelectedListing] = useState<typeof allServices[0] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    api.get<{ data: any[] }>('/api/listings?category=lifestyle&status=active&limit=50')
+      .then((res) => setAllServices((res.data ?? []).map(mapListing)))
+      .catch(() => setAllServices([]));
+  }, []);
 
   useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
   const filtered = allServices.filter((s) => {
-    if (search && !s.title.toLowerCase().includes(search.toLowerCase()) && !s.location.toLowerCase().includes(search.toLowerCase())) {
+    if (search && !s.title.toLowerCase().includes(search.toLowerCase()) && !(s.location || '').toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
     if (filters.category && s.category !== filters.category) {

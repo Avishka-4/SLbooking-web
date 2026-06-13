@@ -8,29 +8,49 @@ import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 
-const allVehicles: any[] = [];
-
+function mapListing(item: any) {
+  const price = item.price != null
+    ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+    : 'Price on request';
+  return {
+    ...item,
+    image: item.images?.[0] ?? '',
+    location: item.address ?? item.district ?? '',
+    price,
+    rating: Number(item.avg_rating ?? 0),
+    reviews: Number(item.review_count ?? 0),
+    type: item.vehicle_type ?? item.category ?? '',
+  };
+}
 
 export default function Vehicles() {
+  const [allVehicles, setAllVehicles] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<VehiclesFilters>({
     type: '',
     district: '',
   });
-  const [selectedListing, setSelectedListing] = useState<typeof allVehicles[0] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    api.get<{ data: any[] }>('/api/listings?category=vehicle&status=active&limit=50')
+      .then((res) => setAllVehicles((res.data ?? []).map(mapListing)))
+      .catch(() => setAllVehicles([]));
+  }, []);
 
   useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
   const filtered = allVehicles.filter((v) => {
     // Search filter
-    if (search && !v.title.toLowerCase().includes(search.toLowerCase()) && !v.location.toLowerCase().includes(search.toLowerCase())) {
+    if (search && !v.title.toLowerCase().includes(search.toLowerCase()) && !(v.location || '').toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
 

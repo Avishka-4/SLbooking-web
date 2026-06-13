@@ -10,27 +10,46 @@ import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 
-const allTutors: any[] = [];
-
+function mapListing(item: any) {
+  const price = item.price != null
+    ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+    : 'Price on request';
+  return {
+    ...item,
+    image: item.images?.[0] ?? '',
+    location: item.address ?? item.district ?? '',
+    price,
+    rating: Number(item.avg_rating ?? 0),
+    reviews: Number(item.review_count ?? 0),
+  };
+}
 
 export default function Tutoring() {
+  const [allTutors, setAllTutors] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<TutoringFilters>({
     level: '',
     subject: '',
     medium: '',
   });
-  const [selectedListing, setSelectedListing] = useState<typeof allTutors[0] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    api.get<{ data: any[] }>('/api/listings?category=tutoring&status=active&limit=50')
+      .then((res) => setAllTutors((res.data ?? []).map(mapListing)))
+      .catch(() => setAllTutors([]));
+  }, []);
 
   useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
   const filtered = allTutors.filter((t) => {
-    if (search && !t.title.toLowerCase().includes(search.toLowerCase()) && !t.location.toLowerCase().includes(search.toLowerCase())) {
+    if (search && !t.title.toLowerCase().includes(search.toLowerCase()) && !(t.location || '').toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
     if (filters.level && t.level !== filters.level) {

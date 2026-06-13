@@ -8,15 +8,32 @@ import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 
-const allLands: any[] = [];
-
+function mapListing(item: any) {
+  const price = item.price != null
+    ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+    : 'Price on request';
+  return {
+    ...item,
+    image: item.images?.[0] ?? '',
+    location: item.address ?? item.district ?? '',
+    town: item.address ?? '',
+    price,
+    priceValue: Number(item.price ?? 0),
+    rating: Number(item.avg_rating ?? 0),
+    reviews: Number(item.review_count ?? 0),
+    area: item.area_perches ?? 0,
+    areaUnit: 'perches',
+  };
+}
 
 export default function Lands() {
+  const [allLands, setAllLands] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<LandsFilters>({
     district: '',
@@ -27,15 +44,21 @@ export default function Lands() {
     maxArea: 100,
     areaUnit: 'perches',
   });
-  const [selectedListing, setSelectedListing] = useState<typeof allLands[0] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    api.get<{ data: any[] }>('/api/listings?category=land&status=active&limit=50')
+      .then((res) => setAllLands((res.data ?? []).map(mapListing)))
+      .catch(() => setAllLands([]));
+  }, []);
 
   useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
   const filtered = allLands.filter((l) => {
     // Search filter
-    if (search && !l.title.toLowerCase().includes(search.toLowerCase()) && !l.location.toLowerCase().includes(search.toLowerCase())) {
+    if (search && !l.title.toLowerCase().includes(search.toLowerCase()) && !(l.location || '').toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
 
@@ -45,7 +68,7 @@ export default function Lands() {
     }
 
     // Town filter
-    if (filters.town && !l.town.toLowerCase().includes(filters.town.toLowerCase())) {
+    if (filters.town && !(l.town || '').toLowerCase().includes(filters.town.toLowerCase())) {
       return false;
     }
 

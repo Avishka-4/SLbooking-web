@@ -17,7 +17,7 @@ jobs:
       NEXT_PUBLIC_DEV_MOCK: 'false'
       NEXT_PUBLIC_API_URL: 'http://localhost:3000'
       NEXT_PUBLIC_APP_URL: 'http://localhost:3000'
-      NEXT_PUBLIC_SUPPORT_EMAIL: 'support@slbooking.lk'
+      NEXT_PUBLIC_SUPPORT_EMAIL: 'slbooking.lk@gmail.com'
       NEXT_PUBLIC_SUPPORT_PHONE: '+94742330023'
       NEXT_PUBLIC_SUPPORT_ADDRESS: 'Colombo, Sri Lanka'
       NEXT_PUBLIC_SOCIAL_FACEBOOK: 'https://facebook.com'

@@ -10,13 +10,30 @@ import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 
-const allRentals: any[] = [];
-
+function mapListing(item: any) {
+  const price = item.price != null
+    ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+    : 'Price on request';
+  return {
+    ...item,
+    image: item.images?.[0] ?? '',
+    location: item.address ?? item.district ?? '',
+    town: item.address ?? '',
+    price,
+    pricePerNight: Number(item.price ?? 0),
+    rating: Number(item.avg_rating ?? 0),
+    reviews: Number(item.review_count ?? 0),
+    blockedDates: item.blocked_dates ?? [],
+    maxGuests: item.max_guests ?? 0,
+  };
+}
 
 export default function Rentals() {
+  const [allRentals, setAllRentals] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<RentalsFilters>({
     location: '',
@@ -28,9 +45,15 @@ export default function Rentals() {
     checkIn: '',
     checkOut: '',
   });
-  const [selectedListing, setSelectedListing] = useState<typeof allRentals[0] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    api.get<{ data: any[] }>('/api/listings?category=rental&status=active&limit=50')
+      .then((res) => setAllRentals((res.data ?? []).map(mapListing)))
+      .catch(() => setAllRentals([]));
+  }, []);
 
   useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
@@ -48,8 +71,8 @@ export default function Rentals() {
 
     if (
       filters.location &&
-      !r.town.toLowerCase().includes(filters.location.toLowerCase()) &&
-      !r.location.toLowerCase().includes(filters.location.toLowerCase())
+      !(r.town || '').toLowerCase().includes(filters.location.toLowerCase()) &&
+      !(r.location || '').toLowerCase().includes(filters.location.toLowerCase())
     ) {
       return false;
     }
@@ -58,7 +81,7 @@ export default function Rentals() {
       return false;
     }
 
-    if (totalFilterGuests > 0 && r.maxGuests < totalFilterGuests) {
+    if (totalFilterGuests > 0 && r.maxGuests && r.maxGuests < totalFilterGuests) {
       return false;
     }
 

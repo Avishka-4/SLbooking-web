@@ -8,15 +8,33 @@ import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
+import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 
-const allBusinesses: any[] = [];
-
+function mapListing(item: any) {
+  const price = item.price != null
+    ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
+    : 'Price on request';
+  return {
+    ...item,
+    image: item.images?.[0] ?? '',
+    location: item.address ?? item.district ?? '',
+    town: item.address ?? '',
+    price,
+    pricePerPlate: Number(item.price ?? 0),
+    rating: Number(item.avg_rating ?? 0),
+    reviews: Number(item.review_count ?? 0),
+    type: item.business_type ?? item.category ?? '',
+    amenities: item.amenities ?? [],
+    capacity: item.capacity ?? 0,
+  };
+}
 
 export default function Businesses() {
+  const [allBusinesses, setAllBusinesses] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<BusinessesFilters>({
     type: '',
@@ -29,15 +47,21 @@ export default function Businesses() {
     amenities: [],
     cuisine: '',
   });
-  const [selectedListing, setSelectedListing] = useState<typeof allBusinesses[0] | null>(null);
+  const [selectedListing, setSelectedListing] = useState<any | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => {
+    api.get<{ data: any[] }>('/api/listings?category=business&status=active&limit=50')
+      .then((res) => setAllBusinesses((res.data ?? []).map(mapListing)))
+      .catch(() => setAllBusinesses([]));
+  }, []);
 
   useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
   const filtered = allBusinesses.filter((b) => {
     // Search filter
-    if (search && !b.title.toLowerCase().includes(search.toLowerCase()) && !b.location.toLowerCase().includes(search.toLowerCase())) {
+    if (search && !b.title.toLowerCase().includes(search.toLowerCase()) && !(b.location || '').toLowerCase().includes(search.toLowerCase())) {
       return false;
     }
 
@@ -52,7 +76,7 @@ export default function Businesses() {
     }
 
     // Town filter
-    if (filters.town && !b.town.toLowerCase().includes(filters.town.toLowerCase())) {
+    if (filters.town && !(b.town || '').toLowerCase().includes(filters.town.toLowerCase())) {
       return false;
     }
 
@@ -67,7 +91,7 @@ export default function Businesses() {
     }
 
     // Amenities filter
-    if (filters.amenities.length > 0 && !filters.amenities.every((a) => b.amenities.includes(a))) {
+    if (filters.amenities.length > 0 && !filters.amenities.every((a) => (b.amenities || []).includes(a))) {
       return false;
     }
 

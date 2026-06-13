@@ -69,7 +69,7 @@ AWS_S3_BUCKET=slbooking-uploads
 
 JWT_SECRET=replace_with_32_plus_char_random_string
 
-ADMIN_EMAIL=admin@slbooking.com
+ADMIN_EMAIL=slbooking.lk@gmail.com
 ADMIN_PASSWORD=change-me
 ```
 

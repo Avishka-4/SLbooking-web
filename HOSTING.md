@@ -136,7 +136,7 @@ JWT_REFRESH_SECRET=another_long_random_string
 NEXT_PUBLIC_APP_URL=https://slbooking.lk
 NEXT_PUBLIC_API_URL=https://slbooking.lk
 NEXT_PUBLIC_DEV_MOCK=false
-NEXT_PUBLIC_SUPPORT_EMAIL=support@slbooking.lk
+NEXT_PUBLIC_SUPPORT_EMAIL=slbooking.lk@gmail.com
 NEXT_PUBLIC_SUPPORT_PHONE=+94XXXXXXXXX
 NEXT_PUBLIC_SUPPORT_ADDRESS=Colombo, Sri Lanka
 NEXT_PUBLIC_SOCIAL_FACEBOOK=https://facebook.com/slbooking
@@ -147,7 +147,7 @@ NEXT_PUBLIC_SOCIAL_TWITTER=https://twitter.com/slbooking
 ### Email (SES)
 ```
 SES_REGION=ap-south-1
-SES_FROM_EMAIL=noreply@slbooking.lk
+SES_FROM_EMAIL=slbooking.lk@gmail.com
 ```
 
 ---

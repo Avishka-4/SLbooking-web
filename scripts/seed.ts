@@ -14,7 +14,7 @@ const supabase = createClient(
 async function seed() {
   console.log('🌱 Seeding database…');
 
-  const adminEmail    = process.env.ADMIN_EMAIL    ?? 'admin@slbooking.com';
+  const adminEmail    = process.env.ADMIN_EMAIL    ?? 'slbooking.lk@gmail.com';
   const adminPassword = process.env.ADMIN_PASSWORD ?? 'admin123';
 
   // ── Admin user (bcrypt + JWT auth, no Supabase Auth) ─────────────────────
