@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { getAuth, unauthorized, forbidden } from '@/lib/auth';
+import { getAuth, getAdminAuth, unauthorized, forbidden } from '@/lib/auth';
 
 async function assertParticipant(convId: string, userId: string) {
   const { data } = await supabase
@@ -16,7 +16,8 @@ export async function GET(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const auth = await getAuth(request);
+  let auth = await getAuth(request);
+  if (!auth) auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
 
   const { id: convId } = await context.params;
@@ -77,7 +78,8 @@ export async function POST(
   request: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const auth = await getAuth(request);
+  let auth = await getAuth(request);
+  if (!auth) auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
 
   const { id: convId } = await context.params;

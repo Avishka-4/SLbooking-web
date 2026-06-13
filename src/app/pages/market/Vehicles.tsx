@@ -2,7 +2,7 @@
 
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
-import { ListingCard } from '../../components/ListingCard';
+import { FeedListingCard } from '../../components/FeedListingCard';
 import { VehiclesFilter, VehiclesFilters } from '../../components/VehiclesFilter';
 import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
@@ -96,7 +96,7 @@ export default function Vehicles() {
                 <p className="text-sm text-muted-foreground/60">Try adjusting your filters</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="flex flex-col gap-5">
                 {interleaveAds(filtered, mockAds).map((item, i) => {
                   if ('isAd' in item) {
                     return (
@@ -109,9 +109,10 @@ export default function Vehicles() {
                   }
                   const vehicle = item as typeof filtered[0];
                   return (
-                    <ListingCard
+                    <FeedListingCard
                       key={i}
                       {...vehicle}
+                      theme="blue"
                       onViewDetails={() => handleViewDetails(vehicle)}
                       style={{ animationDelay: `${i * 0.04}s` }}
                     />

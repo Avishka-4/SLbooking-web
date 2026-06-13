@@ -234,6 +234,236 @@ export async function sendPasswordResetEmail(to: string, resetToken: string): Pr
   });
 }
 
+// ─── Payment Approved ─────────────────────────────────────────────────────────
+
+export async function sendPaymentApprovedEmail(
+  to: string,
+  name: string,
+  details: { ref: string; amount: number; listing: string | null; packageName: string | null; date: string },
+): Promise<void> {
+  const firstName = name.split(' ')[0];
+  const subject = `${APP_NAME} · Your payment has been approved ✓`;
+
+  const body = `
+    <h2 style="margin:0 0 6px;color:#111827;font-size:23px;font-weight:800;">Payment Approved! 🎉</h2>
+    <p style="margin:0 0 24px;color:#6b7280;font-size:15px;line-height:1.65;">
+      Hi ${firstName}, your payment has been verified and your listing is now <strong style="color:#059669;">live</strong> on ${APP_NAME}.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f9fafb;border-radius:14px;border:1px solid #e5e7eb;margin:0 0 24px;">
+      <tr><td style="padding:20px 24px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="padding-bottom:10px;border-bottom:1px solid #e5e7eb;">
+              <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Payment Reference</p>
+              <p style="margin:4px 0 0;color:#111827;font-size:15px;font-weight:700;font-family:'Courier New',monospace;">${details.ref}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #e5e7eb;">
+              <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Amount Paid</p>
+              <p style="margin:4px 0 0;color:#059669;font-size:18px;font-weight:800;">Rs ${details.amount.toLocaleString()}</p>
+            </td>
+          </tr>
+          ${details.listing ? `<tr><td style="padding:10px 0;border-bottom:1px solid #e5e7eb;">
+            <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Listing</p>
+            <p style="margin:4px 0 0;color:#111827;font-size:14px;font-weight:600;">${details.listing}</p>
+          </td></tr>` : ''}
+          <tr>
+            <td style="padding:10px 0 0;">
+              <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Date</p>
+              <p style="margin:4px 0 0;color:#374151;font-size:13px;">${details.date}</p>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+
+    ${infoBox(`<strong>&#127968; Your listing is now live!</strong><br/>
+      It will appear in search results and category pages for all users on ${APP_NAME}.
+      Log in to view and manage your active listing.`, 'green')}
+
+    ${ctaButton('&#128270; View My Listing', `${APP_URL}/profile`)}
+
+    ${divider()}
+
+    <p style="margin:0;color:#9ca3af;font-size:13px;line-height:1.65;">
+      Keep this email as your payment receipt. For any questions,
+      <a href="${APP_URL}/support" style="color:#10b981;text-decoration:none;font-weight:600;">contact our support team</a>.
+    </p>
+  `;
+
+  await getTransport().sendMail({
+    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    to,
+    subject,
+    html: baseTemplate('&#10003;', body, `Your payment of Rs ${details.amount.toLocaleString()} has been approved and your listing is now live.`),
+  });
+}
+
+// ─── Payment Rejected ─────────────────────────────────────────────────────────
+
+export async function sendPaymentRejectedEmail(
+  to: string,
+  name: string,
+  details: { ref: string; amount: number; listing: string | null; packageName: string | null; date: string; reason?: string },
+): Promise<void> {
+  const firstName = name.split(' ')[0];
+  const subject = `${APP_NAME} · Payment verification failed`;
+
+  const body = `
+    <h2 style="margin:0 0 6px;color:#111827;font-size:23px;font-weight:800;">Payment Could Not Be Verified</h2>
+    <p style="margin:0 0 24px;color:#6b7280;font-size:15px;line-height:1.65;">
+      Hi ${firstName}, unfortunately we were unable to verify your recent payment on ${APP_NAME}.
+      Your listing has not been activated.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#fef2f2;border-radius:14px;border:1px solid #fecaca;margin:0 0 24px;">
+      <tr><td style="padding:20px 24px;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="padding-bottom:10px;border-bottom:1px solid #fecaca;">
+              <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Payment Reference</p>
+              <p style="margin:4px 0 0;color:#111827;font-size:15px;font-weight:700;font-family:'Courier New',monospace;">${details.ref}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:10px 0;border-bottom:1px solid #fecaca;">
+              <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Amount</p>
+              <p style="margin:4px 0 0;color:#dc2626;font-size:18px;font-weight:800;">Rs ${details.amount.toLocaleString()}</p>
+            </td>
+          </tr>
+          ${details.listing ? `<tr><td style="padding:10px 0;border-bottom:1px solid #fecaca;">
+            <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Listing</p>
+            <p style="margin:4px 0 0;color:#111827;font-size:14px;font-weight:600;">${details.listing}</p>
+          </td></tr>` : ''}
+          ${details.reason ? `<tr><td style="padding:10px 0;border-bottom:1px solid #fecaca;">
+            <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Reason</p>
+            <p style="margin:4px 0 0;color:#374151;font-size:13px;">${details.reason}</p>
+          </td></tr>` : ''}
+          <tr>
+            <td style="padding:10px 0 0;">
+              <p style="margin:0;color:#9ca3af;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Date</p>
+              <p style="margin:4px 0 0;color:#374151;font-size:13px;">${details.date}</p>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+
+    ${infoBox(`<strong>&#128196; What should I do?</strong><br/>
+      Please ensure your bank transfer receipt is clear and matches the amount above.
+      You can upload a new receipt from your account dashboard and resubmit for verification.`, 'amber')}
+
+    ${ctaButton('&#128196; Resubmit Payment', `${APP_URL}/profile/payments`)}
+
+    ${divider()}
+
+    <p style="margin:0;color:#9ca3af;font-size:13px;line-height:1.65;">
+      If you believe this is an error, please
+      <a href="${APP_URL}/support" style="color:#10b981;text-decoration:none;font-weight:600;">contact our support team</a>
+      with your payment reference and we will resolve it promptly.
+    </p>
+  `;
+
+  await getTransport().sendMail({
+    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    to,
+    subject,
+    html: baseTemplate('&#10007;', body, `Your payment could not be verified. Please resubmit with a clear receipt.`),
+  });
+}
+
+// ─── Listing Expiry Reminder ──────────────────────────────────────────────────
+
+export async function sendListingExpiryReminderEmail(
+  to: string,
+  name: string,
+  details: { listingTitle: string; expiresAt: Date; hoursLeft: 72 | 48 | 24 },
+): Promise<void> {
+  const firstName = name.split(' ')[0];
+  const { listingTitle, expiresAt, hoursLeft } = details;
+
+  const urgencyMap = {
+    72: { emoji: '🕐', label: '3 days', color: '#d97706', bg: '#fffbeb', border: '#fde68a', textColor: '#92400e', icon: '⏳' },
+    48: { emoji: '⚠️', label: '2 days', color: '#ea580c', bg: '#fff7ed', border: '#fed7aa', textColor: '#9a3412', icon: '⚡' },
+    24: { emoji: '🔥', label: '24 hours', color: '#dc2626', bg: '#fef2f2', border: '#fecaca', textColor: '#991b1b', icon: '🚨' },
+  };
+  const u = urgencyMap[hoursLeft];
+
+  const renewUrl = `${APP_URL}/profile/manage-ads`;
+  const expiryFormatted = expiresAt.toLocaleString('en-US', {
+    weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
+    hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
+  });
+
+  const subject =
+    hoursLeft === 24
+      ? `🔥 FINAL NOTICE: "${listingTitle}" expires in 24 hours!`
+      : hoursLeft === 48
+      ? `⚠️ "${listingTitle}" expires in 2 days — renew now`
+      : `⏳ "${listingTitle}" expires in 3 days`;
+
+  const body = `
+    <h2 style="margin:0 0 6px;color:#111827;font-size:23px;font-weight:800;">
+      ${u.emoji} Your listing expires in ${u.label}!
+    </h2>
+    <p style="margin:0 0 24px;color:#6b7280;font-size:15px;line-height:1.65;">
+      Hi ${firstName}, your listing on <strong style="color:#059669;">${APP_NAME}</strong> is about to expire.
+      Renew it now to keep your listing visible to thousands of potential buyers and renters.
+    </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0"
+      style="background:${u.bg};border:2px solid ${u.border};border-radius:16px;margin:0 0 24px;">
+      <tr><td style="padding:20px 24px;">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;">
+          <span style="font-size:28px;">${u.icon}</span>
+          <div>
+            <p style="margin:0;color:${u.textColor};font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;">
+              Time Remaining
+            </p>
+            <p style="margin:2px 0 0;color:${u.color};font-size:26px;font-weight:900;line-height:1;">${u.label}</p>
+          </div>
+        </div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
+          <tr>
+            <td style="padding-bottom:8px;border-bottom:1px solid ${u.border};">
+              <p style="margin:0;color:#9ca3af;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Listing</p>
+              <p style="margin:3px 0 0;color:#111827;font-size:15px;font-weight:700;">${listingTitle}</p>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding-top:8px;">
+              <p style="margin:0;color:#9ca3af;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:0.06em;">Expires At</p>
+              <p style="margin:3px 0 0;color:#374151;font-size:13px;">${expiryFormatted}</p>
+            </td>
+          </tr>
+        </table>
+      </td></tr>
+    </table>
+
+    ${infoBox(`<strong>🔄 What happens when it expires?</strong><br/>
+      Your listing will be hidden from search results and no longer visible to buyers or renters.
+      Renew now to maintain your visibility and keep receiving enquiries.`, hoursLeft === 24 ? 'amber' : 'blue')}
+
+    ${ctaButton('🔄 Renew My Listing Now', renewUrl)}
+
+    ${divider()}
+
+    <p style="margin:0;color:#9ca3af;font-size:13px;line-height:1.65;">
+      Need help? <a href="${APP_URL}/support" style="color:#10b981;text-decoration:none;font-weight:600;">Contact our support team</a>
+      and we&rsquo;ll assist you with the renewal process.
+    </p>
+  `;
+
+  await getTransport().sendMail({
+    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    to,
+    subject,
+    html: baseTemplate(u.emoji, body, `Your listing "${listingTitle}" expires in ${u.label}. Renew now to stay visible.`),
+  });
+}
+
 // ─── Welcome ──────────────────────────────────────────────────────────────────
 
 export async function sendWelcomeEmail(to: string, name: string): Promise<void> {

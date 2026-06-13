@@ -17,10 +17,9 @@ export async function GET(request: NextRequest) {
         .from('payments')
         .select(`
           id, amount_lkr, status, payment_ref, slip_url, created_at,
-          profiles!payments_user_id_fkey(name, avatar_url),
-          users!payments_user_id_fkey(email),
-          listings(title, category),
-          ad_packages(name)
+          users!payments_user_id_fkey(email, profiles(name, avatar_url)),
+          listings!payments_listing_id_fkey(title, category),
+          ad_packages!payments_package_id_fkey(name)
         `)
         .order('created_at', { ascending: false })
         .limit(perType),
@@ -30,8 +29,7 @@ export async function GET(request: NextRequest) {
         .from('listings')
         .select(`
           id, title, category, status, created_at,
-          profiles!listings_user_id_fkey(name, avatar_url),
-          users!listings_user_id_fkey(email)
+          users!listings_user_id_fkey(email, profiles(name, avatar_url))
         `)
         .order('created_at', { ascending: false })
         .limit(perType),
@@ -51,9 +49,9 @@ export async function GET(request: NextRequest) {
       activities.push({
         id:             `payment-${row.id}`,
         type:           'payment',
-        user_name:      row.profiles?.name  ?? 'Unknown User',
-        user_email:     row.users?.email    ?? '',
-        user_avatar:    row.profiles?.avatar_url ?? null,
+        user_name:      row.users?.profiles?.name  ?? 'Unknown User',
+        user_email:     row.users?.email            ?? '',
+        user_avatar:    row.users?.profiles?.avatar_url ?? null,
         description:    row.listings?.title
                           ? `Payment for "${row.listings.title}"`
                           : row.ad_packages?.name
@@ -74,9 +72,9 @@ export async function GET(request: NextRequest) {
       activities.push({
         id:          `listing-${row.id}`,
         type:        'listing',
-        user_name:   row.profiles?.name ?? 'Unknown User',
-        user_email:  row.users?.email   ?? '',
-        user_avatar: row.profiles?.avatar_url ?? null,
+        user_name:   row.users?.profiles?.name ?? 'Unknown User',
+        user_email:  row.users?.email           ?? '',
+        user_avatar: row.users?.profiles?.avatar_url ?? null,
         description: `New ${row.category} listing: "${row.title}"`,
         created_at:  row.created_at,
         listing_id:  row.id,

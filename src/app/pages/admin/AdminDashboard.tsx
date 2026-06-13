@@ -1,8 +1,9 @@
 ﻿'use client'
 
+import React from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
-import { useState, useRef, useEffect, useCallback, type ReactNode } from 'react';
+import { useState, useRef, useEffect, useCallback, useMemo, type ReactNode } from 'react';
 import {
   Activity,
   ArrowLeft,
@@ -358,7 +359,7 @@ function OverviewSection({
   );
 }
 
-function ContactSection() {
+function ContactSection({ autoSearch, onAutoSearchDone }: { autoSearch?: string; onAutoSearchDone?: () => void }) {
   const { admin } = useAdmin();
 
   /* ── Types (identical to Messages.tsx) ── */
@@ -499,6 +500,14 @@ function ContactSection() {
       } catch { setPeopleResults([]); } finally { setPeopleLoading(false); }
     }, 300);
   };
+
+  useEffect(() => {
+    if (autoSearch) {
+      handleSearch(autoSearch);
+      onAutoSearchDone?.();
+    }
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoSearch]);
 
   const filteredConvs = searchQ.trim().length > 0
     ? conversations.filter(c =>
@@ -1223,6 +1232,380 @@ function MonitoringSection() {
   );
 }
 
+function CatIcon({ cat, cls }: { cat: string; cls?: string }) {
+  const map: Record<string, React.ComponentType<{ className?: string }>> = {
+    rental: Home, vehicle: Car, tutoring: GraduationCap,
+    lifestyle: Star, business: Briefcase, land: MapPin,
+  };
+  const Icon = map[cat] ?? Home;
+  return <Icon className={cls} />;
+}
+
+function ListingsSection({ onContactUser }: { onContactUser?: (name: string, email: string) => void }) {
+  type ListingRow = {
+    id: string; user_id: string; category: string; title: string; description: string | null;
+    price: number | null; price_unit: string | null; district: string; province: string;
+    address: string | null; status: string; is_featured: boolean; expires_at: string | null;
+    view_count: number; created_at: string; updated_at: string;
+    host_name: string | null; host_email: string | null; host_avatar: string | null;
+    host_phone: string | null; images: string[]; avg_rating: number; review_count: number;
+  };
+  type PaymentRow = {
+    id: string; listing_id: string | null; amount_lkr: number; payment_method: string | null;
+    payment_ref: string | null; status: string; slip_url: string | null; created_at: string;
+    user_name: string; user_email: string; package_name: string | null;
+    duration_days: number | null; is_featured: boolean | null;
+  };
+  type DisplayStatus = 'pending' | 'success' | 'failure' | 'active' | 'draft' | 'suspended' | 'expired';
+
+  const CATEGORIES = ['all', 'rental', 'vehicle', 'tutoring', 'lifestyle', 'business', 'land'] as const;
+  type CategoryFilter = typeof CATEGORIES[number];
+  const STATUSES = ['all', 'pending', 'success', 'failure', 'active', 'draft', 'suspended', 'expired'] as const;
+  type StatusFilter = typeof STATUSES[number];
+
+  type CombinedRow = ListingRow & { payment: PaymentRow | null; displayStatus: DisplayStatus };
+
+  const SS: Record<string, { label: string; color: string; bg: string; border: string }> = {
+    pending:   { label: 'Pending',   color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+    success:   { label: 'Success',   color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+    failure:   { label: 'Failure',   color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+    active:    { label: 'Active',    color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+    draft:     { label: 'Draft',     color: '#6b7280', bg: '#f3f4f6', border: '#e5e7eb' },
+    suspended: { label: 'Suspended', color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+    expired:   { label: 'Expired',   color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+  };
+
+  const [listings, setListings]           = useState<ListingRow[]>([]);
+  const [payments, setPayments]           = useState<PaymentRow[]>([]);
+  const [category, setCategory]           = useState<CategoryFilter>('all');
+  const [statusFilter, setStatusFilter]   = useState<StatusFilter>('all');
+  const [search, setSearch]               = useState('');
+  const [loading, setLoading]             = useState(true);
+  const [actionLoading, setActionLoading] = useState<string | null>(null);
+  const [lightbox, setLightbox]           = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [listRes, payRes] = await Promise.all([
+        api.get<{ data: ListingRow[] }>('/api/admin/listings?limit=200'),
+        api.get<{ data: PaymentRow[] }>('/api/admin/payments?status=all&limit=200'),
+      ]);
+      setListings(listRes.data ?? []);
+      setPayments(payRes.data ?? []);
+    } catch {/* silent */} finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const payMap = useMemo(() => {
+    const m = new Map<string, PaymentRow>();
+    const sorted = [...payments].sort((a, b) => a.created_at.localeCompare(b.created_at));
+    for (const p of sorted) { if (p.listing_id) m.set(p.listing_id, p); }
+    return m;
+  }, [payments]);
+
+  const pendingCount = useMemo(
+    () => [...payMap.values()].filter(p => p.status === 'pending_verification').length,
+    [payMap],
+  );
+
+  const combined = useMemo<CombinedRow[]>(() => listings.map(l => {
+    const pmt = payMap.get(l.id) ?? null;
+    let displayStatus: DisplayStatus;
+    if (pmt?.status === 'pending_verification') displayStatus = 'pending';
+    else if (pmt?.status === 'completed')        displayStatus = 'success';
+    else if (pmt?.status === 'failed')           displayStatus = 'failure';
+    else                                          displayStatus = l.status as DisplayStatus;
+    return { ...l, payment: pmt, displayStatus };
+  }), [listings, payMap]);
+
+  const filtered = useMemo(() => {
+    let rows = [...combined].sort((a, b) => b.created_at.localeCompare(a.created_at));
+    if (category !== 'all') rows = rows.filter(r => r.category === category);
+    if (statusFilter !== 'all') rows = rows.filter(r => r.displayStatus === statusFilter);
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      rows = rows.filter(r =>
+        r.title.toLowerCase().includes(q) ||
+        r.district.toLowerCase().includes(q) ||
+        (r.host_name ?? '').toLowerCase().includes(q) ||
+        (r.host_email ?? '').toLowerCase().includes(q),
+      );
+    }
+    return rows;
+  }, [combined, category, statusFilter, search]);
+
+  const handlePaymentAction = async (paymentId: string, action: 'verify' | 'reject') => {
+    setActionLoading(paymentId);
+    try {
+      await api.patch('/api/admin/payments', { id: paymentId, action });
+      toast.success(action === 'verify' ? 'Payment approved — user notified!' : 'Payment rejected — user notified.');
+      await load();
+    } catch { toast.error('Action failed. Please try again.'); }
+    finally { setActionLoading(null); }
+  };
+
+  const handleListingStatus = async (id: string, status: string) => {
+    setActionLoading(id);
+    try {
+      await api.patch('/api/admin/listings', { ids: [id], status });
+      toast.success(`Listing ${status === 'active' ? 'activated' : status === 'suspended' ? 'suspended' : 'updated'}`);
+      await load();
+    } catch { toast.error('Failed to update listing.'); }
+    finally { setActionLoading(null); }
+  };
+
+  const HDRS = ['Listing / Ad', 'Receipt', 'Status', 'Expiring', 'Contact'];
+  const COL  = '1fr 80px 185px 125px 70px';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Lightbox */}
+      {lightbox && (
+        <div
+          onClick={() => setLightbox(null)}
+          style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.9)', padding: 16 }}
+        >
+          <button
+            onClick={() => setLightbox(null)}
+            style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: 36, height: 36, cursor: 'pointer', color: '#fff', fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+          >✕</button>
+          <img src={lightbox} alt="Receipt" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }} />
+        </div>
+      )}
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h2 style={{ fontWeight: 700, fontSize: '1.5rem', color: '#0f172a', margin: 0 }}>All Listings</h2>
+          <p style={{ color: '#64748b', fontSize: 14, marginTop: 4 }}>Browse, filter and manage all listings</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {pendingCount > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12 }}>
+              <Bell style={{ width: 14, height: 14, color: '#d97706' }} />
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#b45309' }}>
+                {pendingCount} pending payment{pendingCount !== 1 ? 's' : ''} to verify
+              </span>
+            </div>
+          )}
+          <button
+            onClick={() => { void load(); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#ecfdf5', border: '1px solid #d1fae5', borderRadius: 12, fontSize: 13, fontWeight: 600, color: '#059669', cursor: 'pointer' }}
+          >
+            <Loader2 style={{ width: 13, height: 13, animation: loading ? 'spin 1s linear infinite' : 'none' }} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Category tabs */}
+      <div style={{ display: 'flex', gap: 8, overflowX: 'auto', paddingBottom: 2 }}>
+        {CATEGORIES.map(cat => {
+          const count = cat === 'all' ? combined.length : combined.filter(r => r.category === cat).length;
+          return (
+            <button
+              key={cat}
+              onClick={() => setCategory(cat)}
+              style={{
+                display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', flexShrink: 0,
+                borderRadius: 12, fontSize: 13, fontWeight: category === cat ? 700 : 500,
+                border: `1px solid ${category === cat ? '#10b981' : '#e5e7eb'}`,
+                background: category === cat ? '#10b981' : '#fff',
+                color: category === cat ? '#fff' : '#6b7280', cursor: 'pointer',
+              }}
+            >
+              {cat === 'all' ? <ListChecks style={{ width: 14, height: 14 }} /> : <CatIcon cat={cat} cls="h-3.5 w-3.5" />}
+              {cat === 'all' ? 'All' : cat.charAt(0).toUpperCase() + cat.slice(1)}
+              <span style={{ fontSize: 10, borderRadius: 20, padding: '1px 7px', fontWeight: 700, background: category === cat ? 'rgba(255,255,255,0.25)' : '#f0fdf4', color: category === cat ? '#fff' : '#059669' }}>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Filters bar */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 180 }}>
+          <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, color: '#9ca3af' }} />
+          <input
+            type="text"
+            placeholder="Search listings, host…"
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ width: '100%', paddingLeft: 30, paddingRight: 10, paddingTop: 8, paddingBottom: 8, background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
+          />
+        </div>
+        <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+          {STATUSES.map(s => (
+            <button
+              key={s}
+              onClick={() => setStatusFilter(s)}
+              style={{
+                fontSize: 11, padding: '5px 12px', borderRadius: 20, cursor: 'pointer', border: 'none',
+                background: statusFilter === s ? (SS[s]?.bg ?? '#f0fdf4') : '#f3f4f6',
+                color: statusFilter === s ? (SS[s]?.color ?? '#059669') : '#6b7280',
+                fontWeight: statusFilter === s ? 700 : 400,
+                outline: statusFilter === s ? `1.5px solid ${SS[s]?.border ?? '#d1fae5'}` : 'none',
+              }}
+            >
+              {s.charAt(0).toUpperCase() + s.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Table */}
+      <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', boxShadow: '0 2px 12px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
+        {/* Header row */}
+        <div style={{ display: 'grid', gridTemplateColumns: COL, padding: '12px 20px', background: '#f8fffe', borderBottom: '1px solid #d1fae5' }}>
+          {HDRS.map(h => (
+            <span key={h} style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{h}</span>
+          ))}
+        </div>
+
+        {loading ? (
+          <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
+            <Loader2 className="animate-spin" style={{ width: 28, height: 28, color: '#9ca3af' }} />
+          </div>
+        ) : filtered.length === 0 ? (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 0', color: '#9ca3af', gap: 8 }}>
+            <ListChecks style={{ width: 32, height: 32, opacity: 0.3 }} />
+            <p style={{ fontSize: 13 }}>No listings found</p>
+          </div>
+        ) : filtered.map((row, idx) => {
+          const st = SS[row.displayStatus] ?? SS.draft;
+          const isActing = actionLoading === row.id || actionLoading === (row.payment?.id ?? '__');
+          const thumb = Array.isArray(row.images) && row.images.length > 0 ? row.images[0] : null;
+          return (
+            <div
+              key={row.id}
+              style={{
+                display: 'grid', gridTemplateColumns: COL, padding: '14px 20px', alignItems: 'center',
+                borderBottom: idx < filtered.length - 1 ? '1px solid #f0fdf4' : 'none',
+                background: row.displayStatus === 'pending' ? '#fffdf5' : 'transparent',
+                opacity: isActing ? 0.6 : 1, transition: 'background 0.15s',
+              }}
+            >
+              {/* Listing / Ad */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                {thumb ? (
+                  <img src={thumb} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0, border: '1px solid #e5e7eb' }} />
+                ) : (
+                  <div style={{ width: 40, height: 40, borderRadius: 10, background: 'linear-gradient(135deg,#ecfdf5,#d1fae5)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#059669' }}>
+                    <CatIcon cat={row.category} cls="h-4 w-4" />
+                  </div>
+                )}
+                <div style={{ minWidth: 0 }}>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>
+                    {row.is_featured && <Star style={{ width: 10, height: 10, color: '#f59e0b', marginRight: 3 }} />}
+                    {row.title}
+                  </p>
+                  <p style={{ fontSize: 11, color: '#6b7280', margin: 0 }}>{row.district} · {row.host_name ?? 'Unknown'}</p>
+                  <p style={{ fontSize: 10, color: '#9ca3af', margin: 0 }}>{row.category}</p>
+                </div>
+              </div>
+
+              {/* Receipt */}
+              <div>
+                {row.payment?.slip_url ? (
+                  <button
+                    onClick={() => setLightbox(row.payment!.slip_url!)}
+                    title="View receipt"
+                    style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', borderRadius: 8, overflow: 'hidden' }}
+                  >
+                    <img src={row.payment.slip_url} alt="Receipt" style={{ width: 56, height: 44, objectFit: 'cover', borderRadius: 8, border: '1.5px solid #fde68a' }} />
+                  </button>
+                ) : (
+                  <span style={{ fontSize: 10, color: '#9ca3af', background: '#f3f4f6', padding: '3px 8px', borderRadius: 20 }}>None</span>
+                )}
+              </div>
+
+              {/* Status */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                <span style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, color: st.color, background: st.bg, border: `1px solid ${st.border}` }}>
+                  {st.label}
+                </span>
+                {row.displayStatus === 'pending' && row.payment && (
+                  <div style={{ display: 'flex', gap: 5 }}>
+                    <button
+                      onClick={() => void handlePaymentAction(row.payment!.id, 'verify')}
+                      disabled={!!actionLoading}
+                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
+                    >
+                      <CheckCircle style={{ width: 11, height: 11 }} /> Approve
+                    </button>
+                    <button
+                      onClick={() => void handlePaymentAction(row.payment!.id, 'reject')}
+                      disabled={!!actionLoading}
+                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: '#fff', background: '#ef4444', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
+                    >
+                      <XCircle style={{ width: 11, height: 11 }} /> Reject
+                    </button>
+                  </div>
+                )}
+                {(row.displayStatus === 'active' || row.displayStatus === 'success') && (
+                  <button
+                    onClick={() => void handleListingStatus(row.id, 'suspended')}
+                    disabled={!!actionLoading}
+                    style={{ alignSelf: 'flex-start', padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
+                  >
+                    Suspend
+                  </button>
+                )}
+                {(row.displayStatus === 'draft' || row.displayStatus === 'suspended' || row.displayStatus === 'failure') && (
+                  <button
+                    onClick={() => void handleListingStatus(row.id, 'active')}
+                    disabled={!!actionLoading}
+                    style={{ alignSelf: 'flex-start', padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 600, color: '#059669', background: '#ecfdf5', border: '1px solid #a7f3d0', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
+                  >
+                    Activate
+                  </button>
+                )}
+              </div>
+
+              {/* Expiring */}
+              <div>
+                {row.expires_at ? (
+                  <>
+                    <p style={{ fontSize: 12, fontWeight: 600, color: '#374151', margin: 0 }}>
+                      {new Date(row.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
+                    </p>
+                    <p style={{ fontSize: 10, margin: 0, color: (() => { const d = (new Date(row.expires_at).getTime() - Date.now()) / 86400000; return d < 0 ? '#dc2626' : d < 7 ? '#d97706' : '#9ca3af'; })() }}>
+                      {(() => { const d = Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 86400000); return d < 0 ? 'Expired' : `${d}d left`; })()}
+                    </p>
+                  </>
+                ) : (
+                  <span style={{ fontSize: 11, color: '#9ca3af' }}>—</span>
+                )}
+              </div>
+
+              {/* Contact */}
+              <div>
+                <button
+                  onClick={() => onContactUser?.(row.host_name ?? '', row.host_email ?? '')}
+                  title={`Message ${row.host_name ?? 'user'}`}
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe', cursor: 'pointer', color: '#3b82f6' }}
+                >
+                  <MessageSquare style={{ width: 16, height: 16 }} />
+                </button>
+              </div>
+            </div>
+          );
+        })}
+
+        {/* Footer */}
+        <div style={{ padding: '10px 20px', borderTop: '1px solid #f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+          <p style={{ fontSize: 12, color: '#9ca3af', margin: 0 }}>{filtered.length} listing{filtered.length !== 1 ? 's' : ''}</p>
+          {pendingCount > 0 && (
+            <p style={{ fontSize: 12, fontWeight: 600, color: '#b45309', margin: 0 }}>{pendingCount} pending verification</p>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function PaymentApprovalsSection() {
   type PaymentRow = {
     id: string;
@@ -1446,15 +1829,238 @@ function PaymentApprovalsSection() {
   );
 }
 
-// â”€â”€ Main Dashboard â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ── Expiring Listings Section ────────────────────────────────────────────────
 
-type Section = 'overview' | 'contact' | 'monitoring' | 'payments';
+type ExpiringListing = {
+  id: string;
+  title: string;
+  category: string;
+  district: string;
+  province: string;
+  status: string;
+  expires_at: string;
+  host_name: string | null;
+  host_phone: string | null;
+  host_email: string | null;
+  images: string[] | null;
+  is_featured: boolean;
+  view_count: number;
+  avg_rating: number;
+};
+
+function AdminExpiryCountdown({ expiresAt }: { expiresAt: string }) {
+  const [remaining, setRemaining] = useState<number>(() => Math.max(0, new Date(expiresAt).getTime() - Date.now()));
+
+  useEffect(() => {
+    const id = setInterval(() => setRemaining(Math.max(0, new Date(expiresAt).getTime() - Date.now())), 1000);
+    return () => clearInterval(id);
+  }, [expiresAt]);
+
+  const totalSec = Math.floor(remaining / 1000);
+  const days    = Math.floor(totalSec / 86400);
+  const hours   = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  const expired = remaining === 0;
+
+  const isUrgent  = !expired && days === 0;
+  const isWarning = !expired && days <= 3 && !isUrgent;
+
+  if (expired) return (
+    <span style={{ fontSize: 11, fontWeight: 700, color: '#6b7280', background: '#f3f4f6', padding: '3px 10px', borderRadius: 20 }}>Expired</span>
+  );
+
+  const color  = isUrgent ? '#dc2626' : isWarning ? '#d97706' : '#059669';
+  const bgCard = isUrgent ? '#fef2f2' : isWarning ? '#fffbeb' : '#ecfdf5';
+  const bdCard = isUrgent ? '#fecaca' : isWarning ? '#fde68a' : '#a7f3d0';
+
+  const unit = (v: number, u: string) => (
+    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+      <div style={{ width: 34, height: 34, background: bgCard, border: `1.5px solid ${bdCard}`, borderRadius: 10, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'monospace', fontWeight: 900, fontSize: 15, color, animation: isUrgent ? 'pulse 1s ease-in-out infinite' : 'none' }}>
+        {pad(v)}
+      </div>
+      <span style={{ fontSize: 9, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.08em', color: color + 'aa', marginTop: 2 }}>{u}</span>
+    </div>
+  );
+
+  return (
+    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 3 }}>
+      {unit(days, 'd')}
+      <span style={{ color, fontWeight: 900, fontSize: 14, marginTop: 8, lineHeight: 1 }}>:</span>
+      {unit(hours, 'h')}
+      <span style={{ color, fontWeight: 900, fontSize: 14, marginTop: 8, lineHeight: 1 }}>:</span>
+      {unit(minutes, 'm')}
+      <span style={{ color, fontWeight: 900, fontSize: 14, marginTop: 8, lineHeight: 1 }}>:</span>
+      {unit(seconds, 's')}
+    </div>
+  );
+}
+
+function ExpiringSection() {
+  const [listings, setListings] = useState<ExpiringListing[]>([]);
+  const [loading, setLoading]   = useState(true);
+  const [withinHours, setWithinHours] = useState(168); // 7 days default
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<{ data: ExpiringListing[] }>(`/api/admin/expiring?within_hours=${withinHours}`);
+      setListings(res.data ?? []);
+    } catch {
+      setListings([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [withinHours]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const urgencyBand = (expiresAt: string) => {
+    const ms = new Date(expiresAt).getTime() - Date.now();
+    const h  = ms / 3_600_000;
+    if (h <= 0)  return { label: 'Expired',  bg: '#f3f4f6', border: '#e5e7eb', dot: '#9ca3af', text: '#6b7280' };
+    if (h <= 24) return { label: '< 24 h',   bg: '#fef2f2', border: '#fca5a5', dot: '#ef4444', text: '#dc2626' };
+    if (h <= 48) return { label: '< 48 h',   bg: '#fff7ed', border: '#fdba74', dot: '#f97316', text: '#ea580c' };
+    if (h <= 72) return { label: '< 72 h',   bg: '#fffbeb', border: '#fde68a', dot: '#f59e0b', text: '#d97706' };
+    return              { label: '< 7 days', bg: '#ecfdf5', border: '#a7f3d0', dot: '#10b981', text: '#059669' };
+  };
+
+  const critical = listings.filter(l => (new Date(l.expires_at).getTime() - Date.now()) <= 24 * 3_600_000).length;
+  const warning  = listings.filter(l => { const h = (new Date(l.expires_at).getTime() - Date.now()) / 3_600_000; return h > 24 && h <= 72; }).length;
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h2 style={{ fontWeight: 800, fontSize: '1.5rem', color: '#0f172a', margin: 0 }}>Expiring Listings</h2>
+          <p style={{ color: '#64748b', fontSize: 13, marginTop: 4 }}>All active listings sorted by expiry — most urgent at the top</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+          <span style={{ fontSize: 12, color: '#6b7280', fontWeight: 600 }}>Show within:</span>
+          {[24, 48, 72, 168, 720].map(h => (
+            <button key={h} onClick={() => setWithinHours(h)} style={{
+              padding: '5px 12px', borderRadius: 10, fontSize: 12, fontWeight: 600, cursor: 'pointer', border: '1px solid',
+              background: withinHours === h ? '#059669' : '#fff',
+              color: withinHours === h ? '#fff' : '#374151',
+              borderColor: withinHours === h ? '#059669' : '#d1d5db',
+            }}>
+              {h < 24 ? `${h}h` : h === 168 ? '7d' : h === 720 ? '30d' : `${h/24}d`}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Summary chips */}
+      <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+        <div style={{ padding: '8px 18px', borderRadius: 14, background: '#fef2f2', border: '1px solid #fca5a5', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#ef4444' }} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#dc2626' }}>{critical} expiring &lt; 24h</span>
+        </div>
+        <div style={{ padding: '8px 18px', borderRadius: 14, background: '#fffbeb', border: '1px solid #fde68a', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#f59e0b' }} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#d97706' }}>{warning} expiring 24–72h</span>
+        </div>
+        <div style={{ padding: '8px 18px', borderRadius: 14, background: '#ecfdf5', border: '1px solid #a7f3d0', display: 'flex', alignItems: 'center', gap: 8 }}>
+          <div style={{ width: 8, height: 8, borderRadius: '50%', background: '#10b981' }} />
+          <span style={{ fontSize: 13, fontWeight: 700, color: '#059669' }}>{listings.length} total shown</span>
+        </div>
+      </div>
+
+      {/* Table */}
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0' }}>
+          <Loader2 style={{ width: 28, height: 28, color: '#9ca3af', animation: 'spin 1s linear infinite' }} />
+        </div>
+      ) : listings.length === 0 ? (
+        <div style={{ textAlign: 'center', padding: '60px 24px', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5' }}>
+          <CheckCircle style={{ width: 48, height: 48, color: '#10b981', margin: '0 auto 12px' }} />
+          <p style={{ fontSize: 16, fontWeight: 600, color: '#374151' }}>All clear!</p>
+          <p style={{ fontSize: 13, color: '#9ca3af' }}>No listings expiring within the selected window.</p>
+        </div>
+      ) : (
+        <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,0,0,0.06)' }}>
+          {/* Column headers */}
+          <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1.4fr 1fr', gap: 0, padding: '10px 20px', background: '#f9fafb', borderBottom: '1px solid #e5e7eb' }}>
+            {['Listing', 'Category', 'Host & Phone', 'Expires In', 'Urgency'].map(h => (
+              <span key={h} style={{ fontSize: 11, fontWeight: 700, color: '#9ca3af', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{h}</span>
+            ))}
+          </div>
+
+          {listings.map((l, i) => {
+            const band  = urgencyBand(l.expires_at);
+            const img   = Array.isArray(l.images) ? l.images[0] : null;
+            return (
+              <div key={l.id} style={{
+                display: 'grid', gridTemplateColumns: '2fr 1fr 1fr 1.4fr 1fr', gap: 0,
+                padding: '14px 20px', alignItems: 'center',
+                borderBottom: i < listings.length - 1 ? '1px solid #f0fdf4' : 'none',
+                background: i % 2 === 0 ? '#fff' : '#fafffe',
+              }}>
+                {/* Listing */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                  {img ? (
+                    <img src={img} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0 }} />
+                  ) : (
+                    <div style={{ width: 40, height: 40, borderRadius: 10, background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <CatIcon cat={l.category} cls="h-4 w-4" />
+                    </div>
+                  )}
+                  <div style={{ minWidth: 0 }}>
+                    <p style={{ fontSize: 13, fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>{l.title}</p>
+                    <p style={{ fontSize: 11, color: '#9ca3af', margin: '2px 0 0' }}>{l.district}, {l.province}</p>
+                  </div>
+                </div>
+
+                {/* Category */}
+                <span style={{ fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, background: '#ecfdf5', color: '#059669', textTransform: 'capitalize', width: 'fit-content' }}>
+                  {l.category}
+                </span>
+
+                {/* Host & Phone */}
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 600, color: '#374151', margin: 0 }}>{l.host_name ?? '—'}</p>
+                  {l.host_phone ? (
+                    <a href={`tel:${l.host_phone}`} style={{ fontSize: 12, color: '#10b981', fontWeight: 600, textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2 }}>
+                      <Phone style={{ width: 11, height: 11 }} />
+                      {l.host_phone}
+                    </a>
+                  ) : (
+                    <span style={{ fontSize: 11, color: '#9ca3af' }}>No phone</span>
+                  )}
+                </div>
+
+                {/* Countdown */}
+                <AdminExpiryCountdown expiresAt={l.expires_at} />
+
+                {/* Urgency badge */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <div style={{ width: 8, height: 8, borderRadius: '50%', background: band.dot, flexShrink: 0 }} />
+                  <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, background: band.bg, border: `1px solid ${band.border}`, color: band.text, whiteSpace: 'nowrap' }}>
+                    {band.label}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── Main Dashboard ─────────────────────────────────────────────────────────────
+
+type Section = 'overview' | 'contact' | 'monitoring' | 'payments' | 'listings' | 'expiring';
 
 const navItems = [
-  { key: 'overview' as Section, label: 'Overview', icon: <LayoutDashboard className="h-5 w-5" /> },
-  { key: 'contact' as Section, label: 'Contact', icon: <Mail className="h-5 w-5" /> },
-  { key: 'monitoring' as Section, label: 'Monitoring', icon: <Activity className="h-5 w-5" /> },
-  { key: 'payments' as Section, label: 'Payment Approvals', icon: <CreditCard className="h-5 w-5" /> },
+  { key: 'overview'  as Section, label: 'Overview',          icon: <LayoutDashboard className="h-5 w-5" /> },
+  { key: 'listings'  as Section, label: 'Listings',          icon: <ListChecks className="h-5 w-5" /> },
+  { key: 'expiring'  as Section, label: 'Expiring Soon',     icon: <Clock className="h-5 w-5" /> },
+  { key: 'payments'  as Section, label: 'Payment Approvals', icon: <CreditCard className="h-5 w-5" /> },
+  { key: 'monitoring' as Section, label: 'Monitoring',       icon: <Activity className="h-5 w-5" /> },
+  { key: 'contact'   as Section, label: 'Contact',           icon: <Mail className="h-5 w-5" /> },
 ];
 
 export default function AdminDashboard() {
@@ -1462,6 +2068,7 @@ export default function AdminDashboard() {
   const router = useRouter();
   const [activeSection, setActiveSection] = useState<Section>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
+  const [contactSearch, setContactSearch] = useState('');
   const [stats, setStats] = useState<{
     total_users: number;
     total_listings: number;
@@ -1669,9 +2276,23 @@ export default function AdminDashboard() {
               recentActivity={recentActivity}
             />
           )}
-          {activeSection === 'contact' && <ContactSection />}
+          {activeSection === 'listings'   && (
+            <ListingsSection
+              onContactUser={(name, email) => {
+                setContactSearch(name || email);
+                setActiveSection('contact');
+              }}
+            />
+          )}
+          {activeSection === 'expiring'   && <ExpiringSection />}
+          {activeSection === 'payments'   && <PaymentApprovalsSection />}
           {activeSection === 'monitoring' && <MonitoringSection />}
-          {activeSection === 'payments' && <PaymentApprovalsSection />}
+          {activeSection === 'contact'    && (
+            <ContactSection
+              autoSearch={contactSearch}
+              onAutoSearchDone={() => setContactSearch('')}
+            />
+          )}
         </main>
       </div>
     </div>

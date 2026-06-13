@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
-import { getAuth, unauthorized } from '@/lib/auth';
+import { getAuth, getAdminAuth, unauthorized } from '@/lib/auth';
 
 export async function GET(request: NextRequest) {
-  const auth = await getAuth(request);
+  let auth = await getAuth(request);
+  if (!auth) auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
 
   try {
@@ -85,7 +86,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const auth = await getAuth(request);
+  let auth = await getAuth(request);
+  if (!auth) auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
 
   try {

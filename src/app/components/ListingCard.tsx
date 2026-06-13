@@ -14,6 +14,9 @@ interface ListingCardProps {
   title: string;
   location: string;
   price: string;
+  pricePerNight?: number;
+  checkInDate?: string;
+  checkOutDate?: string;
   rating?: number;
   reviews?: number;
   category?: string;
@@ -31,6 +34,9 @@ export function ListingCard({
   title,
   location,
   price,
+  pricePerNight,
+  checkInDate,
+  checkOutDate,
   rating = 0,
   reviews = 0,
   category,
@@ -39,6 +45,17 @@ export function ListingCard({
   onViewDetails,
   style,
 }: ListingCardProps) {
+  const stayNights =
+    checkInDate && checkOutDate
+      ? Math.ceil(
+          (new Date(checkOutDate).getTime() - new Date(checkInDate).getTime()) /
+            (1000 * 60 * 60 * 24),
+        )
+      : 0;
+  const totalPrice =
+    stayNights > 0 && pricePerNight
+      ? `LKR ${(stayNights * pricePerNight).toLocaleString()} total`
+      : null;
   const { toggleLike, isLiked } = useLikedPosts();
   const { isLoggedIn } = useAuth();
   const router = useRouter();
@@ -169,6 +186,11 @@ export function ListingCard({
             </div>
 
             <p className="font-extrabold text-emerald-600 text-[0.95rem]">{price}</p>
+            {totalPrice && (
+              <p className="text-xs font-bold text-primary mt-0.5">
+                {totalPrice} &middot; {stayNights} night{stayNights !== 1 ? 's' : ''}
+              </p>
+            )}
           </div>
         </div>
       </div>

@@ -2,7 +2,7 @@
 
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
-import { ListingCard } from '../../components/ListingCard';
+import { FeedListingCard } from '../../components/FeedListingCard';
 import { BusinessesFilter, BusinessesFilters } from '../../components/BusinessesFilter';
 import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
@@ -128,7 +128,7 @@ export default function Businesses() {
                 <p className="text-sm text-muted-foreground/60">Try adjusting your filters</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="flex flex-col gap-5">
                 {interleaveAds(filtered, mockAds).map((item, i) => {
                   if ('isAd' in item) {
                     return (
@@ -141,9 +141,10 @@ export default function Businesses() {
                   }
                   const business = item as typeof filtered[0];
                   return (
-                    <ListingCard
+                    <FeedListingCard
                       key={i}
                       {...business}
+                      theme="amber"
                       onViewDetails={() => handleViewDetails(business)}
                       style={{ animationDelay: `${i * 0.04}s` }}
                     />

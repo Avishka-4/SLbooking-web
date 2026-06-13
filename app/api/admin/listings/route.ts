@@ -34,9 +34,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const auth = await getAuth(request);
+  const auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
-  if (auth.role !== 'admin') return forbidden();
 
   try {
     const { ids, status, is_featured } = await request.json() as {

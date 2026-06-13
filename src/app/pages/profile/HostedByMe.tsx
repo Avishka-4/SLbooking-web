@@ -4,12 +4,12 @@ import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
   MapPin, Settings, GraduationCap, Briefcase, TreePine, Car,
-  RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2
+  RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2, Flame, Zap
 } from 'lucide-react';
 
 interface HostedListing {
@@ -22,8 +22,98 @@ interface HostedListing {
   rating: number;
   reviews: number;
   views: number;
-  expiresIn: string;
+  expiresAt: string | null;
   status: string;
+}
+
+// ── Real-time countdown component ─────────────────────────────────────────────
+function ExpiryCountdown({ expiresAt }: { expiresAt: string | null }) {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+
+    const tick = () => {
+      const diff = new Date(expiresAt).getTime() - Date.now();
+      setRemaining(Math.max(0, diff));
+    };
+
+    tick();
+    timerRef.current = setInterval(tick, 1000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [expiresAt]);
+
+  if (!expiresAt) {
+    return (
+      <div className="flex items-center gap-1.5 text-muted-foreground text-sm">
+        <Clock className="h-3.5 w-3.5" />
+        <span className="font-medium">—</span>
+      </div>
+    );
+  }
+
+  if (remaining === null) return null;
+
+  const totalSeconds = Math.floor(remaining / 1000);
+  const days    = Math.floor(totalSeconds / 86400);
+  const hours   = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+  const expired = remaining === 0;
+
+  const isUrgent   = days === 0 && hours < 24;
+  const isWarning  = days <= 3 && !isUrgent;
+  const isSafe     = days > 3;
+
+  const scheme = expired
+    ? { bg: 'bg-gray-100', text: 'text-gray-500', border: 'border-gray-200', label: 'text-gray-400', dot: 'bg-gray-300' }
+    : isUrgent
+    ? { bg: 'bg-red-50',   text: 'text-red-600',   border: 'border-red-200',   label: 'text-red-400',   dot: 'bg-red-500' }
+    : isWarning
+    ? { bg: 'bg-amber-50', text: 'text-amber-600', border: 'border-amber-200', label: 'text-amber-400', dot: 'bg-amber-500' }
+    : { bg: 'bg-green-50', text: 'text-green-700', border: 'border-green-200', label: 'text-green-500', dot: 'bg-green-500' };
+
+  if (expired) {
+    return (
+      <div className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl ${scheme.bg} ${scheme.border} border`}>
+        <span className={`text-xs font-bold ${scheme.text} uppercase tracking-wide`}>Expired</span>
+      </div>
+    );
+  }
+
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  const unitBox = (value: number, unit: string) => (
+    <div className="flex flex-col items-center">
+      <div className={`w-10 h-10 flex items-center justify-center rounded-xl ${scheme.bg} ${scheme.border} border font-mono font-black text-lg leading-none ${scheme.text} ${isUrgent ? 'animate-pulse' : ''}`}>
+        {pad(value)}
+      </div>
+      <span className={`text-[9px] font-bold uppercase tracking-widest mt-1 ${scheme.label}`}>{unit}</span>
+    </div>
+  );
+
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-1">
+        {isUrgent   && <Flame className="h-3 w-3 text-red-500 animate-bounce" />}
+        {isWarning  && <Zap className="h-3 w-3 text-amber-500" />}
+        {isSafe     && <div className={`w-2 h-2 rounded-full ${scheme.dot}`} />}
+        <span className={`text-[10px] font-bold uppercase tracking-widest ${scheme.text}`}>
+          {isUrgent ? 'Expiring Soon!' : isWarning ? 'Expiring' : 'Active'}
+        </span>
+      </div>
+      <div className="flex items-start gap-1.5">
+        {unitBox(days, 'days')}
+        <span className={`text-lg font-black ${scheme.text} mt-1.5 leading-none`}>:</span>
+        {unitBox(hours, 'hrs')}
+        <span className={`text-lg font-black ${scheme.text} mt-1.5 leading-none`}>:</span>
+        {unitBox(minutes, 'min')}
+        <span className={`text-lg font-black ${scheme.text} mt-1.5 leading-none`}>:</span>
+        {unitBox(seconds, 'sec')}
+      </div>
+    </div>
+  );
 }
 
 // Service type configuration
@@ -74,9 +164,6 @@ export default function HostedByMe() {
           const priceLabel = item.price
             ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
             : 'Price on request';
-          const expiresIn = item.expires_at
-            ? `${Math.max(0, Math.ceil((new Date(item.expires_at).getTime() - Date.now()) / 86400000))} days`
-            : '—';
 
           return {
             id: item.id,
@@ -88,7 +175,7 @@ export default function HostedByMe() {
             rating: Number(item.avg_rating ?? 0),
             reviews: Number(item.review_count ?? 0),
             views: Number(item.view_count ?? 0),
-            expiresIn,
+            expiresAt: item.expires_at ?? null,
             status: item.status ?? 'active',
           } as HostedListing;
         });
@@ -161,7 +248,7 @@ export default function HostedByMe() {
           {[
             { label: 'Total Listings', value: hostedListings.length, color: 'text-primary', icon: <HomeIcon className="h-5 w-5" /> },
             { label: 'Active', value: hostedListings.filter((l) => l.status === 'active').length, color: 'text-green-600', icon: <Eye className="h-5 w-5" /> },
-            { label: 'Expiring Soon', value: hostedListings.filter((l) => l.status === 'expiring').length, color: 'text-orange-600', icon: <Clock className="h-5 w-5" /> },
+            { label: 'Expiring Soon', value: hostedListings.filter((l) => { if (!l.expiresAt) return false; const diff = new Date(l.expiresAt).getTime() - Date.now(); return diff > 0 && diff <= 3 * 24 * 60 * 60 * 1000; }).length, color: 'text-orange-600', icon: <Clock className="h-5 w-5" /> },
             { label: 'Total Views', value: hostedListings.reduce((sum, l) => sum + l.views, 0).toLocaleString(), color: 'text-blue-600', icon: <Eye className="h-5 w-5" /> },
           ].map((stat) => (
             <div key={stat.label} className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
@@ -222,12 +309,16 @@ export default function HostedByMe() {
                     {typeConfig.icon}
                     {typeConfig.label}
                   </div>
-                  {listing.status === 'expiring' && (
-                    <div className="absolute top-3 right-3 px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs font-bold shadow-md animate-pulse">
-                      <Clock className="h-3 w-3 inline mr-1" />
-                      Expiring Soon
-                    </div>
-                  )}
+                  {listing.expiresAt && (() => {
+                    const diff = new Date(listing.expiresAt!).getTime() - Date.now();
+                    if (diff > 0 && diff <= 3 * 24 * 60 * 60 * 1000) return (
+                      <div className="absolute top-3 right-3 px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs font-bold shadow-md animate-pulse">
+                        <Clock className="h-3 w-3 inline mr-1" />
+                        Expiring Soon
+                      </div>
+                    );
+                    return null;
+                  })()}
                 </div>
 
                 {/* Content */}
@@ -252,20 +343,19 @@ export default function HostedByMe() {
                     </span>
                   </div>
 
-                  <div className="flex items-center justify-between mb-4 pb-4 border-b border-border">
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-1">Price</p>
-                      <p className="font-bold text-primary text-lg">{listing.price}</p>
+                  <div className="mb-4 pb-4 border-b border-border space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-1">Price</p>
+                        <p className="font-bold text-primary text-lg">{listing.price}</p>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <p className="text-xs text-muted-foreground mb-1 flex items-center gap-1">
+                    <div>
+                      <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1 font-medium">
                         <Clock className="h-3 w-3" />
-                        Expires In
+                        Ad Expiry Countdown
                       </p>
-                      <p className={`font-bold text-sm ${listing.expiresIn.includes('5') || listing.expiresIn.includes('12') ? 'text-orange-600' : 'text-green-600'}`}>
-                        {listing.expiresIn}
-                      </p>
-                      <p className="text-xs text-gray-400 mt-0.5">Admin controlled</p>
+                      <ExpiryCountdown expiresAt={listing.expiresAt} />
                     </div>
                   </div>
 

@@ -280,6 +280,32 @@ export function RentalsFilter({ onFilterChange }: RentalsFilterProps) {
           />
         </div>
       </div>
+
+      {/* Nights + stay summary */}
+      {(() => {
+        if (!checkIn || !checkOut) return null;
+        const nights = Math.ceil(
+          (new Date(checkOut).getTime() - new Date(checkIn).getTime()) / (1000 * 60 * 60 * 24)
+        );
+        if (nights <= 0) return null;
+        return (
+          <div className="bg-primary/8 border border-primary/20 rounded-xl p-3">
+            <div className="flex items-center justify-between">
+              <span className="text-sm font-bold text-primary">
+                {nights} night{nights !== 1 ? 's' : ''} selected
+              </span>
+              {totalGuests > 0 && (
+                <span className="text-xs text-muted-foreground font-medium">
+                  {totalGuests} guest{totalGuests !== 1 ? 's' : ''}
+                </span>
+              )}
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Total prices shown on matching listings
+            </p>
+          </div>
+        );
+      })()}
     </div>
   );
 }

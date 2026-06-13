@@ -2,7 +2,7 @@
 
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
-import { ListingCard } from '../../components/ListingCard';
+import { FeedListingCard } from '../../components/FeedListingCard';
 import { TutoringFilter, TutoringFilters } from '../../components/TutoringFilter';
 import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
@@ -100,11 +100,12 @@ export default function Tutoring() {
                 <p className="text-sm text-muted-foreground/60">Try adjusting your filters</p>
               </div>
             ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
+              <div className="flex flex-col gap-5">
                 {filtered.map((tutor, i) => (
-                  <ListingCard 
-                    key={i} 
-                    {...tutor} 
+                  <FeedListingCard
+                    key={i}
+                    {...tutor}
+                    theme="indigo"
                     onViewDetails={() => handleViewDetails(tutor)}
                   />
                 ))}

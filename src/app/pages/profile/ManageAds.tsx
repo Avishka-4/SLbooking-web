@@ -5,9 +5,9 @@ import { Footer } from '../../components/Footer';
 import { useAuth } from '../../contexts/AuthContext';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { api } from '../../lib/apiClient';
-import { Plus, Trash2, Eye, Star, TrendingUp, ToggleRight, Loader2, AlertCircle } from 'lucide-react';
+import { Plus, Trash2, Eye, Star, TrendingUp, ToggleRight, Loader2, AlertCircle, Clock, Flame, Zap } from 'lucide-react';
 
 interface Listing {
   id: string;
@@ -21,6 +21,51 @@ interface Listing {
   avg_rating: number | null;
   review_count: number;
   images: { url: string }[];
+  expires_at?: string | null;
+}
+
+// ── Inline countdown for the list view ───────────────────────────────────────
+function InlineExpiryCountdown({ expiresAt }: { expiresAt?: string | null }) {
+  const [remaining, setRemaining] = useState<number | null>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  useEffect(() => {
+    if (!expiresAt) return;
+    const tick = () => setRemaining(Math.max(0, new Date(expiresAt).getTime() - Date.now()));
+    tick();
+    timerRef.current = setInterval(tick, 1000);
+    return () => { if (timerRef.current) clearInterval(timerRef.current); };
+  }, [expiresAt]);
+
+  if (!expiresAt) return <span className="text-xs text-muted-foreground">—</span>;
+  if (remaining === null) return null;
+
+  const totalSec = Math.floor(remaining / 1000);
+  const days    = Math.floor(totalSec / 86400);
+  const hours   = Math.floor((totalSec % 86400) / 3600);
+  const minutes = Math.floor((totalSec % 3600) / 60);
+  const seconds = totalSec % 60;
+  const expired = remaining === 0;
+
+  const isUrgent  = !expired && days === 0;
+  const isWarning = !expired && days <= 3 && !isUrgent;
+  const pad = (n: number) => String(n).padStart(2, '0');
+
+  if (expired) return <span className="text-xs font-semibold text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full">Expired</span>;
+
+  const color = isUrgent ? 'text-red-600' : isWarning ? 'text-amber-600' : 'text-green-700';
+  const bg    = isUrgent ? 'bg-red-50 border-red-200' : isWarning ? 'bg-amber-50 border-amber-200' : 'bg-green-50 border-green-200';
+
+  return (
+    <div className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border ${bg}`}>
+      {isUrgent  && <Flame className="h-3 w-3 text-red-500 animate-bounce" />}
+      {isWarning && <Zap className="h-3 w-3 text-amber-500" />}
+      {!isUrgent && !isWarning && <Clock className="h-3 w-3 text-green-600" />}
+      <span className={`font-mono font-bold text-xs ${color} ${isUrgent ? 'animate-pulse' : ''}`}>
+        {pad(days)}d {pad(hours)}h {pad(minutes)}m {pad(seconds)}s
+      </span>
+    </div>
+  );
 }
 
 const CATEGORY_TYPE_MAP: Record<string, string> = {
@@ -192,7 +237,7 @@ export default function ManageAds() {
                         </div>
                       </div>
                     </div>
-                    <div className="flex items-center gap-5 mt-3 text-sm text-muted-foreground">
+                    <div className="flex items-center gap-5 mt-3 text-sm text-muted-foreground flex-wrap">
                       <span className="flex items-center gap-1.5">
                         <Eye className="h-3.5 w-3.5" />
                         {(listing.view_count ?? 0).toLocaleString()} views
@@ -206,6 +251,12 @@ export default function ManageAds() {
                       ) : null}
                       {listing.district && <span>{listing.district}</span>}
                     </div>
+                    {listing.expires_at && (
+                      <div className="flex items-center gap-2 mt-2">
+                        <span className="text-xs text-muted-foreground font-medium">Ad expires:</span>
+                        <InlineExpiryCountdown expiresAt={listing.expires_at} />
+                      </div>
+                    )}
                   </div>
                   <div className="flex flex-col items-end gap-2 flex-shrink-0">
                     <Link
