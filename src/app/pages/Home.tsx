@@ -1,413 +1,246 @@
-﻿'use client'
+'use client'
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
-import { ListingCard } from '../components/ListingCard';
-import { ListingDetailModal } from '../components/ListingDetailModal';
-import { ArrowRight, Search, MapPin, Briefcase, GraduationCap, Car, Building2, TreePine, Settings, Upload, PlusCircle } from 'lucide-react';
+import {
+  Search, MapPin, Briefcase, GraduationCap, Car,
+  Building2, TreePine, Upload, Star, Shield,
+  CheckCircle, Sparkles, Home as HomeIcon, ArrowRight, MessageCircle,
+} from 'lucide-react';
 import { useState } from 'react';
 
-const featuredRentals: any[] = [];
-const featuredLifestyle: any[] = [];
-const featuredVehicles: any[] = [];
+const CATEGORIES = [
+  {
+    href: '/services/rentals',
+    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=700&h=500&fit=crop&q=80',
+    icon: HomeIcon,
+    label: 'Rentals',
+    desc: 'Beach villas, cottages & apartments',
+    color: '#0ea5e9',
+  },
+  {
+    href: '/services/lifestyle',
+    image: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&h=500&fit=crop&q=80',
+    icon: Sparkles,
+    label: 'Lifestyle',
+    desc: 'Spas, salons & personal care',
+    color: '#a855f7',
+  },
+  {
+    href: '/services/tutoring',
+    image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=700&h=500&fit=crop&q=80',
+    icon: GraduationCap,
+    label: 'Tutoring',
+    desc: 'O/L, A/L & language classes',
+    color: '#10b981',
+  },
+  {
+    href: '/market/businesses',
+    image: 'https://images.unsplash.com/photo-1559136555-9303baea8ebd?w=700&h=500&fit=crop&q=80',
+    icon: Briefcase,
+    label: 'Businesses',
+    desc: 'Restaurants, shops & hotels',
+    color: '#f97316',
+  },
+  {
+    href: '/market/lands',
+    image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=700&h=500&fit=crop&q=80',
+    icon: TreePine,
+    label: 'Lands',
+    desc: 'Residential & agricultural plots',
+    color: '#16a34a',
+  },
+  {
+    href: '/market/vehicles',
+    image: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=700&h=500&fit=crop&q=80',
+    icon: Car,
+    label: 'Vehicles',
+    desc: 'Cars, SUVs & motorbikes',
+    color: '#6366f1',
+  },
+];
 
+const HOW_IT_WORKS = [
+  { icon: Search, step: '01', title: 'Search', desc: 'Browse listings by category, location, or keyword.' },
+  { icon: Star, step: '02', title: 'Choose', desc: 'Read details and contact the host directly.' },
+  { icon: CheckCircle, step: '03', title: 'Enjoy', desc: 'Book or message through the platform — done!' },
+];
 
 export default function Home() {
-  const [activeTab, setActiveTab] = useState<'services' | 'market'>('services');
-  const [selectedListing, setSelectedListing] = useState<any | null>(null);
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [modalListingType, setModalListingType] = useState<'rental' | 'vehicle' | 'tutoring' | 'business' | 'land' | 'lifestyle'>('rental');
+  const [search, setSearch] = useState('');
   const router = useRouter();
 
-  const handleViewDetails = (listing: any, type: 'rental' | 'vehicle' | 'tutoring' | 'business' | 'land' | 'lifestyle') => {
-    setSelectedListing(listing);
-    setModalListingType(type);
-    setIsModalOpen(true);
+  const handleSearch = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (search.trim()) router.push(`/services/rentals?q=${encodeURIComponent(search.trim())}`);
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-white">
       <Header />
 
-      {/* Hero Section - Services Theme by default */}
-      {activeTab === 'services' ? (
-        <section className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-primary/30 py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="absolute inset-0 pointer-events-none opacity-20" style={{ backgroundImage: `url('https://images.unsplash.com/photo-1568918223182-5ab2f1d87ec5?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzcmklMjBsYW5rYSUyMHRyYXZlbHxlbnwxfHx8fDE3NzM5ODA0MDV8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral')`, backgroundSize: 'cover', backgroundPosition: 'center' }} />
-          <div className="max-w-7xl mx-auto text-center relative">
-            <div className="inline-flex items-center gap-2 bg-primary/20 text-primary px-4 py-1.5 rounded-full text-sm mb-6 border border-primary/30">
-              <Settings className="h-4 w-4" />
-              SLbooking Services
-            </div>
-            <h1 className="text-5xl sm:text-6xl font-bold text-white mb-4 leading-tight">
-              Explore local.<br />
-              <span className="text-primary">Enjoy deals.</span>
-            </h1>
-            <p className="text-2xl text-white/80 mb-2" suppressHydrationWarning>Experience Sri Lanka.</p>
-            <p className="text-white/60 mb-10 max-w-2xl mx-auto" suppressHydrationWarning>
-              Book stays, lifestyle services, and tutoring all from one trusted platform.
-            </p>
-            {/* Search Bar */}
-            <div className="group max-w-3xl mx-auto">
-              <div className="relative">
-                {/* Glow effect */}
-                <div className="absolute -inset-1 bg-gradient-to-r from-primary via-accent to-primary rounded-3xl blur-lg opacity-30 group-hover:opacity-50 transition-opacity duration-500 animate-pulse" />
-                
-                {/* Search bar container */}
-                <div className="relative flex flex-col sm:flex-row gap-3 bg-white rounded-2xl p-3 shadow-2xl">
-                  <div className="flex items-center gap-3 flex-1 px-4 py-2 bg-gray-50 rounded-xl focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30 transition-all">
-                    <Search className="h-5 w-5 text-primary flex-shrink-0" />
-                    <input
-                      type="text"
-                      placeholder="Search services, stays, tutors..."
-                      className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
-                    />
-                  </div>
-                  <div className="flex items-center gap-3 px-4 py-2 bg-gray-50 rounded-xl focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30 transition-all sm:w-48">
-                    <MapPin className="h-5 w-5 text-primary flex-shrink-0" />
-                    <input
-                      type="text"
-                      placeholder="Location"
-                      className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
-                    />
-                  </div>
-                  <button className="px-8 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-300 flex-shrink-0 font-bold">
-                    Search
-                  </button>
-                </div>
-              </div>
-              
-              {/* Quick categories */}
-              <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
-                <span className="text-white/60 text-sm">Popular:</span>
-                {['Beach Houses', 'Luxury Spas', 'A/L Tutors', 'City Apartments'].map((tag) => (
-                  <button
-                    key={tag}
-                    className="px-4 py-1.5 bg-white/10 hover:bg-white/20 text-white text-sm rounded-full backdrop-blur-sm border border-white/20 hover:border-white/40 transition-all hover:scale-105"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      ) : (
-        <section className="relative bg-gradient-to-br from-gray-900 via-gray-800 to-primary/30 py-16 px-4 sm:px-6 lg:px-8 overflow-hidden">
-          <div className="absolute inset-0 pointer-events-none opacity-20" style={{ backgroundImage: 'url(https://images.unsplash.com/photo-1607427733180-97d73ed27fe1?auto=format&fit=crop&w=1200&q=50)', backgroundSize: 'cover', backgroundPosition: 'center' }} />
-          <div className="max-w-7xl mx-auto text-center relative">
-            <div className="inline-flex items-center gap-2 bg-primary/20 text-primary px-4 py-1.5 rounded-full text-sm mb-6 border border-primary/30">
-              <Building2 className="h-4 w-4" />
-              Sri Lanka Market
-            </div>
-            <h1 className="text-5xl sm:text-6xl font-bold text-white mb-4 leading-tight">
-              Explore the island.<br />
-              <span className="text-primary">Enjoy the comfort.</span>
-            </h1>
-            <p className="text-2xl text-white/80 mb-2" suppressHydrationWarning>Experience Sri Lanka.</p>
-            <p className="text-white/60 mb-10 max-w-2xl mx-auto" suppressHydrationWarning>
-              Discover businesses, lands, and vehicles across the island.
-            </p>
-            {/* Search Bar */}
-            <div className="group max-w-3xl mx-auto">
-              <div className="relative">
-                {/* Glow effect */}
-                <div className="absolute -inset-1 bg-gradient-to-r from-primary via-accent to-primary rounded-3xl blur-lg opacity-30 group-hover:opacity-50 transition-opacity duration-500 animate-pulse" />
-                
-                {/* Search bar container */}
-                <div className="relative flex flex-col sm:flex-row gap-3 bg-white rounded-2xl p-3 shadow-2xl">
-                  <div className="flex items-center gap-3 flex-1 px-4 py-2 bg-gray-50 rounded-xl focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30 transition-all">
-                    <Search className="h-5 w-5 text-primary flex-shrink-0" />
-                    <input
-                      type="text"
-                      placeholder="Search businesses, lands, vehicles..."
-                      className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
-                    />
-                  </div>
-                  <div className="flex items-center gap-3 px-4 py-2 bg-gray-50 rounded-xl focus-within:bg-white focus-within:ring-2 focus-within:ring-primary/30 transition-all sm:w-48">
-                    <MapPin className="h-5 w-5 text-primary flex-shrink-0" />
-                    <input
-                      type="text"
-                      placeholder="Location"
-                      className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
-                    />
-                  </div>
-                  <button className="px-8 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl hover:shadow-lg hover:scale-105 transition-all duration-300 flex-shrink-0 font-bold">
-                    Search
-                  </button>
-                </div>
-              </div>
-              
-              {/* Quick categories */}
-              <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
-                <span className="text-white/60 text-sm">Popular:</span>
-                {['Restaurants', 'Beachfront Land', 'Luxury Cars', 'Retail Shops'].map((tag) => (
-                  <button
-                    key={tag}
-                    className="px-4 py-1.5 bg-white/10 hover:bg-white/20 text-white text-sm rounded-full backdrop-blur-sm border border-white/20 hover:border-white/40 transition-all hover:scale-105"
-                  >
-                    {tag}
-                  </button>
-                ))}
-              </div>
-            </div>
-          </div>
-        </section>
-      )}
+      {/* ── Hero ── */}
+      <section className="relative overflow-hidden" style={{ minHeight: 520 }}>
+        <img
+          src="https://images.unsplash.com/photo-1568918223182-5ab2f1d87ec5?w=1600&h=700&fit=crop&q=80"
+          alt="Sri Lanka"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(2,6,23,0.80) 0%, rgba(2,6,23,0.55) 60%, rgba(5,150,105,0.35) 100%)' }} />
 
-      {/* Main Content Layout */}
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12 flex flex-col md:flex-row gap-8">
-        
-        {/* Left Sidebar Options */}
-        <aside className="w-full md:w-64 flex-shrink-0 md:sticky md:top-24 md:h-[calc(100vh-8rem)] md:flex md:flex-col">
-          <div className="bg-white rounded-2xl p-5 border border-border shadow-sm flex-1 overflow-y-auto">
-            <h3 className="text-xs font-bold text-muted-foreground uppercase tracking-widest mb-4 px-2">Explore SLbooking</h3>
-            
-            <div className="space-y-4">
-              {/* Services Options */}
-              <div>
-                <button
-                  onClick={() => setActiveTab('services')}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-left font-semibold transition-all duration-200 ${
-                    activeTab === 'services' ? 'bg-primary text-white shadow-md shadow-primary/20 scale-105' : 'text-foreground hover:bg-primary/5 hover:text-primary'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Settings className="h-5 w-5" />
-                    Services
-                  </div>
-                </button>
-                
-                {activeTab === 'services' && (
-                  <div className="mt-3 ml-5 pl-5 border-l-2 border-primary/20 space-y-2 animate-fade-in-up">
-                    {[
-                      { href: '/services/rentals', label: 'Rentals' },
-                      { href: '/services/lifestyle', label: 'Lifestyle' },
-                      { href: '/services/tutoring', label: 'Tutoring' },
-                    ].map((cat) => (
-                      <Link
-                        key={cat.label}
-                        href={cat.href}
-                        className="block px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors font-medium"
-                      >
-                        {cat.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
-              </div>
+        <div className="relative max-w-4xl mx-auto px-6 py-24 text-center">
+          <p className="text-emerald-400 font-semibold text-sm tracking-widest uppercase mb-4">Sri Lanka's Booking Platform</p>
+          <h1 className="text-4xl sm:text-6xl font-black text-white mb-4 leading-tight">
+            Find anything.<br />
+            <span className="text-emerald-400">Book with trust.</span>
+          </h1>
+          <p className="text-white/70 text-lg mb-10 max-w-xl mx-auto">
+            Rentals, lifestyle services, tutoring, lands, vehicles & businesses — all across Sri Lanka.
+          </p>
 
-              {/* Market Options */}
-              <div>
-                <button
-                  onClick={() => setActiveTab('market')}
-                  className={`w-full flex items-center justify-between px-4 py-3 rounded-xl text-left font-semibold transition-all duration-200 ${
-                    activeTab === 'market' ? 'bg-primary text-white shadow-md shadow-primary/20 scale-105' : 'text-foreground hover:bg-primary/5 hover:text-primary'
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Building2 className="h-5 w-5" />
-                    Market
-                  </div>
-                </button>
-                
-                {activeTab === 'market' && (
-                  <div className="mt-3 ml-5 pl-5 border-l-2 border-primary/20 space-y-2 animate-fade-in-up">
-                    {[
-                      { href: '/market/businesses', label: 'Businesses' },
-                      { href: '/market/lands', label: 'Lands' },
-                      { href: '/market/vehicles', label: 'Vehicles' },
-                    ].map((cat) => (
-                      <Link
-                        key={cat.label}
-                        href={cat.href}
-                        className="block px-3 py-2 rounded-lg text-sm text-muted-foreground hover:text-primary hover:bg-primary/5 transition-colors font-medium"
-                      >
-                        {cat.label}
-                      </Link>
-                    ))}
-                  </div>
-                )}
+          {/* Search */}
+          <form onSubmit={handleSearch} className="max-w-2xl mx-auto">
+            <div className="flex items-center gap-3 bg-white rounded-2xl p-2 shadow-2xl">
+              <div className="flex items-center gap-3 flex-1 px-4">
+                <Search className="h-5 w-5 text-emerald-500 flex-shrink-0" />
+                <input
+                  type="text"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search rentals, services, tutors..."
+                  className="w-full py-3 bg-transparent focus:outline-none text-gray-800 text-base placeholder:text-gray-400"
+                />
               </div>
-            </div>
-          </div>
-
-          {/* Post Ad Section */}
-          <div className="mt-6">
-            <div className="bg-white rounded-2xl p-5 border border-border shadow-sm">
               <button
-                onClick={() => router.push('/profile/create-ad')}
-                className="w-full group relative overflow-hidden rounded-2xl p-6 text-center transition-all duration-300 hover:scale-[1.02] shadow-lg hover:shadow-xl"
-                style={{ background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)' }}
+                type="submit"
+                className="px-7 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition-colors flex-shrink-0"
               >
-                <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent opacity-0 group-hover:opacity-100 transition-opacity" />
-                <div className="relative">
-                  <div className="w-16 h-16 bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center mx-auto mb-3 group-hover:scale-110 transition-transform">
-                    <Upload className="h-8 w-8 text-white" />
-                  </div>
-                  <h3 className="text-white mb-1" style={{ fontWeight: 700, fontSize: '1.125rem' }}>Post an Ad</h3>
-                  <p className="text-white/90 text-xs" suppressHydrationWarning>Share your listing with thousands</p>
-                  <div className="flex items-center justify-center gap-2 mt-4 text-white/80 text-xs">
-                    <PlusCircle className="h-4 w-4" />
-                    <span>Click to get started</span>
-                  </div>
-                </div>
+                Search
               </button>
             </div>
-          </div>
-        </aside>
-
-        {/* Right Content Area */}
-        <div className="flex-1 min-w-0">
-          {activeTab === 'services' && (
-            <div className="space-y-10 animate-fade-in-up">
-              {/* Rentals */}
-              <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-border">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <h2 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                      <MapPin className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
-                      Rentals
-                    </h2>
-                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Holiday stays and short-term properties</p>
-                  </div>
-                  <Link href="/services/rentals" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
-                    View all <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {featuredRentals.slice(0,3).map((item, i) => (
-                    <ListingCard key={i} {...item} onViewDetails={() => handleViewDetails(item, 'rental')} />
-                  ))}
-                </div>
-              </section>
-
-              {/* Lifestyle Services */}
-              <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-border">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <h2 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                      <Settings className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
-                      Lifestyle Services
-                    </h2>
-                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Spas, salons, tailoring & more</p>
-                  </div>
-                  <Link href="/services/lifestyle" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
-                    View all <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {featuredLifestyle.slice(0,3).map((item, i) => (
-                    <ListingCard key={i} {...item} onViewDetails={() => handleViewDetails(item, 'lifestyle')} />
-                  ))}
-                </div>
-              </section>
-
-              {/* Tutoring Banner */}
-              <section className="bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-primary via-primary/90 to-accent rounded-3xl p-8 sm:p-10 flex flex-col sm:flex-row items-center justify-between gap-8 shadow-xl shadow-primary/20 overflow-hidden relative">
-                <div className="absolute inset-0 bg-[length:16px_16px]" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.1) 1px, transparent 1px)' }} />
-                <div className="text-white relative z-10">
-                  <div className="flex items-center gap-4 mb-4">
-                    <div className="p-3 bg-white/20 rounded-2xl backdrop-blur-md shadow-inner">
-                      <GraduationCap className="h-8 w-8" />
-                    </div>
-                    <h2 className="text-3xl font-extrabold tracking-tight">Tutoring Services</h2>
-                  </div>
-                  <p className="text-white/90 text-lg max-w-lg leading-relaxed" suppressHydrationWarning>
-                    Expert tutors for O/L, A/L, and Spoken English. Learn from the best, wherever you are in Sri Lanka.
-                  </p>
-                </div>
-                <Link
-                  href="/services/tutoring"
-                  className="relative z-10 flex-shrink-0 px-8 py-4 bg-white text-primary font-bold text-lg rounded-2xl hover:bg-gray-50 hover:-translate-y-1 transition-all duration-300 shadow-2xl"
-                >
-                  Browse Tutors
-                </Link>
-              </section>
-            </div>
-          )}
-
-          {activeTab === 'market' && (
-            <div className="space-y-10 animate-fade-in-up">
-              {/* Businesses */}
-              <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-border">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <h2 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                      <Briefcase className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
-                      Businesses for Sale
-                    </h2>
-                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Established businesses looking for new owners</p>
-                  </div>
-                  <Link href="/market/businesses" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
-                    View all <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {featuredRentals.slice(0,3).map((item, i) => (
-                    <ListingCard key={i} {...item} onViewDetails={() => handleViewDetails(item, 'business')} />
-                  ))}
-                </div>
-              </section>
-
-              {/* Lands */}
-              <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-border">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <h2 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                      <TreePine className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
-                      Lands
-                    </h2>
-                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Prime real estate across Sri Lanka</p>
-                  </div>
-                  <Link href="/market/lands" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
-                    View all <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {featuredLifestyle.slice(0,3).map((item, i) => (
-                    <ListingCard key={i} {...item} onViewDetails={() => handleViewDetails(item, 'land')} />
-                  ))}
-                </div>
-              </section>
-
-              {/* Vehicles */}
-              <section className="bg-white rounded-3xl p-6 sm:p-8 shadow-sm border border-border">
-                <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
-                  <div>
-                    <h2 className="text-3xl font-bold text-foreground flex items-center gap-3">
-                      <Car className="h-8 w-8 text-primary p-1.5 bg-primary/10 rounded-xl" />
-                      Vehicles
-                    </h2>
-                    <p className="text-muted-foreground mt-2" suppressHydrationWarning>Cars, SUVs, and vans</p>
-                  </div>
-                  <Link href="/market/vehicles" className="inline-flex items-center justify-center gap-2 text-primary hover:text-white transition-colors text-sm font-semibold bg-primary/10 hover:bg-primary px-5 py-2.5 rounded-xl">
-                    View all <ArrowRight className="h-4 w-4" />
-                  </Link>
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-6">
-                  {featuredVehicles.slice(0,3).map((item, i) => (
-                    <ListingCard key={i} {...item} onViewDetails={() => handleViewDetails(item, 'vehicle')} />
-                  ))}
-                </div>
-              </section>
-            </div>
-          )}
+          </form>
         </div>
-      </div>
+      </section>
+
+      {/* ── Categories ── */}
+      <section className="max-w-6xl mx-auto px-6 py-16">
+        <div className="text-center mb-10">
+          <h2 className="text-3xl font-black text-gray-900 mb-2">Explore by Category</h2>
+          <p className="text-gray-500">Tap a category to browse all listings</p>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {CATEGORIES.map(({ href, image, icon: Icon, label, desc, color }) => (
+            <Link
+              key={label}
+              href={href}
+              className="group relative rounded-2xl overflow-hidden block"
+              style={{ height: 200 }}
+            >
+              <img
+                src={image}
+                alt={label}
+                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              {/* Dark gradient always visible */}
+              <div className="absolute inset-0" style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.15) 60%, transparent 100%)' }} />
+
+              {/* Content */}
+              <div className="absolute bottom-0 left-0 right-0 p-5">
+                <div className="flex items-center gap-3 mb-1">
+                  <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: color }}>
+                    <Icon className="h-4 w-4 text-white" />
+                  </div>
+                  <span className="text-white font-bold text-lg">{label}</span>
+                </div>
+                <p className="text-white/75 text-sm">{desc}</p>
+              </div>
+
+              {/* Hover arrow */}
+              <div className="absolute top-4 right-4 w-8 h-8 bg-white/0 group-hover:bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center transition-all duration-300 opacity-0 group-hover:opacity-100">
+                <ArrowRight className="h-4 w-4 text-white" />
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* ── How it works ── */}
+      <section className="bg-gray-50 py-16 px-6">
+        <div className="max-w-4xl mx-auto">
+          <div className="text-center mb-12">
+            <h2 className="text-3xl font-black text-gray-900 mb-2">How it works</h2>
+            <p className="text-gray-500">Simple steps to find what you need</p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
+            {HOW_IT_WORKS.map(({ icon: Icon, step, title, desc }) => (
+              <div key={step} className="text-center">
+                <div className="relative inline-flex mb-5">
+                  <div className="w-16 h-16 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-200">
+                    <Icon className="h-7 w-7 text-white" />
+                  </div>
+                  <span className="absolute -top-2 -right-2 w-6 h-6 bg-gray-900 text-white text-xs font-black rounded-full flex items-center justify-center">
+                    {step.slice(-1)}
+                  </span>
+                </div>
+                <h3 className="font-bold text-gray-900 text-lg mb-1">{title}</h3>
+                <p className="text-gray-500 text-sm leading-relaxed">{desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ── Trust row ── */}
+      <section className="border-y border-gray-100 py-8 px-6">
+        <div className="max-w-4xl mx-auto flex flex-wrap justify-center gap-8">
+          {[
+            { icon: Shield, label: 'Verified Listings' },
+            { icon: MapPin, label: 'Island-wide Coverage' },
+            { icon: MessageCircle, label: 'Direct Messaging' },
+            { icon: Building2, label: 'All Categories' },
+          ].map(({ icon: Icon, label }) => (
+            <div key={label} className="flex items-center gap-2.5 text-gray-600">
+              <Icon className="h-5 w-5 text-emerald-500" />
+              <span className="font-semibold text-sm">{label}</span>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* ── CTA ── */}
+      <section className="py-16 px-6">
+        <div
+          className="max-w-3xl mx-auto rounded-3xl p-12 text-center relative overflow-hidden"
+          style={{ background: 'linear-gradient(135deg, #064e3b, #065f46, #0f172a)' }}
+        >
+          <div className="absolute inset-0" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
+          <div className="relative">
+            <Upload className="h-10 w-10 text-emerald-400 mx-auto mb-4" />
+            <h2 className="text-3xl font-black text-white mb-3">Have something to offer?</h2>
+            <p className="text-white/60 mb-8 text-base">List your property, service, or product and reach thousands of people across Sri Lanka.</p>
+            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+              <Link
+                href="/profile/create-listing"
+                className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition-colors"
+              >
+                Post a Listing
+              </Link>
+              <Link
+                href="/profile/create-ad"
+                className="px-8 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-colors border border-white/20"
+              >
+                Run an Ad
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <Footer />
-
-      {/* Listing Detail Modal */}
-      {isModalOpen && (
-        <ListingDetailModal
-          isOpen={isModalOpen}
-          listing={selectedListing}
-          listingType={modalListingType}
-          onClose={() => setIsModalOpen(false)}
-        />
-      )}
     </div>
   );
 }

@@ -59,22 +59,13 @@ export const mockAds: Ad[] = [
 ];
 
 /**
- * Inserts 1 ad for every 4 real listing items in the results array.
- * Ad positions: after index 3, 8, 13, 18, ...
+ * Inserts 1 ad per page of items, rotating by page index (0-based).
+ * The ad is placed after item 5 (or at the end if fewer items).
  */
-export function interleaveAds<T>(items: T[], ads: Ad[]): (T | Ad)[] {
-  if (!ads.length) return items;
-
-  const result: (T | Ad)[] = [];
-  let adIndex = 0;
-
-  for (let i = 0; i < items.length; i++) {
-    result.push(items[i]);
-    if ((i + 1) % 4 === 0) {
-      result.push({ ...ads[adIndex % ads.length], id: `ad-slot-${adIndex}` } as Ad);
-      adIndex++;
-    }
-  }
-
+export function interleaveAds<T>(items: T[], ads: Ad[], pageIndex = 0): (T | Ad)[] {
+  if (!ads.length || !items.length) return items;
+  const ad = { ...ads[pageIndex % ads.length], id: `ad-page-${pageIndex}` } as Ad;
+  const result: (T | Ad)[] = [...items];
+  result.splice(Math.min(5, result.length), 0, ad);
   return result;
 }

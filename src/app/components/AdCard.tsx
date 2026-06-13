@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { Sparkles, ExternalLink, Zap, TrendingUp } from 'lucide-react';
-import { useRouter } from 'next/navigation';
 
 export interface Ad {
   id: string;
@@ -23,10 +22,9 @@ interface AdCardProps {
 
 export function AdCard({ ad, style }: AdCardProps) {
   const [hovered, setHovered] = useState(false);
-  const router = useRouter();
 
   const handleClick = () => {
-    if (ad.link) router.push(ad.link);
+    if (ad.link) window.open(ad.link, '_blank', 'noopener,noreferrer');
   };
 
   return (

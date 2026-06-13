@@ -7,7 +7,7 @@ import { Footer } from '../../components/Footer';
 import {
   ArrowLeft, ArrowRight, Upload, X, CheckCircle2, AlertCircle,
   Loader2, ImageIcon, VideoIcon, Shield, Zap, Eye, Sparkles,
-  ChevronRight, Play, RefreshCw,
+  ChevronRight, Play, RefreshCw, Link as LinkIcon,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -65,6 +65,7 @@ export default function CreateAd() {
   const [step, setStep]             = useState<1 | 2>(1);
   const [adName, setAdName]         = useState('');
   const [adDesc, setAdDesc]         = useState('');
+  const [adLink, setAdLink]         = useState('');
   const [mediaType, setMediaType]   = useState<MediaType>('poster');
   const [mediaFile, setMediaFile]   = useState<File | null>(null);
   const [mediaPreview, setMediaPreview] = useState('');
@@ -155,6 +156,7 @@ export default function CreateAd() {
       sessionStorage.setItem('adFileType',     typeVal);
       sessionStorage.setItem('adName',         adName.trim());
       sessionStorage.setItem('adDescription',  adDesc.trim());
+      sessionStorage.setItem('adLink',         adLink.trim());
       sessionStorage.setItem('adMediaUrl',     url);
 
       await new Promise(r => setTimeout(r, 380));
@@ -168,7 +170,10 @@ export default function CreateAd() {
     }
   };
 
-  const step1Valid = adName.trim().length > 0 && adDesc.trim().length > 0;
+  const isValidUrl = (url: string) => {
+    try { new URL(url); return true; } catch { return false; }
+  };
+  const step1Valid = adName.trim().length > 0 && adDesc.trim().length > 0 && isValidUrl(adLink.trim());
 
   /* ══ Render ══════════════════════════════════════════════════════════════ */
   return (
@@ -252,13 +257,35 @@ export default function CreateAd() {
                       value={adDesc}
                       onChange={e => setAdDesc(e.target.value)}
                       maxLength={300}
-                      rows={5}
+                      rows={4}
                       placeholder="Describe your offer, target audience, or campaign goals…"
                       style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #e2e8f0', borderRadius: 12, fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'none', boxSizing: 'border-box', lineHeight: 1.6, transition: 'border-color 0.2s' }}
                       onFocus={e => (e.currentTarget.style.borderColor = '#10b981')}
                       onBlur={e => (e.currentTarget.style.borderColor = '#e2e8f0')}
                     />
                     <p style={{ fontSize: 11, color: '#94a3b8', marginTop: 5, textAlign: 'right' }}>{adDesc.length}/300</p>
+                  </div>
+
+                  {/* Redirect URL */}
+                  <div>
+                    <label style={{ display: 'block', fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 8 }}>
+                      Redirect URL <span style={{ color: '#ef4444' }}>*</span>
+                    </label>
+                    <div style={{ position: 'relative' }}>
+                      <LinkIcon style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', width: 15, height: 15, color: '#94a3b8', pointerEvents: 'none' }} />
+                      <input
+                        value={adLink}
+                        onChange={e => setAdLink(e.target.value)}
+                        type="url"
+                        placeholder="https://yourwebsite.com/offer"
+                        style={{ width: '100%', padding: '12px 16px 12px 36px', border: `1.5px solid ${adLink && !isValidUrl(adLink) ? '#ef4444' : '#e2e8f0'}`, borderRadius: 12, fontSize: 14, outline: 'none', fontFamily: 'inherit', boxSizing: 'border-box', transition: 'border-color 0.2s' }}
+                        onFocus={e => (e.currentTarget.style.borderColor = '#10b981')}
+                        onBlur={e => (e.currentTarget.style.borderColor = adLink && !isValidUrl(adLink) ? '#ef4444' : '#e2e8f0')}
+                      />
+                    </div>
+                    <p style={{ fontSize: 11, color: adLink && !isValidUrl(adLink) ? '#ef4444' : '#94a3b8', marginTop: 5 }}>
+                      {adLink && !isValidUrl(adLink) ? 'Please enter a valid URL (include https://)' : 'Users will be taken to this URL when they click your ad'}
+                    </p>
                   </div>
                 </div>
 

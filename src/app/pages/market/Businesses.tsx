@@ -6,8 +6,10 @@ import { FeedListingCard } from '../../components/FeedListingCard';
 import { BusinessesFilter, BusinessesFilters } from '../../components/BusinessesFilter';
 import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
-import { Search } from 'lucide-react';
-import { useState } from 'react';
+import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState, useEffect } from 'react';
+
+const ITEMS_PER_PAGE = 10;
 import { AdCard } from '../../components/AdCard';
 import { interleaveAds, mockAds } from '../../lib/adUtils';
 
@@ -29,6 +31,9 @@ export default function Businesses() {
   });
   const [selectedListing, setSelectedListing] = useState<typeof allBusinesses[0] | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
+
+  useEffect(() => { setCurrentPage(1); }, [search, filters]);
 
   const filtered = allBusinesses.filter((b) => {
     // Search filter
@@ -73,6 +78,9 @@ export default function Businesses() {
 
     return true;
   });
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / ITEMS_PER_PAGE));
+  const paginated = filtered.slice((currentPage - 1) * ITEMS_PER_PAGE, currentPage * ITEMS_PER_PAGE);
 
   const handleViewDetails = (business: typeof allBusinesses[0]) => {
     setSelectedListing(business);
@@ -128,29 +136,50 @@ export default function Businesses() {
                 <p className="text-sm text-muted-foreground/60">Try adjusting your filters</p>
               </div>
             ) : (
-              <div className="flex flex-col gap-5">
-                {interleaveAds(filtered, mockAds).map((item, i) => {
-                  if ('isAd' in item) {
+              <>
+                <div className="flex flex-col gap-5">
+                  {interleaveAds(paginated, mockAds, currentPage - 1).map((item, i) => {
+                    if ('isAd' in item) {
+                      return (
+                        <AdCard
+                          key={item.id}
+                          ad={item}
+                          style={{ animationDelay: `${i * 0.04}s` }}
+                        />
+                      );
+                    }
+                    const business = item as typeof filtered[0];
                     return (
-                      <AdCard
-                        key={item.id}
-                        ad={item}
+                      <FeedListingCard
+                        key={business.id ?? i}
+                        {...business}
+                        theme="amber"
+                        onViewDetails={() => handleViewDetails(business)}
                         style={{ animationDelay: `${i * 0.04}s` }}
                       />
                     );
-                  }
-                  const business = item as typeof filtered[0];
-                  return (
-                    <FeedListingCard
-                      key={i}
-                      {...business}
-                      theme="amber"
-                      onViewDetails={() => handleViewDetails(business)}
-                      style={{ animationDelay: `${i * 0.04}s` }}
-                    />
-                  );
-                })}
-              </div>
+                  })}
+                </div>
+                {totalPages > 1 && (
+                  <div className="flex items-center justify-center gap-3 mt-8">
+                    <button
+                      onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+                      disabled={currentPage === 1}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-white text-sm font-medium hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <ChevronLeft className="h-4 w-4" /> Previous
+                    </button>
+                    <span className="text-sm text-muted-foreground">Page {currentPage} of {totalPages}</span>
+                    <button
+                      onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+                      disabled={currentPage === totalPages}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-xl border border-border bg-white text-sm font-medium hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next <ChevronRight className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </>
             )}
           </main>
         </div>

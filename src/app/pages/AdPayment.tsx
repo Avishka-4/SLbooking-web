@@ -16,6 +16,7 @@ export default function AdPayment() {
   const [totalPrice, setTotalPrice] = useState<number>(0);
   const [adName, setAdName]       = useState<string>('');
   const [adMediaUrl, setAdMediaUrl] = useState<string>('');
+  const [adLink, setAdLink]       = useState<string>('');
   const [listingId, setListingId] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
   const [receiptFile, setReceiptFile]   = useState<File | null>(null);
@@ -30,6 +31,7 @@ export default function AdPayment() {
     setTotalPrice(parseInt(sessionStorage.getItem('adTotalPrice') || '0'));
     setAdName(sessionStorage.getItem('adName') || '');
     setAdMediaUrl(sessionStorage.getItem('adMediaUrl') || '');
+    setAdLink(sessionStorage.getItem('adLink') || '');
     setListingId(sessionStorage.getItem('listing_id'));
     setPackageId(sessionStorage.getItem('package_id'));
   }, []);
@@ -88,6 +90,7 @@ export default function AdPayment() {
         ad_media_url:   adMediaUrl || undefined,
         ad_type:        adType     || undefined,
         ad_duration:    duration   || undefined,
+        ad_link:        adLink     || undefined,
       });
 
       setUploaded(true);
