@@ -39,14 +39,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     let cancelled = false;
+    let inFlight = false;
 
     const fetchMe = async () => {
+      if (inFlight) return; // prevent duplicate concurrent fetches
+      inFlight = true;
       try {
         const me = await api.get<User>('/api/auth/me');
-        // Admin accounts belong to the admin portal only — treat them as not logged in here.
         if (!cancelled) setUser(me.role === 'admin' ? null : me);
       } catch {
-        // Access token may have expired — try refreshing with the 30-day refresh token cookie
         try {
           await api.post('/api/auth/refresh', {});
           const me = await api.get<User>('/api/auth/me');
@@ -55,32 +56,35 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           if (!cancelled) setUser(null);
         }
       } finally {
+        inFlight = false;
         if (!cancelled) setReady(true);
       }
     };
 
+    // Always call fetchMe immediately on mount — don't rely solely on onAuthStateChange timing
+    fetchMe();
+
     if (supabase) {
-      // onAuthStateChange fires INITIAL_SESSION on mount.
-      // Always call fetchMe() so custom-JWT logins (no Supabase session) stay authenticated.
-      const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      const { data: { subscription } } = supabase.auth.onAuthStateChange((event, _session) => {
         if (cancelled) return;
-        if (session) {
-          fetchMe();
-        } else {
-          // No Supabase session — still try the custom JWT / refresh-token path
+        if (event === 'SIGNED_OUT') {
+          // Supabase session was signed out — clear state immediately
+          setUser(null);
+          setReady(true);
+        } else if (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED') {
+          // Re-verify after OAuth sign-in or Supabase token refresh
           fetchMe();
         }
+        // INITIAL_SESSION is handled by the direct fetchMe() call above
       });
 
       return () => {
         cancelled = true;
         subscription.unsubscribe();
       };
-    } else {
-      // No Supabase — rely solely on JWT cookie via /api/auth/me
-      fetchMe();
-      return () => { cancelled = true; };
     }
+
+    return () => { cancelled = true; };
   }, []);
 
   const login = async (email: string, password: string) => {

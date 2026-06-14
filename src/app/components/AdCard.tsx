@@ -39,10 +39,10 @@ export function AdCard({ ad, style }: AdCardProps) {
         borderRadius: 20,
         /* Glowing animated border via box-shadow */
         boxShadow: hovered
-          ? '0 0 0 3px #f59e0b, 0 16px 40px rgba(245,158,11,0.35), 0 4px 12px rgba(0,0,0,0.12)'
+          ? '0 0 0 3px #f59e0b, 0 24px 56px rgba(245,158,11,0.45), 0 8px 20px rgba(0,0,0,0.18)'
           : '0 0 0 2.5px #fbbf24, 0 8px 24px rgba(245,158,11,0.2)',
-        transform: hovered ? 'translateY(-4px) scale(1.015)' : 'translateY(0) scale(1)',
-        transition: 'all 0.28s cubic-bezier(0.34,1.56,0.64,1)',
+        transform: hovered ? 'translateY(-8px) scale(1.03)' : 'translateY(0) scale(1)',
+        transition: 'all 0.35s cubic-bezier(0.34,1.56,0.64,1)',
         overflow: 'hidden',
         background: '#fff',
       }}
@@ -73,8 +73,8 @@ export function AdCard({ ad, style }: AdCardProps) {
           alt={ad.headline}
           style={{
             width: '100%', height: '100%', objectFit: 'cover',
-            transform: hovered ? 'scale(1.07)' : 'scale(1)',
-            transition: 'transform 0.4s ease',
+            transform: hovered ? 'scale(1.18)' : 'scale(1)',
+            transition: 'transform 0.5s cubic-bezier(0.25,0.46,0.45,0.94)',
           }}
         />
 

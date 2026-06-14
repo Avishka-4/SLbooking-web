@@ -150,6 +150,27 @@ export default function CreateAd() {
 
       setUploadPct(100);
 
+      // Create the sponsored_ad record now so payment receipt can be attached later
+      let adId = '';
+      try {
+        const adRes = await fetch('/api/ads', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            headline:        adName.trim(),
+            description:     adDesc.trim() || undefined,
+            image_url:       url,
+            advertiser_name: adName.trim(),
+            link:            adLink.trim() || undefined,
+          }),
+        });
+        if (adRes.ok) {
+          const adJson = await adRes.json() as { id?: string };
+          adId = adJson.id ?? '';
+        }
+      } catch { /* non-fatal — slip won't auto-attach but ad still submits */ }
+
       /* Write BOTH keys so AdPricing picks it up regardless of which key it reads */
       const typeVal = mediaType === 'poster' ? 'image' : 'video';
       sessionStorage.setItem('adType',        typeVal);
@@ -158,6 +179,7 @@ export default function CreateAd() {
       sessionStorage.setItem('adDescription',  adDesc.trim());
       sessionStorage.setItem('adLink',         adLink.trim());
       sessionStorage.setItem('adMediaUrl',     url);
+      if (adId) sessionStorage.setItem('adId', adId);
 
       await new Promise(r => setTimeout(r, 380));
       router.push('/ad-pricing');

@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { ProfileGateDialog } from './ProfileGateDialog';
 import { useProfileGate } from '../hooks/useProfileGate';
 
-export type FeedTheme = 'emerald' | 'purple' | 'indigo' | 'amber' | 'teal' | 'blue';
+export type FeedTheme = 'emerald' | 'purple' | 'indigo' | 'amber' | 'teal' | 'blue' | 'green';
 
 const themes: Record<FeedTheme, {
   badge: string;
@@ -19,6 +19,15 @@ const themes: Record<FeedTheme, {
   tag: string;
   accent: string;
 }> = {
+  green: {
+    badge: 'bg-green-50 text-green-700 border border-green-200',
+    dot: 'bg-green-500',
+    price: 'text-green-600',
+    btn: 'from-green-500 to-emerald-600',
+    btnShadow: 'shadow-green-500/30',
+    tag: 'bg-green-50 text-green-700',
+    accent: 'from-green-400 to-emerald-500',
+  },
   emerald: {
     badge: 'bg-emerald-50 text-emerald-700 border border-emerald-200',
     dot: 'bg-emerald-500',
@@ -175,7 +184,7 @@ export function FeedListingCard({
           {/* LEFT: Image */}
           <div className="relative flex-shrink-0 w-full sm:w-52 md:w-64 lg:w-72 h-52 sm:h-auto overflow-hidden">
             <img
-              src={image}
+              src={image || undefined}
               alt={title}
               className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
             />

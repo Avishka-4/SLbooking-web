@@ -28,6 +28,27 @@ export async function GET(request: NextRequest) {
   const in73Hours = new Date(now.getTime() + 73 * 60 * 60 * 1000).toISOString();
 
   try {
+    // ── 1. Archive listings whose expiry date has passed ────────────────────
+    const { error: archiveErr } = await supabase
+      .from('listings')
+      .update({ status: 'expired', updated_at: now.toISOString() })
+      .eq('status', 'active')
+      .not('expires_at', 'is', null)
+      .lte('expires_at', now.toISOString());
+
+    if (archiveErr) console.error('[cron/check-expiry] archive listings:', archiveErr);
+
+    // ── 2. Delete sponsored ads whose expiry date has passed ────────────────
+    const { error: adDeleteErr } = await supabase
+      .from('sponsored_ads')
+      .delete()
+      .eq('status', 'active')
+      .not('expires_at', 'is', null)
+      .lte('expires_at', now.toISOString());
+
+    if (adDeleteErr) console.error('[cron/check-expiry] delete expired ads:', adDeleteErr);
+
+    // ── 3. Send reminder emails for listings expiring within 73 h ───────────
     const { data: listings, error } = await supabase
       .from('listings_with_stats')
       .select('id, title, expires_at, host_email, host_name')
@@ -38,9 +59,6 @@ export async function GET(request: NextRequest) {
 
     if (error) throw error;
     const rows = listings ?? [];
-    if (!rows.length) {
-      return NextResponse.json({ sent: 0, message: 'No listings expiring within 73h' });
-    }
 
     let sent = 0;
     const errors: string[] = [];

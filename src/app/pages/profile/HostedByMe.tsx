@@ -9,7 +9,8 @@ import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
   MapPin, Settings, GraduationCap, Briefcase, TreePine, Car,
-  RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2, Flame, Zap
+  RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2, Flame, Zap,
+  Archive, RefreshCw
 } from 'lucide-react';
 
 interface HostedListing {
@@ -249,7 +250,7 @@ export default function HostedByMe() {
             { label: 'Total Listings', value: hostedListings.length, color: 'text-primary', icon: <HomeIcon className="h-5 w-5" /> },
             { label: 'Active', value: hostedListings.filter((l) => l.status === 'active').length, color: 'text-green-600', icon: <Eye className="h-5 w-5" /> },
             { label: 'Expiring Soon', value: hostedListings.filter((l) => { if (!l.expiresAt) return false; const diff = new Date(l.expiresAt).getTime() - Date.now(); return diff > 0 && diff <= 3 * 24 * 60 * 60 * 1000; }).length, color: 'text-orange-600', icon: <Clock className="h-5 w-5" /> },
-            { label: 'Total Views', value: hostedListings.reduce((sum, l) => sum + l.views, 0).toLocaleString(), color: 'text-blue-600', icon: <Eye className="h-5 w-5" /> },
+            { label: 'Archived', value: hostedListings.filter((l) => l.status === 'expired' || (!l.expiresAt ? false : new Date(l.expiresAt).getTime() <= Date.now())).length, color: 'text-gray-500', icon: <Archive className="h-5 w-5" /> },
           ].map((stat) => (
             <div key={stat.label} className="bg-white border border-border rounded-2xl p-5 shadow-sm hover:shadow-md transition-shadow">
               <div className="flex items-center justify-between mb-2">
@@ -296,20 +297,44 @@ export default function HostedByMe() {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {filteredListings.map((listing) => {
             const typeConfig = getTypeConfig(listing.type);
+            const isArchived = listing.status === 'expired' ||
+              (listing.expiresAt ? new Date(listing.expiresAt).getTime() <= Date.now() : false);
+            const expiredOn = listing.expiresAt ? new Date(listing.expiresAt) : null;
+
             return (
-              <div key={listing.id} className="bg-white border border-border rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all group">
+              <div
+                key={listing.id}
+                className={`border rounded-2xl overflow-hidden shadow-sm transition-all group ${
+                  isArchived
+                    ? 'bg-gray-50 border-gray-200 opacity-90'
+                    : 'bg-white border-border hover:shadow-xl'
+                }`}
+              >
                 {/* Image */}
                 <div className="relative">
                   {listing.image ? (
-                    <img src={listing.image} alt={listing.title} className="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300" />
+                    <img
+                      src={listing.image}
+                      alt={listing.title}
+                      className={`w-full h-48 object-cover transition-transform duration-300 ${isArchived ? 'grayscale-[40%]' : 'group-hover:scale-105'}`}
+                    />
                   ) : (
                     <div className="w-full h-48 bg-muted flex items-center justify-center text-muted-foreground text-sm">No image</div>
                   )}
-                  <div className={`absolute top-3 left-3 px-3 py-1.5 ${typeConfig.bgColor} ${typeConfig.textColor} rounded-lg text-xs font-bold flex items-center gap-1 shadow-md backdrop-blur-sm`}>
+
+                  {/* Category badge */}
+                  <div className={`absolute top-3 left-3 px-3 py-1.5 ${isArchived ? 'bg-gray-100 text-gray-500' : typeConfig.bgColor + ' ' + typeConfig.textColor} rounded-lg text-xs font-bold flex items-center gap-1 shadow-md backdrop-blur-sm`}>
                     {typeConfig.icon}
                     {typeConfig.label}
                   </div>
-                  {listing.expiresAt && (() => {
+
+                  {/* Archived ribbon */}
+                  {isArchived ? (
+                    <div className="absolute top-3 right-3 flex items-center gap-1.5 px-3 py-1.5 bg-gray-700/90 text-white rounded-lg text-xs font-bold shadow-md backdrop-blur-sm">
+                      <Archive className="h-3 w-3" />
+                      Archived
+                    </div>
+                  ) : listing.expiresAt && (() => {
                     const diff = new Date(listing.expiresAt!).getTime() - Date.now();
                     if (diff > 0 && diff <= 3 * 24 * 60 * 60 * 1000) return (
                       <div className="absolute top-3 right-3 px-3 py-1.5 bg-orange-500 text-white rounded-lg text-xs font-bold shadow-md animate-pulse">
@@ -319,11 +344,24 @@ export default function HostedByMe() {
                     );
                     return null;
                   })()}
+
+                  {/* Archived overlay banner */}
+                  {isArchived && (
+                    <div className="absolute bottom-0 inset-x-0 bg-gradient-to-t from-gray-900/80 to-transparent px-4 pt-6 pb-3">
+                      <div className="flex items-center gap-2">
+                        <Archive className="h-4 w-4 text-gray-300 flex-shrink-0" />
+                        <p className="text-white text-xs font-medium leading-tight">
+                          Archived due to expiry
+                          {expiredOn ? ` on ${expiredOn.toLocaleDateString('en-LK', { day: 'numeric', month: 'short', year: 'numeric' })}` : ''}
+                        </p>
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Content */}
                 <div className="p-5">
-                  <h3 className="font-bold text-foreground text-lg mb-2 line-clamp-1">{listing.title}</h3>
+                  <h3 className={`font-bold text-lg mb-2 line-clamp-1 ${isArchived ? 'text-gray-500' : 'text-foreground'}`}>{listing.title}</h3>
                   <p className="text-sm text-muted-foreground flex items-center gap-1 mb-3">
                     <MapPin className="h-3.5 w-3.5" />
                     {listing.location}
@@ -332,8 +370,8 @@ export default function HostedByMe() {
                   {/* Stats */}
                   <div className="flex items-center gap-4 mb-4 text-sm">
                     <span className="flex items-center gap-1">
-                      <span className="text-yellow-500">★</span>
-                      <span className="font-semibold">{listing.rating}</span>
+                      <span className={isArchived ? 'text-gray-400' : 'text-yellow-500'}>★</span>
+                      <span className={`font-semibold ${isArchived ? 'text-gray-400' : ''}`}>{listing.rating}</span>
                       <span className="text-muted-foreground">({listing.reviews})</span>
                     </span>
                     <span className="text-muted-foreground">•</span>
@@ -347,27 +385,50 @@ export default function HostedByMe() {
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-xs text-muted-foreground mb-1">Price</p>
-                        <p className="font-bold text-primary text-lg">{listing.price}</p>
+                        <p className={`font-bold text-lg ${isArchived ? 'text-gray-400' : 'text-primary'}`}>{listing.price}</p>
                       </div>
                     </div>
-                    <div>
-                      <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1 font-medium">
-                        <Clock className="h-3 w-3" />
-                        Ad Expiry Countdown
-                      </p>
-                      <ExpiryCountdown expiresAt={listing.expiresAt} />
-                    </div>
+
+                    {isArchived ? (
+                      <div className="flex items-start gap-2.5 p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                        <Archive className="h-4 w-4 text-amber-600 flex-shrink-0 mt-0.5" />
+                        <div>
+                          <p className="text-xs font-bold text-amber-700 mb-0.5">Listing Archived</p>
+                          <p className="text-xs text-amber-600 leading-snug">
+                            This listing is no longer visible to the public. Renew it to make it active again.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <div>
+                        <p className="text-xs text-muted-foreground mb-2 flex items-center gap-1 font-medium">
+                          <Clock className="h-3 w-3" />
+                          Listing Expiry Countdown
+                        </p>
+                        <ExpiryCountdown expiresAt={listing.expiresAt} />
+                      </div>
+                    )}
                   </div>
 
                   {/* Actions */}
                   <div className="flex gap-2">
-                    <button
-                      onClick={() => handleEditListing(listing)}
-                      className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-accent transition-colors text-sm font-semibold"
-                    >
-                      <RotateCcw className="h-4 w-4" />
-                      Resume
-                    </button>
+                    {isArchived ? (
+                      <button
+                        onClick={() => handleEditListing(listing)}
+                        className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-amber-500 to-orange-500 text-white rounded-xl hover:from-amber-600 hover:to-orange-600 transition-colors text-sm font-semibold shadow-sm"
+                      >
+                        <RefreshCw className="h-4 w-4" />
+                        Renew Listing
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleEditListing(listing)}
+                        className="flex-1 flex items-center justify-center gap-2 px-4 py-2.5 bg-primary text-white rounded-xl hover:bg-accent transition-colors text-sm font-semibold"
+                      >
+                        <RotateCcw className="h-4 w-4" />
+                        Resume
+                      </button>
+                    )}
                     <button
                       onClick={() => handleDeleteListing(listing.id)}
                       disabled={deletingId === listing.id}

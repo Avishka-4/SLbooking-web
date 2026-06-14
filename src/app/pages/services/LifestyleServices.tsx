@@ -7,7 +7,8 @@ import { LifestyleFilter, LifestyleFilters } from '../../components/LifestyleFil
 import { PostAdSection } from '../../components/PostAdSection';
 import { ListingDetailModal } from '../../components/ListingDetailModal';
 import { AdCard } from '../../components/AdCard';
-import { interleaveAds, mockAds } from '../../lib/adUtils';
+import { interleaveAds } from '../../lib/adUtils';
+import { useSponsoredAds } from '../../hooks/useSponsoredAds';
 import { Search, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { api } from '../../lib/apiClient';
@@ -25,10 +26,14 @@ function mapListing(item: any) {
     price,
     rating: Number(item.avg_rating ?? 0),
     reviews: Number(item.review_count ?? 0),
+    hostName: item.host_name ?? undefined,
+    hostPhone: item.host_phone ?? undefined,
+    hostEmail: item.host_email ?? undefined,
   };
 }
 
 export default function LifestyleServices() {
+  const sponsoredAds = useSponsoredAds();
   const [allServices, setAllServices] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<LifestyleFilters>({
@@ -119,7 +124,7 @@ export default function LifestyleServices() {
             ) : (
               <>
                 <div className="flex flex-col gap-5">
-                  {interleaveAds(paginated, mockAds, currentPage - 1).map((item, i) => {
+                  {interleaveAds(paginated, sponsoredAds, currentPage - 1).map((item, i) => {
                     if ('isAd' in item) {
                       return (
                         <AdCard

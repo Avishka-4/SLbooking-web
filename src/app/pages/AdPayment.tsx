@@ -19,6 +19,7 @@ export default function AdPayment() {
   const [adLink, setAdLink]       = useState<string>('');
   const [listingId, setListingId] = useState<string | null>(null);
   const [packageId, setPackageId] = useState<string | null>(null);
+  const [adId, setAdId]           = useState<string | null>(null);
   const [receiptFile, setReceiptFile]   = useState<File | null>(null);
   const [receiptPreview, setReceiptPreview] = useState<string>('');
   const [uploading, setUploading] = useState(false);
@@ -34,6 +35,7 @@ export default function AdPayment() {
     setAdLink(sessionStorage.getItem('adLink') || '');
     setListingId(sessionStorage.getItem('listing_id'));
     setPackageId(sessionStorage.getItem('package_id'));
+    setAdId(sessionStorage.getItem('adId'));
   }, []);
 
   const handleReceiptUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -80,7 +82,7 @@ export default function AdPayment() {
       if (!slipUrl) throw new Error('Receipt upload did not return a URL. Please try again.');
 
       // 2. Create the payment record — admin notified with receipt
-      await api.post('/api/payments', {
+      const paymentRes = await api.post<{ payment_ref?: string }>('/api/payments', {
         listing_id:     listingId  ?? undefined,
         package_id:     packageId  ?? undefined,
         amount_lkr:     totalPrice > 0 ? totalPrice : 1,
@@ -92,6 +94,46 @@ export default function AdPayment() {
         ad_duration:    duration   || undefined,
         ad_link:        adLink     || undefined,
       });
+
+      // 3. Ensure a sponsored_ad record exists — create it here if CreateAd didn't (fallback)
+      let activeAdId = adId;
+      if (!activeAdId && adName) {
+        try {
+          const adRes = await fetch('/api/ads', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              headline:        adName,
+              image_url:       adMediaUrl || undefined,
+              link:            adLink     || undefined,
+              advertiser_name: adName,
+            }),
+          });
+          if (adRes.ok) {
+            const j = await adRes.json() as { id?: string };
+            activeAdId = j.id ?? null;
+          }
+        } catch { /* non-fatal */ }
+      }
+
+      // 4. Attach receipt + payment details to the sponsored_ad record
+      if (activeAdId) {
+        try {
+          await fetch('/api/ads', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'include',
+            body: JSON.stringify({
+              id:            activeAdId,
+              slip_url:      slipUrl,
+              payment_ref:   paymentRes?.payment_ref ?? undefined,
+              amount_lkr:    totalPrice > 0 ? totalPrice : 1,
+              duration_days: duration   > 0 ? duration  : undefined,
+            }),
+          });
+        } catch { /* non-fatal */ }
+      }
 
       setUploaded(true);
       setTimeout(() => router.push('/profile/payments'), 3000);

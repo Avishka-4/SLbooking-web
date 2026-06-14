@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLikedPosts } from '../contexts/LikedPostsContext';
 import { useRouter } from 'next/navigation';
 import { MapEmbed } from './MapEmbed';
+import { AddReviewDialog } from './AddReviewDialog';
 
 interface ListingDetail {
   id?: string | number;
@@ -107,6 +108,7 @@ export function ListingDetailModal({
 }: ListingDetailModalProps) {
   const [currentMediaIndex, setCurrentMediaIndex] = useState(0);
   const [showContact, setShowContact] = useState(false);
+  const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [calcCheckIn, setCalcCheckIn] = useState(filterCheckIn);
   const [calcCheckOut, setCalcCheckOut] = useState(filterCheckOut);
   const { isLoggedIn } = useAuth();
@@ -119,6 +121,7 @@ export function ListingDetailModal({
       setCalcCheckOut(filterCheckOut);
       setCurrentMediaIndex(0);
       setShowContact(false);
+      setShowReviewDialog(false);
     }
   }, [isOpen, listing?.id, filterCheckIn, filterCheckOut]);
 
@@ -325,6 +328,11 @@ export function ListingDetailModal({
                       <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
                       <span className="font-semibold">{listing.rating}</span>
                       <span className="text-gray-400">({listing.reviews ?? 0})</span>
+                    </span>
+                  )}
+                  {listingId && (
+                    <span className="flex items-center gap-1 text-xs text-gray-400 bg-gray-100 px-2 py-0.5 rounded-full font-mono">
+                      ID: {listingId}
                     </span>
                   )}
                 </div>
@@ -834,14 +842,23 @@ export function ListingDetailModal({
                 <p className="text-xs text-gray-500">Price</p>
                 <p className="text-lg font-bold text-gray-900">{listing.price}</p>
               </div>
-              <button
-                onClick={() => setShowContact((v) => !v)}
-                className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-semibold text-sm hover:shadow-lg hover:scale-105 transition-all"
-              >
-                <MessageCircle className="h-4 w-4" />
-                Contact Host
-                {showContact ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setShowReviewDialog(true)}
+                  className="flex items-center gap-2 px-4 py-2.5 bg-yellow-400 hover:bg-yellow-500 text-white rounded-xl font-semibold text-sm hover:shadow-lg hover:scale-105 transition-all"
+                >
+                  <Star className="h-4 w-4" />
+                  Review
+                </button>
+                <button
+                  onClick={() => setShowContact((v) => !v)}
+                  className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-semibold text-sm hover:shadow-lg hover:scale-105 transition-all"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  Contact Host
+                  {showContact ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                </button>
+              </div>
             </div>
 
             {/* Contact reveal panel */}
@@ -892,6 +909,12 @@ export function ListingDetailModal({
           </div>
         </div>
       </div>
+
+      <AddReviewDialog
+        open={showReviewDialog}
+        onOpenChange={setShowReviewDialog}
+        listingId={listingId || undefined}
+      />
     </div>
   );
 }

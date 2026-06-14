@@ -1,70 +1,38 @@
 import { Ad } from '../components/AdCard';
 
-export const mockAds: Ad[] = [
-  {
-    id: 'ad-1',
-    isAd: true,
-    headline: 'Sigiriya Rock View Villas',
-    description: 'Luxury villas with panoramic views of Sigiriya Rock. Special early-bird rates available now — limited slots!',
-    imageUrl: 'https://images.unsplash.com/photo-1588880331179-bc9b93a8cb5e?w=600&h=600&fit=crop&q=80',
-    ctaText: 'View Offer',
-    advertiserName: 'Sigiriya Heritage Hotels',
-    category: 'Hotel',
-    link: '/services/rentals',
-  },
-  {
-    id: 'ad-2',
-    isAd: true,
-    headline: 'Premium Event Venues — Colombo',
-    description: 'Host your dream wedding or corporate event at our award-winning venues. Book now for 2025 dates.',
-    imageUrl: 'https://images.unsplash.com/photo-1519225421980-715cb0215aed?w=600&h=600&fit=crop&q=80',
-    ctaText: 'Explore Venues',
-    advertiserName: 'Colombo Grand Events',
-    category: 'Venue',
-    link: '/market/businesses',
-  },
-  {
-    id: 'ad-3',
-    isAd: true,
-    headline: 'Prime Land Plots in Kandy Hills',
-    description: 'Residential plots near Kandy Lake with clear deed. Starting from Rs. 2.5M. Flexible payment plans.',
-    imageUrl: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?w=600&h=600&fit=crop&q=80',
-    ctaText: 'View Land',
-    advertiserName: 'Kandy Hills Real Estate',
-    category: 'Land',
-    link: '/market/lands',
-  },
-  {
-    id: 'ad-4',
-    isAd: true,
-    headline: 'Luxury SUV Fleet — Island-Wide',
-    description: 'Comfortable, air-conditioned SUVs for hire across Sri Lanka. Free driver available. Airport pickup included.',
-    imageUrl: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=600&h=600&fit=crop&q=80',
-    ctaText: 'Book a Vehicle',
-    advertiserName: 'SL Premier Vehicles',
-    category: 'Vehicle',
-    link: '/market/vehicles',
-  },
-  {
-    id: 'ad-5',
-    isAd: true,
-    headline: 'Beachfront Bungalows — Unawatuna',
-    description: 'Wake up to ocean waves. Fully-furnished beach bungalows for short & long-term rental in Unawatuna.',
-    imageUrl: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=600&h=600&fit=crop&q=80',
-    ctaText: 'See Rentals',
-    advertiserName: 'Unawatuna Coastal Stays',
-    category: 'Rental',
-    link: '/services/rentals',
-  },
-];
+// Per-page-load cache (cleared on each hard refresh automatically)
+let _adsCache: Ad[] | null = null;
 
-/**
- * Inserts 1 ad per page of items, rotating by page index (0-based).
- * The ad is placed after item 5 (or at the end if fewer items).
- */
+// Evaluated once per module load — a new random number on every full page refresh
+const PAGE_LOAD_AD_OFFSET = typeof window !== 'undefined' ? Math.floor(Math.random() * 997) : 0;
+
+export async function fetchAds(): Promise<Ad[]> {
+  if (_adsCache !== null) return _adsCache;
+  try {
+    const res = await fetch('/api/ads');
+    if (!res.ok) return [];
+    const json = await res.json();
+    _adsCache = (json.data ?? []).map((a: any): Ad => ({
+      id: a.id,
+      isAd: true,
+      headline: a.headline ?? '',
+      description: a.description ?? '',
+      imageUrl: a.image_url ?? '',
+      ctaText: a.cta_text ?? 'Learn More',
+      advertiserName: a.advertiser_name ?? '',
+      category: a.category ?? '',
+      link: a.link ?? undefined,
+    }));
+    return _adsCache!;
+  } catch {
+    return [];
+  }
+}
+
 export function interleaveAds<T>(items: T[], ads: Ad[], pageIndex = 0): (T | Ad)[] {
   if (!ads.length || !items.length) return items;
-  const ad = { ...ads[pageIndex % ads.length], id: `ad-page-${pageIndex}` } as Ad;
+  const offset = PAGE_LOAD_AD_OFFSET;
+  const ad = { ...ads[(pageIndex + offset) % ads.length], id: `ad-page-${pageIndex}` } as Ad;
   const result: (T | Ad)[] = [...items];
   result.splice(Math.min(5, result.length), 0, ad);
   return result;

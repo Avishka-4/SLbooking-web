@@ -82,6 +82,7 @@ export default function Login() {
       if (mode === 'register') await register({ email, password, name, phone });
       else await login(email, password);
       const params = new URLSearchParams(window.location.search);
+      router.refresh();
       router.push(params.get('next') ?? '/');
     } catch (err) {
       setSubmitting(false);

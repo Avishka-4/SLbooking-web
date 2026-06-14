@@ -2,7 +2,7 @@
 
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
-import { HelpCircle, Shield, FileText, ChevronDown, DollarSign, RotateCcw, XCircle, Ticket } from 'lucide-react';
+import { HelpCircle, Shield, FileText, ChevronDown, DollarSign, RotateCcw, XCircle, Ticket, Clock, Archive } from 'lucide-react';
 import { useState } from 'react';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_HOURS } from '../lib/config';
 
@@ -62,11 +62,12 @@ export default function Support() {
           <p className="text-muted-foreground text-lg">Everything you need to know about SLbooking</p>
           
           {/* Quick Links */}
-          <div className="grid grid-cols-2 md:grid-cols-3 gap-4 mt-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
             {[
               { icon: <HelpCircle className="h-5 w-5" />, label: 'FAQs', id: 'faqs' },
               { icon: <Shield className="h-5 w-5" />, label: 'Privacy Policy', id: 'privacy' },
-              { icon: <FileText className="h-5 w-5" />, label: 'Terms of Service', id: 'terms' }
+              { icon: <FileText className="h-5 w-5" />, label: 'Terms of Service', id: 'terms' },
+              { icon: <Clock className="h-5 w-5" />, label: 'Expiry Policy', id: 'expiry-policy' },
             ].map((link) => (
               <button
                 key={link.id}
@@ -208,6 +209,108 @@ export default function Support() {
             <div>
               <h3 className="text-xl font-bold text-foreground mb-3">9. Contact Information</h3>
               <p>For any questions about these Terms of Service, please contact us at slbooking.lk@gmail.com or +94 74 233 0023.</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Content Expiry Policy Section */}
+        <section id="expiry-policy" className="scroll-mt-24">
+          <div className="flex items-center gap-3 mb-6">
+            <Clock className="h-6 w-6 text-primary" />
+            <h2 className="text-3xl font-bold text-foreground">Content Expiry Policy</h2>
+          </div>
+
+          {/* Visual summary cards */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
+            {/* Ads card */}
+            <div className="relative overflow-hidden rounded-2xl border-2 border-red-200 bg-red-50 p-6">
+              <div className="absolute top-0 right-0 w-28 h-28 opacity-[0.07]">
+                <Clock className="w-full h-full text-red-600" />
+              </div>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2.5 bg-red-100 rounded-xl">
+                  <Clock className="h-5 w-5 text-red-600" />
+                </div>
+                <h3 className="text-lg font-bold text-red-800">Sponsored Ads</h3>
+              </div>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="px-2.5 py-1 bg-red-600 text-white text-xs font-bold rounded-full uppercase tracking-wide">Permanently Deleted</span>
+              </div>
+              <p className="text-sm text-red-700 leading-relaxed">
+                When a sponsored ad reaches its expiry date, it is <strong>automatically and permanently removed</strong> from the platform. The ad will no longer appear in any feed or search result. Ad data cannot be recovered after deletion.
+              </p>
+            </div>
+
+            {/* Listings card */}
+            <div className="relative overflow-hidden rounded-2xl border-2 border-amber-200 bg-amber-50 p-6">
+              <div className="absolute top-0 right-0 w-28 h-28 opacity-[0.07]">
+                <Archive className="w-full h-full text-amber-600" />
+              </div>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2.5 bg-amber-100 rounded-xl">
+                  <Archive className="h-5 w-5 text-amber-600" />
+                </div>
+                <h3 className="text-lg font-bold text-amber-800">Listings (All 6 Types)</h3>
+              </div>
+              <div className="flex items-center gap-2 mb-3">
+                <span className="px-2.5 py-1 bg-amber-500 text-white text-xs font-bold rounded-full uppercase tracking-wide">Archived</span>
+                <span className="px-2.5 py-1 bg-green-600 text-white text-xs font-bold rounded-full uppercase tracking-wide">Renewable</span>
+              </div>
+              <p className="text-sm text-amber-700 leading-relaxed">
+                When a listing (rental, business, land, vehicle, lifestyle service, or tutoring) reaches its expiry date, it is <strong>automatically archived</strong>. It disappears from public search and browse pages, but remains visible to you in your "Hosted by Me" dashboard so you can renew or delete it.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-white rounded-2xl border border-border p-8 space-y-6 text-muted-foreground leading-relaxed">
+            <p className="text-sm text-gray-400">Last Updated: June 14, 2026</p>
+
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-3">1. Sponsored Ads — Automatic Deletion on Expiry</h3>
+              <p>
+                Every sponsored advertisement on SLbooking is assigned an expiry date at the time of creation. When the clock reaches that date and time, the ad is <strong>automatically and permanently deleted</strong> from our servers. This applies regardless of the ad's current status. Advertisers are encouraged to keep track of their ad expiry dates and purchase a new campaign before the current one expires if continued visibility is required.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-3">2. Listings — Automatic Archiving on Expiry</h3>
+              <p>
+                All six listing categories — <strong>Rentals, Businesses, Lands, Vehicles, Lifestyle Services, and Tutoring</strong> — carry an expiry date. When a listing reaches its expiry:
+              </p>
+              <ul className="list-disc list-inside mt-3 space-y-1.5 ml-2">
+                <li>Its status is changed to <span className="font-semibold text-gray-700">Archived</span>.</li>
+                <li>It is immediately <strong>hidden from all public browse pages, search results, and feeds</strong>.</li>
+                <li>It remains accessible to the host in the <span className="font-semibold text-gray-700">"Hosted by Me"</span> section, clearly labelled as <em>"Archived due to expiry"</em>.</li>
+                <li>No other user can view, contact, or book the archived listing.</li>
+              </ul>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-3">3. Expiry Reminder Emails</h3>
+              <p>
+                To help you plan ahead, SLbooking sends automated reminder emails to the listing host at <strong>72 hours, 48 hours, and 24 hours</strong> before the listing's expiry date. Make sure your account email address is up to date so you do not miss these reminders.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-3">4. How to Renew an Archived Listing</h3>
+              <p>
+                Hosts can renew an archived listing at any time by visiting <strong>Profile → Hosted by Me</strong> and clicking <span className="font-semibold text-amber-600">"Renew Listing"</span> on any archived card. Renewal restores the listing's active status and resets its expiry window according to the plan you select. Renewing a listing re-submits it for the same visibility it had when originally active.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-3">5. Data Retention for Archived Listings</h3>
+              <p>
+                Archived listings and all associated data (images, reviews, view counts) are retained on our servers for up to <strong>90 days</strong> after the archival date, giving hosts ample time to renew. After 90 days of inactivity in archived status, the listing may be permanently removed. Hosts who wish to delete an archived listing earlier can do so at any time from the "Hosted by Me" page.
+              </p>
+            </div>
+
+            <div>
+              <h3 className="text-xl font-bold text-foreground mb-3">6. No Refunds for Expired Content</h3>
+              <p>
+                Listing fees and ad campaign fees are non-refundable once content has been published and has run its active period. If your content expired before you intended due to a platform error, please contact our support team within <strong>7 days</strong> and we will review your case.
+              </p>
             </div>
           </div>
         </section>

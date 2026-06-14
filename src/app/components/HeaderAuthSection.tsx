@@ -13,7 +13,7 @@ export default function HeaderAuthSection() {
   const [mounted, setMounted] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
-  const { isLoggedIn, user, logout } = useAuth();
+  const { isLoggedIn, user, logout, isReady } = useAuth();
   const router = useRouter();
 
   useEffect(() => {
@@ -30,11 +30,12 @@ export default function HeaderAuthSection() {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  if (!mounted) return <div className="w-10 h-10" />;
+  if (!mounted || !isReady) return <div className="w-10 h-10" />;
 
   const handleLogout = async () => {
     await logout();
     setProfileOpen(false);
+    router.refresh();
     router.push('/');
   };
 
@@ -58,12 +59,20 @@ export default function HeaderAuthSection() {
               onClick={() => setProfileOpen(!profileOpen)}
               className="flex items-center gap-2 p-1.5 border border-gray-300 rounded-xl hover:bg-white/20 transition-all"
             >
-              <div
-                className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm"
-                style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 700 }}
-              >
-                {user?.name?.charAt(0)}
-              </div>
+              {user?.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user.name}
+                  className="w-8 h-8 rounded-lg object-cover"
+                />
+              ) : (
+                <div
+                  className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-sm"
+                  style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 700 }}
+                >
+                  {user?.name?.charAt(0)}
+                </div>
+              )}
             </button>
 
             {profileOpen && (

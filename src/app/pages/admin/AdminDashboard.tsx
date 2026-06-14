@@ -16,6 +16,7 @@ import {
   Clock,
   CreditCard,
   DollarSign,
+  ExternalLink,
   Eye,
   FileText,
   GraduationCap,
@@ -1257,17 +1258,16 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
     duration_days: number | null; is_featured: boolean | null;
   };
   type DisplayStatus = 'pending' | 'success' | 'failure' | 'active' | 'draft' | 'suspended' | 'expired';
+  type CombinedRow = ListingRow & { payment: PaymentRow | null; displayStatus: DisplayStatus };
 
   const CATEGORIES = ['all', 'rental', 'vehicle', 'tutoring', 'lifestyle', 'business', 'land'] as const;
   type CategoryFilter = typeof CATEGORIES[number];
   const STATUSES = ['all', 'pending', 'success', 'failure', 'active', 'draft', 'suspended', 'expired'] as const;
   type StatusFilter = typeof STATUSES[number];
 
-  type CombinedRow = ListingRow & { payment: PaymentRow | null; displayStatus: DisplayStatus };
-
   const SS: Record<string, { label: string; color: string; bg: string; border: string }> = {
     pending:   { label: 'Pending',   color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
-    success:   { label: 'Success',   color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+    success:   { label: 'Verified',  color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
     failure:   { label: 'Failure',   color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
     active:    { label: 'Active',    color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
     draft:     { label: 'Draft',     color: '#6b7280', bg: '#f3f4f6', border: '#e5e7eb' },
@@ -1283,6 +1283,8 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   const [loading, setLoading]             = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [lightbox, setLightbox]           = useState<string | null>(null);
+  const [selectedRow, setSelectedRow]     = useState<CombinedRow | null>(null);
+  const [imgIndex, setImgIndex]           = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1293,7 +1295,8 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
       ]);
       setListings(listRes.data ?? []);
       setPayments(payRes.data ?? []);
-    } catch {/* silent */} finally { setLoading(false); }
+    } catch (e) { console.error('[ListingsSection] load failed:', e); toast.error('Failed to load listings.'); }
+    finally { setLoading(false); }
   }, []);
 
   useEffect(() => { void load(); }, [load]);
@@ -1313,10 +1316,18 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   const combined = useMemo<CombinedRow[]>(() => listings.map(l => {
     const pmt = payMap.get(l.id) ?? null;
     let displayStatus: DisplayStatus;
-    if (pmt?.status === 'pending_verification') displayStatus = 'pending';
-    else if (pmt?.status === 'completed')        displayStatus = 'success';
-    else if (pmt?.status === 'failed')           displayStatus = 'failure';
-    else                                          displayStatus = l.status as DisplayStatus;
+    // Listing-level states always win — payment status must not override a suspension or expiry
+    if (l.status === 'suspended' || l.status === 'expired') {
+      displayStatus = l.status as DisplayStatus;
+    } else if (pmt?.status === 'pending_verification') {
+      displayStatus = 'pending';
+    } else if (pmt?.status === 'completed') {
+      displayStatus = 'success';
+    } else if (pmt?.status === 'failed') {
+      displayStatus = 'failure';
+    } else {
+      displayStatus = l.status as DisplayStatus;
+    }
     return { ...l, payment: pmt, displayStatus };
   }), [listings, payMap]);
 
@@ -1335,6 +1346,18 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
     }
     return rows;
   }, [combined, category, statusFilter, search]);
+
+  useEffect(() => {
+    if (filtered.length > 0) {
+      setSelectedRow(prev => {
+        if (prev && filtered.find(r => r.id === prev.id)) return prev;
+        return filtered[0];
+      });
+      setImgIndex(0);
+    } else {
+      setSelectedRow(null);
+    }
+  }, [filtered]);
 
   const handlePaymentAction = async (paymentId: string, action: 'verify' | 'reject') => {
     setActionLoading(paymentId);
@@ -1356,22 +1379,24 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
     finally { setActionLoading(null); }
   };
 
-  const HDRS = ['Listing / Ad', 'Receipt', 'Status', 'Expiring', 'Contact'];
-  const COL  = '1fr 80px 185px 125px 70px';
+  const getPublicUrl = (cat: string) => {
+    const map: Record<string, string> = {
+      rental: '/services/rentals', vehicle: '/market/vehicles',
+      tutoring: '/services/tutoring', lifestyle: '/services/lifestyle',
+      business: '/market/businesses', land: '/market/lands',
+    };
+    return map[cat] ?? '/market';
+  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       {/* Lightbox */}
       {lightbox && (
-        <div
-          onClick={() => setLightbox(null)}
-          style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.9)', padding: 16 }}
-        >
-          <button
-            onClick={() => setLightbox(null)}
-            style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: 36, height: 36, cursor: 'pointer', color: '#fff', fontSize: 18, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-          >✕</button>
-          <img src={lightbox} alt="Receipt" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }} />
+        <div onClick={() => setLightbox(null)} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.92)', padding: 16 }}>
+          <button onClick={() => setLightbox(null)} style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: 40, height: 40, cursor: 'pointer', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <X style={{ width: 18, height: 18 }} />
+          </button>
+          <img src={lightbox} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }} />
         </div>
       )}
 
@@ -1379,23 +1404,17 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h2 style={{ fontWeight: 700, fontSize: '1.5rem', color: '#0f172a', margin: 0 }}>All Listings</h2>
-          <p style={{ color: '#64748b', fontSize: 14, marginTop: 4 }}>Browse, filter and manage all listings</p>
+          <p style={{ color: '#64748b', fontSize: 14, marginTop: 4 }}>Click any listing to review details, receipt and take action</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
           {pendingCount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12 }}>
               <Bell style={{ width: 14, height: 14, color: '#d97706' }} />
-              <span style={{ fontSize: 13, fontWeight: 600, color: '#b45309' }}>
-                {pendingCount} pending payment{pendingCount !== 1 ? 's' : ''} to verify
-              </span>
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#b45309' }}>{pendingCount} payment{pendingCount !== 1 ? 's' : ''} pending</span>
             </div>
           )}
-          <button
-            onClick={() => { void load(); }}
-            style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#ecfdf5', border: '1px solid #d1fae5', borderRadius: 12, fontSize: 13, fontWeight: 600, color: '#059669', cursor: 'pointer' }}
-          >
-            <Loader2 style={{ width: 13, height: 13, animation: loading ? 'spin 1s linear infinite' : 'none' }} />
-            Refresh
+          <button onClick={() => void load()} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#ecfdf5', border: '1px solid #d1fae5', borderRadius: 12, fontSize: 13, fontWeight: 600, color: '#059669', cursor: 'pointer' }}>
+            <Loader2 style={{ width: 13, height: 13, animation: loading ? 'spin 1s linear infinite' : 'none' }} /> Refresh
           </button>
         </div>
       </div>
@@ -1405,17 +1424,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
         {CATEGORIES.map(cat => {
           const count = cat === 'all' ? combined.length : combined.filter(r => r.category === cat).length;
           return (
-            <button
-              key={cat}
-              onClick={() => setCategory(cat)}
-              style={{
-                display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', flexShrink: 0,
-                borderRadius: 12, fontSize: 13, fontWeight: category === cat ? 700 : 500,
-                border: `1px solid ${category === cat ? '#10b981' : '#e5e7eb'}`,
-                background: category === cat ? '#10b981' : '#fff',
-                color: category === cat ? '#fff' : '#6b7280', cursor: 'pointer',
-              }}
-            >
+            <button key={cat} onClick={() => setCategory(cat)} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '8px 16px', flexShrink: 0, borderRadius: 12, fontSize: 13, fontWeight: category === cat ? 700 : 500, border: `1px solid ${category === cat ? '#10b981' : '#e5e7eb'}`, background: category === cat ? '#10b981' : '#fff', color: category === cat ? '#fff' : '#6b7280', cursor: 'pointer' }}>
               {cat === 'all' ? <ListChecks style={{ width: 14, height: 14 }} /> : <CatIcon cat={cat} cls="h-3.5 w-3.5" />}
               {cat === 'all' ? 'All' : cat.charAt(0).toUpperCase() + cat.slice(1)}
               <span style={{ fontSize: 10, borderRadius: 20, padding: '1px 7px', fontWeight: 700, background: category === cat ? 'rgba(255,255,255,0.25)' : '#f0fdf4', color: category === cat ? '#fff' : '#059669' }}>{count}</span>
@@ -1424,183 +1433,247 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
         })}
       </div>
 
-      {/* Filters bar */}
+      {/* Filters */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
         <div style={{ position: 'relative', flex: '1 1 200px', minWidth: 180 }}>
           <Search style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', width: 14, height: 14, color: '#9ca3af' }} />
-          <input
-            type="text"
-            placeholder="Search listings, host…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            style={{ width: '100%', paddingLeft: 30, paddingRight: 10, paddingTop: 8, paddingBottom: 8, background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' }}
-          />
+          <input type="text" placeholder="Search listings, host…" value={search} onChange={e => setSearch(e.target.value)} style={{ width: '100%', paddingLeft: 30, paddingRight: 10, paddingTop: 8, paddingBottom: 8, background: '#f3f4f6', border: '1px solid #e5e7eb', borderRadius: 10, fontSize: 13, outline: 'none', boxSizing: 'border-box' }} />
         </div>
         <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
           {STATUSES.map(s => (
-            <button
-              key={s}
-              onClick={() => setStatusFilter(s)}
-              style={{
-                fontSize: 11, padding: '5px 12px', borderRadius: 20, cursor: 'pointer', border: 'none',
-                background: statusFilter === s ? (SS[s]?.bg ?? '#f0fdf4') : '#f3f4f6',
-                color: statusFilter === s ? (SS[s]?.color ?? '#059669') : '#6b7280',
-                fontWeight: statusFilter === s ? 700 : 400,
-                outline: statusFilter === s ? `1.5px solid ${SS[s]?.border ?? '#d1fae5'}` : 'none',
-              }}
-            >
+            <button key={s} onClick={() => setStatusFilter(s)} style={{ fontSize: 11, padding: '5px 12px', borderRadius: 20, cursor: 'pointer', border: 'none', background: statusFilter === s ? (SS[s]?.bg ?? '#f0fdf4') : '#f3f4f6', color: statusFilter === s ? (SS[s]?.color ?? '#059669') : '#6b7280', fontWeight: statusFilter === s ? 700 : 400, outline: statusFilter === s ? `1.5px solid ${SS[s]?.border ?? '#d1fae5'}` : 'none' }}>
               {s.charAt(0).toUpperCase() + s.slice(1)}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Table */}
-      <div style={{ background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', boxShadow: '0 2px 12px rgba(0,0,0,0.05)', overflow: 'hidden' }}>
-        {/* Header row */}
-        <div style={{ display: 'grid', gridTemplateColumns: COL, padding: '12px 20px', background: '#f8fffe', borderBottom: '1px solid #d1fae5' }}>
-          {HDRS.map(h => (
-            <span key={h} style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{h}</span>
-          ))}
+      {/* Split panel */}
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5' }}>
+          <Loader2 className="animate-spin" style={{ width: 28, height: 28, color: '#9ca3af' }} />
         </div>
+      ) : filtered.length === 0 ? (
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '60px 0', color: '#9ca3af', gap: 8, background: '#fff', borderRadius: 20, border: '1px solid #d1fae5' }}>
+          <ListChecks style={{ width: 32, height: 32, opacity: 0.3 }} />
+          <p style={{ fontSize: 13 }}>No listings found</p>
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: 16, minHeight: 560, height: 'calc(100vh - 360px)' }}>
 
-        {loading ? (
-          <div style={{ display: 'flex', justifyContent: 'center', padding: '48px 0' }}>
-            <Loader2 className="animate-spin" style={{ width: 28, height: 28, color: '#9ca3af' }} />
+          {/* Left: list */}
+          <div style={{ width: 340, flexShrink: 0, display: 'flex', flexDirection: 'column', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
+            <div style={{ padding: '10px 16px', borderBottom: '1px solid #f0fdf4', background: '#f8fffe', flexShrink: 0 }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{filtered.length} Listing{filtered.length !== 1 ? 's' : ''}</span>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto' }}>
+              {filtered.map((row, idx) => {
+                const st = SS[row.displayStatus] ?? SS.draft;
+                const thumb = Array.isArray(row.images) && row.images.length > 0 ? row.images[0] : null;
+                const isSelected = selectedRow?.id === row.id;
+                const isSuspended = row.displayStatus === 'suspended';
+                return (
+                  <button
+                    key={row.id}
+                    onClick={() => { setSelectedRow(row); setImgIndex(0); }}
+                    style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '12px 14px', textAlign: 'left', border: 'none', cursor: 'pointer', borderBottom: idx < filtered.length - 1 ? '1px solid #f0fdf4' : 'none', borderLeft: isSelected ? '4px solid #10b981' : isSuspended ? '4px solid #fca5a5' : '4px solid transparent', background: isSelected ? '#f0fdf4' : isSuspended ? 'rgba(239,68,68,0.04)' : 'transparent', transition: 'background 0.15s' }}
+                    onMouseEnter={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = isSuspended ? 'rgba(239,68,68,0.07)' : '#f9fafb'; }}
+                    onMouseLeave={e => { if (!isSelected) (e.currentTarget as HTMLButtonElement).style.background = isSuspended ? 'rgba(239,68,68,0.04)' : 'transparent'; }}
+                  >
+                    <div style={{ position: 'relative', flexShrink: 0 }}>
+                      {thumb ? (
+                        <img src={thumb} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', border: isSuspended ? '2px solid #fca5a5' : '1px solid #e5e7eb', filter: isSuspended ? 'grayscale(0.5)' : 'none', opacity: isSuspended ? 0.8 : 1 }} />
+                      ) : (
+                        <div style={{ width: 44, height: 44, borderRadius: 10, background: isSuspended ? 'linear-gradient(135deg,#fee2e2,#fecaca)' : 'linear-gradient(135deg,#ecfdf5,#d1fae5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isSuspended ? '#dc2626' : '#059669' }}>
+                          <CatIcon cat={row.category} cls="h-4 w-4" />
+                        </div>
+                      )}
+                    </div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: 12, fontWeight: 600, color: isSuspended ? '#991b1b' : '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: '0 0 2px' }}>
+                        {row.is_featured && <Star style={{ width: 9, height: 9, color: '#f59e0b', marginRight: 3 }} />}{row.title}
+                      </p>
+                      <p style={{ fontSize: 11, color: '#6b7280', margin: '0 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.district} · {row.host_name ?? 'Unknown'}</p>
+                      <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 8px', borderRadius: 20, color: st.color, background: st.bg, border: `1px solid ${st.border}` }}>
+                        {isSuspended ? '⛔ ' : ''}{st.label}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        ) : filtered.length === 0 ? (
-          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '48px 0', color: '#9ca3af', gap: 8 }}>
-            <ListChecks style={{ width: 32, height: 32, opacity: 0.3 }} />
-            <p style={{ fontSize: 13 }}>No listings found</p>
-          </div>
-        ) : filtered.map((row, idx) => {
-          const st = SS[row.displayStatus] ?? SS.draft;
-          const isActing = actionLoading === row.id || actionLoading === (row.payment?.id ?? '__');
-          const thumb = Array.isArray(row.images) && row.images.length > 0 ? row.images[0] : null;
-          return (
-            <div
-              key={row.id}
-              style={{
-                display: 'grid', gridTemplateColumns: COL, padding: '14px 20px', alignItems: 'center',
-                borderBottom: idx < filtered.length - 1 ? '1px solid #f0fdf4' : 'none',
-                background: row.displayStatus === 'pending' ? '#fffdf5' : 'transparent',
-                opacity: isActing ? 0.6 : 1, transition: 'background 0.15s',
-              }}
-            >
-              {/* Listing / Ad */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-                {thumb ? (
-                  <img src={thumb} alt="" style={{ width: 40, height: 40, borderRadius: 10, objectFit: 'cover', flexShrink: 0, border: '1px solid #e5e7eb' }} />
-                ) : (
-                  <div style={{ width: 40, height: 40, borderRadius: 10, background: 'linear-gradient(135deg,#ecfdf5,#d1fae5)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, color: '#059669' }}>
-                    <CatIcon cat={row.category} cls="h-4 w-4" />
+
+          {/* Right: detail */}
+          {selectedRow ? (() => {
+            const row = selectedRow;
+            const st = SS[row.displayStatus] ?? SS.draft;
+            const acting = actionLoading === row.id || actionLoading === (row.payment?.id ?? '__');
+            const images = Array.isArray(row.images) ? row.images.filter(Boolean) : [];
+            const isSuspended = row.displayStatus === 'suspended';
+            return (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff', borderRadius: 20, border: isSuspended ? '2px solid #fecaca' : '1px solid #d1fae5', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.07)' }}>
+                {isSuspended && (
+                  <div style={{ background: 'linear-gradient(90deg,#dc2626,#b91c1c)', padding: '8px 20px', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <XCircle style={{ width: 14, height: 14, color: '#fff' }} />
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', letterSpacing: '0.04em' }}>SUSPENDED — Hidden from public. Click Activate to restore.</span>
                   </div>
                 )}
-                <div style={{ minWidth: 0 }}>
-                  <p style={{ fontSize: 13, fontWeight: 600, color: '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: 0 }}>
-                    {row.is_featured && <Star style={{ width: 10, height: 10, color: '#f59e0b', marginRight: 3 }} />}
-                    {row.title}
-                  </p>
-                  <p style={{ fontSize: 11, color: '#6b7280', margin: 0 }}>{row.district} · {row.host_name ?? 'Unknown'}</p>
-                  <p style={{ fontSize: 10, color: '#9ca3af', margin: 0 }}>{row.category}</p>
+                <div style={{ flex: 1, overflowY: 'auto' }}>
+                  {/* Image gallery */}
+                  {images.length > 0 ? (
+                    <div style={{ position: 'relative', background: '#0f172a', height: 220, flexShrink: 0, overflow: 'hidden' }}>
+                      <img src={images[imgIndex]} alt="" onClick={() => setLightbox(images[imgIndex])} style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in', opacity: isSuspended ? 0.65 : 1 }} />
+                      {images.length > 1 && (
+                        <>
+                          <button onClick={() => setImgIndex(i => (i - 1 + images.length) % images.length)} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', background: 'rgba(0,0,0,0.55)', border: 'none', borderRadius: '50%', width: 30, height: 30, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, lineHeight: 1 }}>‹</button>
+                          <button onClick={() => setImgIndex(i => (i + 1) % images.length)} style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', background: 'rgba(0,0,0,0.55)', border: 'none', borderRadius: '50%', width: 30, height: 30, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, lineHeight: 1 }}>›</button>
+                          <div style={{ position: 'absolute', bottom: 10, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 4 }}>
+                            {images.map((_, i) => <button key={i} onClick={() => setImgIndex(i)} style={{ width: i === imgIndex ? 18 : 6, height: 6, borderRadius: 3, background: i === imgIndex ? '#10b981' : 'rgba(255,255,255,0.5)', border: 'none', cursor: 'pointer', padding: 0, transition: 'all 0.2s' }} />)}
+                          </div>
+                          <span style={{ position: 'absolute', top: 10, right: 10, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 10, padding: '3px 8px', borderRadius: 20, fontWeight: 600 }}>{imgIndex + 1}/{images.length}</span>
+                        </>
+                      )}
+                      <button onClick={() => setLightbox(images[imgIndex])} style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: 8, padding: '4px 10px', color: '#fff', fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <Eye style={{ width: 12, height: 12 }} /> Zoom
+                      </button>
+                    </div>
+                  ) : (
+                    <div style={{ height: 100, background: isSuspended ? 'linear-gradient(135deg,#fee2e2,#fecaca)' : 'linear-gradient(135deg,#f0fdf4,#dcfce7)', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10, color: isSuspended ? '#dc2626' : '#16a34a' }}>
+                      <CatIcon cat={row.category} cls="h-8 w-8" />
+                      <span style={{ fontSize: 13, fontWeight: 600, opacity: 0.7 }}>No images uploaded</span>
+                    </div>
+                  )}
+
+                  <div style={{ padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Title + badges */}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5, flexWrap: 'wrap' }}>
+                          {row.is_featured && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>★ Featured</span>}
+                          <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: '#f0fdf4', color: '#059669', textTransform: 'capitalize' }}>{row.category}</span>
+                        </div>
+                        <h3 style={{ fontSize: 17, fontWeight: 700, color: isSuspended ? '#7f1d1d' : '#0f172a', margin: 0, lineHeight: 1.3 }}>{row.title}</h3>
+                        <p style={{ fontSize: 12, color: '#6b7280', margin: '4px 0 0', display: 'flex', alignItems: 'center', gap: 4 }}>
+                          <MapPin style={{ width: 11, height: 11 }} /> {row.address ? `${row.address}, ` : ''}{row.district}, {row.province}
+                        </p>
+                      </div>
+                      <span style={{ flexShrink: 0, fontSize: 12, fontWeight: 700, padding: '5px 14px', borderRadius: 20, color: st.color, background: st.bg, border: `1.5px solid ${st.border}` }}>{st.label}</span>
+                    </div>
+
+                    {/* Stats strip */}
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
+                      <div style={{ background: '#f8fafc', borderRadius: 12, padding: '10px 14px' }}>
+                        <p style={{ fontSize: 10, color: '#9ca3af', margin: '0 0 3px', fontWeight: 600, textTransform: 'uppercase' }}>Price</p>
+                        <p style={{ fontSize: 14, fontWeight: 700, color: '#059669', margin: 0 }}>{row.price ? `Rs ${row.price.toLocaleString()}${row.price_unit ? `/${row.price_unit}` : ''}` : '—'}</p>
+                      </div>
+                      <div style={{ background: '#f8fafc', borderRadius: 12, padding: '10px 14px' }}>
+                        <p style={{ fontSize: 10, color: '#9ca3af', margin: '0 0 3px', fontWeight: 600, textTransform: 'uppercase' }}>Views</p>
+                        <p style={{ fontSize: 14, fontWeight: 700, color: '#374151', margin: 0 }}>{row.view_count.toLocaleString()}</p>
+                      </div>
+                      <div style={{ background: '#f8fafc', borderRadius: 12, padding: '10px 14px' }}>
+                        <p style={{ fontSize: 10, color: '#9ca3af', margin: '0 0 3px', fontWeight: 600, textTransform: 'uppercase' }}>Expires</p>
+                        <p style={{ fontSize: 12, fontWeight: 600, margin: 0, color: (() => { if (!row.expires_at) return '#9ca3af'; const d = (new Date(row.expires_at).getTime() - Date.now()) / 86400000; return d < 0 ? '#dc2626' : d < 7 ? '#d97706' : '#374151'; })() }}>
+                          {row.expires_at ? (() => { const d = Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 86400000); return d < 0 ? 'Expired' : `${d}d left`; })() : '—'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Host info */}
+                    <div style={{ background: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', borderRadius: 14, padding: '14px 16px' }}>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>Host Information</p>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16, flexShrink: 0 }}>
+                          {(row.host_name ?? '?')[0].toUpperCase()}
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <p style={{ fontWeight: 600, color: '#111827', margin: 0 }}>{row.host_name ?? '—'}</p>
+                          {row.host_email && <p style={{ fontSize: 12, color: '#10b981', margin: '2px 0 0' }}>{row.host_email}</p>}
+                          {row.host_phone && <a href={`tel:${row.host_phone}`} style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2, textDecoration: 'none' }}><Phone style={{ width: 10, height: 10 }} /> {row.host_phone}</a>}
+                        </div>
+                        <button onClick={() => onContactUser?.(row.host_name ?? '', row.host_email ?? '')} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 14px', background: '#fff', border: '1px solid #a7f3d0', borderRadius: 10, fontSize: 12, fontWeight: 600, color: '#059669', cursor: 'pointer', flexShrink: 0 }}>
+                          <MessageSquare style={{ width: 12, height: 12 }} /> Message
+                        </button>
+                      </div>
+                    </div>
+
+                    {/* Payment receipt */}
+                    <div>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Payment Receipt</p>
+                      {row.payment?.slip_url ? (
+                        <div>
+                          <div onClick={() => setLightbox(row.payment!.slip_url!)} style={{ borderRadius: 14, overflow: 'hidden', border: `2px solid ${row.payment.status === 'pending_verification' ? '#fde68a' : row.payment.status === 'completed' ? '#a7f3d0' : '#fecaca'}`, cursor: 'zoom-in', background: '#f8fafc', maxHeight: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                            <img src={row.payment.slip_url} alt="Receipt" style={{ width: '100%', height: '100%', objectFit: 'contain', maxHeight: 220 }} />
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 8 }}>
+                            <div>
+                              <span style={{ fontSize: 12, fontWeight: 600, color: '#374151' }}>Rs {Number(row.payment.amount_lkr).toLocaleString()}</span>
+                              {row.payment.payment_ref && <span style={{ fontSize: 10, color: '#9ca3af', marginLeft: 8, fontFamily: 'monospace' }}>#{row.payment.payment_ref}</span>}
+                            </div>
+                            <a href={row.payment.slip_url} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: '#10b981', textDecoration: 'none', padding: '4px 10px', background: '#ecfdf5', borderRadius: 8 }}>
+                              <Eye style={{ width: 12, height: 12 }} /> View Full ↗
+                            </a>
+                          </div>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', background: '#f3f4f6', borderRadius: 12, border: '1px dashed #d1d5db' }}>
+                          <FileText style={{ width: 16, height: 16, color: '#9ca3af' }} />
+                          <span style={{ fontSize: 12, color: '#9ca3af' }}>No receipt uploaded yet</span>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Description */}
+                    {row.description && (
+                      <div>
+                        <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 6px' }}>Description</p>
+                        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.6, margin: 0 }}>{row.description}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Action bar */}
+                <div style={{ flexShrink: 0, borderTop: isSuspended ? '1px solid #fecaca' : '1px solid #d1fae5', padding: '12px 20px', background: isSuspended ? '#fff5f5' : '#f8fffe', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <a href={getPublicUrl(row.category)} target="_blank" rel="noopener noreferrer" style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', background: '#fff', border: '1px solid #d1fae5', borderRadius: 10, fontSize: 12, fontWeight: 600, color: '#059669', textDecoration: 'none' }}>
+                    <Eye style={{ width: 13, height: 13 }} /> View on Site ↗
+                  </a>
+                  <div style={{ flex: 1 }} />
+                  {row.displayStatus === 'pending' && row.payment && (
+                    <>
+                      <button onClick={() => void handlePaymentAction(row.payment!.id, 'verify')} disabled={!!actionLoading} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1, boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}>
+                        <CheckCircle style={{ width: 13, height: 13 }} /> {acting ? 'Processing…' : 'Approve Payment'}
+                      </button>
+                      <button onClick={() => void handlePaymentAction(row.payment!.id, 'reject')} disabled={!!actionLoading} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 700, color: '#fff', background: '#ef4444', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}>
+                        <XCircle style={{ width: 13, height: 13 }} /> Reject Payment
+                      </button>
+                    </>
+                  )}
+                  {(row.displayStatus === 'active' || row.displayStatus === 'success') && (
+                    <button onClick={() => void handleListingStatus(row.id, 'suspended')} disabled={!!actionLoading} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}>
+                      <XCircle style={{ width: 13, height: 13 }} /> Suspend
+                    </button>
+                  )}
+                  {(row.displayStatus === 'draft' || row.displayStatus === 'suspended' || row.displayStatus === 'failure') && (
+                    <button onClick={() => void handleListingStatus(row.id, 'active')} disabled={!!actionLoading} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1, boxShadow: '0 4px 12px rgba(16,185,129,0.25)' }}>
+                      <CheckCircle style={{ width: 13, height: 13 }} /> {acting ? 'Processing…' : 'Activate'}
+                    </button>
+                  )}
                 </div>
               </div>
-
-              {/* Receipt */}
-              <div>
-                {row.payment?.slip_url ? (
-                  <button
-                    onClick={() => setLightbox(row.payment!.slip_url!)}
-                    title="View receipt"
-                    style={{ padding: 0, background: 'none', border: 'none', cursor: 'pointer', borderRadius: 8, overflow: 'hidden' }}
-                  >
-                    <img src={row.payment.slip_url} alt="Receipt" style={{ width: 56, height: 44, objectFit: 'cover', borderRadius: 8, border: '1.5px solid #fde68a' }} />
-                  </button>
-                ) : (
-                  <span style={{ fontSize: 10, color: '#9ca3af', background: '#f3f4f6', padding: '3px 8px', borderRadius: 20 }}>None</span>
-                )}
-              </div>
-
-              {/* Status */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <span style={{ alignSelf: 'flex-start', fontSize: 11, fontWeight: 600, padding: '3px 10px', borderRadius: 20, color: st.color, background: st.bg, border: `1px solid ${st.border}` }}>
-                  {st.label}
-                </span>
-                {row.displayStatus === 'pending' && row.payment && (
-                  <div style={{ display: 'flex', gap: 5 }}>
-                    <button
-                      onClick={() => void handlePaymentAction(row.payment!.id, 'verify')}
-                      disabled={!!actionLoading}
-                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
-                    >
-                      <CheckCircle style={{ width: 11, height: 11 }} /> Approve
-                    </button>
-                    <button
-                      onClick={() => void handlePaymentAction(row.payment!.id, 'reject')}
-                      disabled={!!actionLoading}
-                      style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, color: '#fff', background: '#ef4444', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
-                    >
-                      <XCircle style={{ width: 11, height: 11 }} /> Reject
-                    </button>
-                  </div>
-                )}
-                {(row.displayStatus === 'active' || row.displayStatus === 'success') && (
-                  <button
-                    onClick={() => void handleListingStatus(row.id, 'suspended')}
-                    disabled={!!actionLoading}
-                    style={{ alignSelf: 'flex-start', padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 600, color: '#dc2626', background: '#fef2f2', border: '1px solid #fecaca', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
-                  >
-                    Suspend
-                  </button>
-                )}
-                {(row.displayStatus === 'draft' || row.displayStatus === 'suspended' || row.displayStatus === 'failure') && (
-                  <button
-                    onClick={() => void handleListingStatus(row.id, 'active')}
-                    disabled={!!actionLoading}
-                    style={{ alignSelf: 'flex-start', padding: '4px 10px', borderRadius: 8, fontSize: 11, fontWeight: 600, color: '#059669', background: '#ecfdf5', border: '1px solid #a7f3d0', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}
-                  >
-                    Activate
-                  </button>
-                )}
-              </div>
-
-              {/* Expiring */}
-              <div>
-                {row.expires_at ? (
-                  <>
-                    <p style={{ fontSize: 12, fontWeight: 600, color: '#374151', margin: 0 }}>
-                      {new Date(row.expires_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}
-                    </p>
-                    <p style={{ fontSize: 10, margin: 0, color: (() => { const d = (new Date(row.expires_at).getTime() - Date.now()) / 86400000; return d < 0 ? '#dc2626' : d < 7 ? '#d97706' : '#9ca3af'; })() }}>
-                      {(() => { const d = Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 86400000); return d < 0 ? 'Expired' : `${d}d left`; })()}
-                    </p>
-                  </>
-                ) : (
-                  <span style={{ fontSize: 11, color: '#9ca3af' }}>—</span>
-                )}
-              </div>
-
-              {/* Contact */}
-              <div>
-                <button
-                  onClick={() => onContactUser?.(row.host_name ?? '', row.host_email ?? '')}
-                  title={`Message ${row.host_name ?? 'user'}`}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: 36, height: 36, borderRadius: 10, background: '#eff6ff', border: '1px solid #bfdbfe', cursor: 'pointer', color: '#3b82f6' }}
-                >
-                  <MessageSquare style={{ width: 16, height: 16 }} />
-                </button>
-              </div>
+            );
+          })() : (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', color: '#9ca3af', gap: 12 }}>
+              <ListChecks style={{ width: 48, height: 48, opacity: 0.2 }} />
+              <p style={{ fontSize: 14, fontWeight: 500 }}>Select a listing to view details</p>
             </div>
-          );
-        })}
-
-        {/* Footer */}
-        <div style={{ padding: '10px 20px', borderTop: '1px solid #f0fdf4', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <p style={{ fontSize: 12, color: '#9ca3af', margin: 0 }}>{filtered.length} listing{filtered.length !== 1 ? 's' : ''}</p>
-          {pendingCount > 0 && (
-            <p style={{ fontSize: 12, fontWeight: 600, color: '#b45309', margin: 0 }}>{pendingCount} pending verification</p>
           )}
         </div>
+      )}
+
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+        <p style={{ fontSize: 12, color: '#9ca3af', margin: 0 }}>{filtered.length} listing{filtered.length !== 1 ? 's' : ''}</p>
+        {pendingCount > 0 && <p style={{ fontSize: 12, fontWeight: 600, color: '#b45309', margin: 0 }}>{pendingCount} pending verification</p>}
       </div>
     </div>
   );
@@ -1609,6 +1682,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
 function PaymentApprovalsSection() {
   type PaymentRow = {
     id: string;
+    listing_id: string | null;
     amount_lkr: number;
     payment_method: string | null;
     payment_ref: string | null;
@@ -1622,6 +1696,59 @@ function PaymentApprovalsSection() {
     package_name: string | null;
     duration_days: number | null;
     is_featured: boolean | null;
+  };
+
+  // ── Derive whether a payment is for an ad or a listing ────────────────────
+  const isListingPayment = (p: PaymentRow) => p.listing_id !== null || p.listing_category !== null;
+
+  const CATEGORY_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
+    rental:    { label: 'Rental',          color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe' },
+    business:  { label: 'Business',        color: '#c2410c', bg: '#fff7ed', border: '#fed7aa' },
+    land:      { label: 'Land',            color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
+    vehicle:   { label: 'Vehicle',         color: '#b91c1c', bg: '#fef2f2', border: '#fecaca' },
+    lifestyle: { label: 'Lifestyle',       color: '#7c3aed', bg: '#f5f3ff', border: '#ddd6fe' },
+    tutoring:  { label: 'Tutoring',        color: '#15803d', bg: '#f0fdf4', border: '#bbf7d0' },
+  };
+
+  const CATEGORY_ICON: Record<string, React.ReactNode> = {
+    rental:    <Home       className="h-4 w-4" />,
+    business:  <Briefcase  className="h-4 w-4" />,
+    land:      <MapPin     className="h-4 w-4" />,
+    vehicle:   <Car        className="h-4 w-4" />,
+    lifestyle: <Star       className="h-4 w-4" />,
+    tutoring:  <GraduationCap className="h-4 w-4" />,
+  };
+
+  const TypeBadge = ({ payment, size = 'sm' }: { payment: PaymentRow; size?: 'sm' | 'lg' }) => {
+    const isListing = isListingPayment(payment);
+    const cat = payment.listing_category?.toLowerCase() ?? '';
+    const meta = CATEGORY_META[cat];
+    const icon = CATEGORY_ICON[cat];
+    const px  = size === 'lg' ? 'px-3 py-1.5' : 'px-2 py-0.5';
+    const txt = size === 'lg' ? 'text-xs' : 'text-[10px]';
+
+    if (isListing && meta) {
+      return (
+        <span className={`inline-flex items-center gap-1 ${px} ${txt} rounded-full font-semibold`} style={{ color: meta.color, background: meta.bg, border: `1px solid ${meta.border}` }}>
+          {icon}
+          {meta.label} Listing
+        </span>
+      );
+    }
+    if (isListing) {
+      return (
+        <span className={`inline-flex items-center gap-1 ${px} ${txt} rounded-full font-semibold`} style={{ color: '#374151', background: '#f3f4f6', border: '1px solid #e5e7eb' }}>
+          <FileText className="h-3 w-3" />
+          Listing
+        </span>
+      );
+    }
+    return (
+      <span className={`inline-flex items-center gap-1 ${px} ${txt} rounded-full font-semibold`} style={{ color: '#6d28d9', background: '#f5f3ff', border: '1px solid #ddd6fe' }}>
+        <Megaphone className="h-3 w-3" />
+        Sponsored Ad
+      </span>
+    );
   };
 
   const [payments, setPayments] = useState<PaymentRow[]>([]);
@@ -1726,6 +1853,9 @@ function PaymentApprovalsSection() {
                         <span className="text-xs text-gray-400 flex-shrink-0">{new Date(payment.created_at).toLocaleDateString()}</span>
                       </div>
                       <p className="text-xs text-gray-500 truncate mt-0.5">{payment.listing_title ?? payment.package_name ?? '—'}</p>
+                      <div className="mt-1.5">
+                        <TypeBadge payment={payment} />
+                      </div>
                       <div className="flex items-center justify-between mt-1.5">
                         <span className="text-xs px-2 py-0.5 rounded-full capitalize" style={{ color: statusColors[payment.status], background: statusBg[payment.status], fontWeight: 500 }}>
                           {statusLabel[payment.status]}
@@ -1753,9 +1883,12 @@ function PaymentApprovalsSection() {
                       <p className="text-xs text-gray-400">{selectedPayment.user_email}</p>
                     </div>
                   </div>
-                  <span className="text-xs px-3 py-1 rounded-full capitalize" style={{ color: statusColors[selectedPayment.status], background: statusBg[selectedPayment.status], fontWeight: 500 }}>
-                    {statusLabel[selectedPayment.status]}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <TypeBadge payment={selectedPayment} size="lg" />
+                    <span className="text-xs px-3 py-1 rounded-full capitalize" style={{ color: statusColors[selectedPayment.status], background: statusBg[selectedPayment.status], fontWeight: 500 }}>
+                      {statusLabel[selectedPayment.status]}
+                    </span>
+                  </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div className="bg-gray-50 rounded-xl p-3">
@@ -1775,13 +1908,51 @@ function PaymentApprovalsSection() {
                     <p className="text-sm text-gray-900">{selectedPayment.duration_days ? `${selectedPayment.duration_days} days` : '—'}</p>
                   </div>
                 </div>
-                {(selectedPayment.listing_title || selectedPayment.package_name) && (
-                  <div className="mt-3 p-3 bg-emerald-50 rounded-xl border border-emerald-100">
-                    <p className="text-xs text-emerald-600 mb-1" style={{ fontWeight: 600 }}>Listing / Package</p>
-                    <p className="text-sm text-gray-900 font-semibold">{selectedPayment.listing_title ?? selectedPayment.package_name}</p>
-                    {selectedPayment.listing_category && <p className="text-xs text-gray-500 mt-1 capitalize">{selectedPayment.listing_category}</p>}
-                  </div>
-                )}
+                {/* Payment-for card — always shown, clearly identifies ad vs listing */}
+                {(() => {
+                  const isListing = isListingPayment(selectedPayment);
+                  const cat = selectedPayment.listing_category?.toLowerCase() ?? '';
+                  const meta = CATEGORY_META[cat];
+                  const catIcon = CATEGORY_ICON[cat];
+
+                  if (isListing) {
+                    return (
+                      <div className="mt-3 rounded-xl border overflow-hidden" style={{ borderColor: meta?.border ?? '#e5e7eb' }}>
+                        <div className="flex items-center gap-2 px-3 py-2" style={{ background: meta?.bg ?? '#f9fafb' }}>
+                          <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide" style={{ color: meta?.color ?? '#374151' }}>
+                            {catIcon ?? <FileText className="h-3.5 w-3.5" />}
+                            {meta?.label ?? 'Listing'} Listing
+                          </span>
+                        </div>
+                        <div className="px-3 py-2 bg-white">
+                          <p className="text-sm text-gray-900 font-semibold leading-snug">{selectedPayment.listing_title ?? '—'}</p>
+                          {!meta && selectedPayment.listing_category && (
+                            <p className="text-xs text-gray-400 mt-0.5 capitalize">{selectedPayment.listing_category}</p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  }
+
+                  // Sponsored Ad
+                  return (
+                    <div className="mt-3 rounded-xl border border-violet-200 overflow-hidden">
+                      <div className="flex items-center gap-2 px-3 py-2 bg-violet-50">
+                        <Megaphone className="h-3.5 w-3.5 text-violet-600" />
+                        <span className="text-xs font-bold uppercase tracking-wide text-violet-700">Sponsored Ad</span>
+                        {selectedPayment.is_featured && (
+                          <span className="ml-auto text-[10px] px-2 py-0.5 bg-amber-100 text-amber-700 border border-amber-200 rounded-full font-bold">Featured</span>
+                        )}
+                      </div>
+                      <div className="px-3 py-2 bg-white">
+                        <p className="text-sm text-gray-900 font-semibold leading-snug">{selectedPayment.package_name ?? 'Ad Package'}</p>
+                        {selectedPayment.duration_days && (
+                          <p className="text-xs text-gray-400 mt-0.5">{selectedPayment.duration_days}-day campaign</p>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex-1 overflow-y-auto p-5">
@@ -2052,15 +2223,437 @@ function ExpiringSection() {
 
 // ── Main Dashboard ─────────────────────────────────────────────────────────────
 
-type Section = 'overview' | 'contact' | 'monitoring' | 'payments' | 'listings' | 'expiring';
+function AdsSection() {
+  type AdRow = {
+    id: string; headline: string; description: string | null;
+    image_url: string | null; cta_text: string | null;
+    advertiser_name: string | null; category: string | null;
+    link: string | null; status: 'pending' | 'active' | 'rejected';
+    created_at: string;
+    slip_url: string | null;
+    payment_ref: string | null;
+    amount_lkr: number | null;
+  };
+
+  const [ads, setAds]               = useState<AdRow[]>([]);
+  const [loading, setLoading]       = useState(true);
+  const [acting, setActing]         = useState<string | null>(null);
+  const [filter, setFilter]         = useState<'all' | 'pending' | 'active' | 'rejected'>('all');
+  const [selectedAd, setSelectedAd] = useState<AdRow | null>(null);
+  const [lightbox, setLightbox]     = useState<string | null>(null);
+  const [showCreate, setShowCreate] = useState(false);
+  const [newAd, setNewAd]           = useState({ headline: '', description: '', image_url: '', cta_text: '', advertiser_name: '', category: '', link: '' });
+  const [creating, setCreating]     = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.get<{ data: AdRow[] }>('/api/admin/ads');
+      setAds(res.data ?? []);
+    } catch {/* silent */}
+    finally { setLoading(false); }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const handleStatus = async (id: string, status: 'active' | 'rejected') => {
+    setActing(id);
+    try {
+      await api.patch('/api/admin/ads', { id, status });
+      toast.success(status === 'active' ? 'Ad approved and now live!' : 'Ad rejected.');
+      setAds(prev => prev.map(a => a.id === id ? { ...a, status } : a));
+      setSelectedAd(prev => prev?.id === id ? { ...prev, status } : prev);
+    } catch { toast.error('Action failed.'); }
+    finally { setActing(null); }
+  };
+
+  const handleDelete = async (id: string) => {
+    if (!confirm('Delete this ad permanently?')) return;
+    setActing(id);
+    try {
+      await api.delete(`/api/admin/ads?id=${id}`);
+      toast.success('Ad deleted.');
+      if (selectedAd?.id === id) setSelectedAd(null);
+      setAds(prev => prev.filter(a => a.id !== id));
+    } catch { toast.error('Delete failed.'); }
+    finally { setActing(null); }
+  };
+
+  const handleCreate = async () => {
+    if (!newAd.headline.trim()) { toast.error('Headline is required.'); return; }
+    setCreating(true);
+    try {
+      await api.post('/api/admin/ads', { ...newAd, status: 'active' });
+      toast.success('Sponsored ad created and published!');
+      setNewAd({ headline: '', description: '', image_url: '', cta_text: '', advertiser_name: '', category: '', link: '' });
+      setShowCreate(false);
+      await load();
+    } catch { toast.error('Failed to create ad.'); }
+    finally { setCreating(false); }
+  };
+
+  const STATUS_STYLE: Record<string, { label: string; color: string; bg: string; border: string }> = {
+    pending:  { label: 'Pending Review', color: '#d97706', bg: '#fffbeb', border: '#fde68a' },
+    active:   { label: 'Active',         color: '#059669', bg: '#ecfdf5', border: '#a7f3d0' },
+    rejected: { label: 'Rejected',       color: '#dc2626', bg: '#fef2f2', border: '#fecaca' },
+  };
+
+  const visible = filter === 'all' ? ads : ads.filter(a => a.status === filter);
+  const pendingCount = ads.filter(a => a.status === 'pending').length;
+
+  useEffect(() => {
+    if (visible.length > 0 && !showCreate) {
+      setSelectedAd(prev => {
+        if (prev && visible.find(a => a.id === prev.id)) return prev;
+        return visible[0];
+      });
+    }
+  }, [visible, showCreate]);
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      {/* Lightbox */}
+      {lightbox && (
+        <div onClick={() => setLightbox(null)} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.92)', padding: 16 }}>
+          <button onClick={() => setLightbox(null)} style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: 40, height: 40, cursor: 'pointer', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <X style={{ width: 18, height: 18 }} />
+          </button>
+          <img src={lightbox} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }} />
+          <a href={lightbox} target="_blank" rel="noopener noreferrer" style={{ position: 'absolute', bottom: 20, background: 'rgba(255,255,255,0.15)', color: '#fff', padding: '8px 16px', borderRadius: 20, fontSize: 13, textDecoration: 'none' }}>Open full size ↗</a>
+        </div>
+      )}
+
+      {/* Header */}
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+        <div>
+          <h2 style={{ fontWeight: 700, fontSize: '1.5rem', color: '#0f172a', margin: 0 }}>Sponsored Ads</h2>
+          <p style={{ color: '#64748b', fontSize: 14, marginTop: 4 }}>Review, approve and manage sponsored advertisements</p>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          {pendingCount > 0 && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12 }}>
+              <Bell style={{ width: 14, height: 14, color: '#d97706' }} />
+              <span style={{ fontSize: 13, fontWeight: 600, color: '#b45309' }}>{pendingCount} pending review</span>
+            </div>
+          )}
+          <button
+            onClick={() => { setShowCreate(true); setSelectedAd(null); }}
+            style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 16px', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, color: '#fff', cursor: 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}
+          >
+            + New Ad
+          </button>
+          <button onClick={() => void load()} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#ecfdf5', border: '1px solid #d1fae5', borderRadius: 12, fontSize: 13, fontWeight: 600, color: '#059669', cursor: 'pointer' }}>
+            <Loader2 style={{ width: 13, height: 13, animation: loading ? 'spin 1s linear infinite' : 'none' }} /> Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Filter tabs */}
+      <div style={{ display: 'flex', gap: 8 }}>
+        {(['all', 'pending', 'active', 'rejected'] as const).map(f => (
+          <button key={f} onClick={() => setFilter(f)} style={{ padding: '7px 16px', borderRadius: 20, fontSize: 12, fontWeight: filter === f ? 700 : 500, cursor: 'pointer', background: filter === f ? '#10b981' : '#f3f4f6', color: filter === f ? '#fff' : '#6b7280', border: 'none' }}>
+            {f === 'all' ? 'All' : STATUS_STYLE[f]?.label ?? f}
+            <span style={{ marginLeft: 6, fontSize: 10, fontWeight: 700, padding: '1px 6px', borderRadius: 20, background: filter === f ? 'rgba(255,255,255,0.25)' : '#e5e7eb', color: filter === f ? '#fff' : '#6b7280' }}>
+              {f === 'all' ? ads.length : ads.filter(a => a.status === f).length}
+            </span>
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div style={{ display: 'flex', justifyContent: 'center', padding: '60px 0', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5' }}>
+          <Loader2 className="animate-spin" style={{ width: 28, height: 28, color: '#9ca3af' }} />
+        </div>
+      ) : (
+        <div style={{ display: 'flex', gap: 16, minHeight: 560, height: 'calc(100vh - 340px)' }}>
+
+          {/* ── Left panel: ad list ── */}
+          <div style={{ width: 340, flexShrink: 0, display: 'flex', flexDirection: 'column', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
+            <div style={{ padding: '10px 14px', borderBottom: '1px solid #f0fdf4', background: '#f8fffe', flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em' }}>{visible.length} Ad{visible.length !== 1 ? 's' : ''}</span>
+            </div>
+            <div style={{ flex: 1, overflowY: 'auto' }}>
+              {ads.length === 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 260, color: '#9ca3af', gap: 10, padding: 20, textAlign: 'center' }}>
+                  <Megaphone style={{ width: 40, height: 40, opacity: 0.2 }} />
+                  <p style={{ fontSize: 13, fontWeight: 600, margin: 0 }}>No sponsored ads yet</p>
+                  <p style={{ fontSize: 12, margin: 0 }}>Click &ldquo;+ New Ad&rdquo; to publish one directly</p>
+                  <button onClick={() => { setShowCreate(true); setSelectedAd(null); }} style={{ marginTop: 6, padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: 'pointer' }}>
+                    + New Ad
+                  </button>
+                </div>
+              ) : visible.length === 0 ? (
+                <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: 160, color: '#9ca3af', gap: 8 }}>
+                  <Megaphone style={{ width: 28, height: 28, opacity: 0.3 }} />
+                  <p style={{ fontSize: 12 }}>No ads in this filter</p>
+                </div>
+              ) : visible.map((ad, idx) => {
+                const st = STATUS_STYLE[ad.status] ?? STATUS_STYLE.pending;
+                const isSelected = !showCreate && selectedAd?.id === ad.id;
+                const isPending = ad.status === 'pending';
+                const isRejected = ad.status === 'rejected';
+                return (
+                  <button
+                    key={ad.id}
+                    onClick={() => { setSelectedAd(ad); setShowCreate(false); }}
+                    style={{
+                      width: '100%', display: 'flex', alignItems: 'center', gap: 10,
+                      padding: '12px 14px', textAlign: 'left', border: 'none', cursor: 'pointer',
+                      borderBottom: idx < visible.length - 1 ? '1px solid #f0fdf4' : 'none',
+                      borderLeft: isSelected ? '4px solid #10b981' : isPending ? '4px solid #f59e0b' : isRejected ? '4px solid #fca5a5' : '4px solid transparent',
+                      background: isSelected ? '#f0fdf4' : isPending ? 'rgba(245,158,11,0.04)' : isRejected ? 'rgba(239,68,68,0.04)' : 'transparent',
+                      transition: 'background 0.15s',
+                    }}
+                  >
+                    {ad.image_url ? (
+                      <img
+                        src={ad.image_url}
+                        alt=""
+                        style={{ width: 48, height: 48, borderRadius: 10, objectFit: 'cover', flexShrink: 0, border: '1px solid #e5e7eb', filter: isRejected ? 'grayscale(0.5)' : 'none', opacity: isRejected ? 0.8 : 1 }}
+                      />
+                    ) : (
+                      <div style={{ width: 48, height: 48, borderRadius: 10, background: isPending ? 'linear-gradient(135deg,#fef3c7,#fde68a)' : isRejected ? 'linear-gradient(135deg,#fee2e2,#fecaca)' : 'linear-gradient(135deg,#ecfdf5,#d1fae5)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                        <Megaphone style={{ width: 20, height: 20, color: isPending ? '#b45309' : isRejected ? '#dc2626' : '#059669' }} />
+                      </div>
+                    )}
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <p style={{ fontSize: 12, fontWeight: 700, color: isRejected ? '#991b1b' : '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: '0 0 2px' }}>{ad.headline}</p>
+                      <p style={{ fontSize: 11, color: '#6b7280', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: '0 0 5px' }}>{ad.advertiser_name ?? '—'}</p>
+                      <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, color: st.color, background: st.bg, border: `1px solid ${st.border}` }}>
+                        {isPending ? '⏳ ' : isRejected ? '⛔ ' : '✓ '}{st.label}
+                      </span>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* ── Right panel ── */}
+          {showCreate ? (
+            /* Create new ad form */
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff', borderRadius: 20, border: '2px solid #d1fae5', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.07)' }}>
+              <div style={{ background: 'linear-gradient(90deg,#10b981,#059669)', padding: '12px 20px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexShrink: 0 }}>
+                <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>Create New Sponsored Ad</span>
+                <button onClick={() => { setShowCreate(false); }} style={{ background: 'rgba(255,255,255,0.2)', border: 'none', borderRadius: 8, padding: '4px 12px', color: '#fff', cursor: 'pointer', fontSize: 12, fontWeight: 600 }}>Cancel</button>
+              </div>
+              <div style={{ flex: 1, overflowY: 'auto', padding: '20px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {([
+                  { key: 'headline',        label: 'Headline *',        placeholder: 'Ad headline (required)' },
+                  { key: 'advertiser_name', label: 'Advertiser Name',   placeholder: 'Company or person name' },
+                  { key: 'description',     label: 'Description',       placeholder: 'Short ad description' },
+                  { key: 'image_url',       label: 'Image URL',         placeholder: 'https://...' },
+                  { key: 'cta_text',        label: 'CTA Button Text',   placeholder: 'e.g. Learn More, Shop Now' },
+                  { key: 'category',        label: 'Category',          placeholder: 'e.g. rental, vehicle, business' },
+                  { key: 'link',            label: 'Destination URL',   placeholder: 'https://...' },
+                ] as const).map(({ key, label, placeholder }) => (
+                  <div key={key}>
+                    <p style={{ fontSize: 11, fontWeight: 700, color: '#64748b', margin: '0 0 5px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>{label}</p>
+                    <input
+                      value={(newAd as Record<string, string>)[key]}
+                      onChange={e => setNewAd(prev => ({ ...prev, [key]: e.target.value }))}
+                      placeholder={placeholder}
+                      style={{ width: '100%', padding: '9px 13px', borderRadius: 10, border: '1px solid #e5e7eb', fontSize: 13, outline: 'none', boxSizing: 'border-box', background: '#f9fafb', color: '#111827' }}
+                    />
+                  </div>
+                ))}
+              </div>
+              <div style={{ flexShrink: 0, borderTop: '1px solid #d1fae5', padding: '14px 20px', display: 'flex', gap: 10, justifyContent: 'flex-end', background: '#f8fffe' }}>
+                <button onClick={() => setShowCreate(false)} style={{ padding: '9px 18px', borderRadius: 10, border: '1px solid #e5e7eb', background: '#fff', fontSize: 13, cursor: 'pointer', color: '#6b7280', fontWeight: 600 }}>Cancel</button>
+                <button
+                  onClick={() => void handleCreate()}
+                  disabled={creating}
+                  style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 22px', borderRadius: 10, fontSize: 13, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: creating ? 'not-allowed' : 'pointer', opacity: creating ? 0.6 : 1, boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}
+                >
+                  {creating ? <Loader2 style={{ width: 14, height: 14, animation: 'spin 1s linear infinite' }} /> : <CheckCircle style={{ width: 14, height: 14 }} />}
+                  {creating ? 'Creating…' : 'Create & Publish'}
+                </button>
+              </div>
+            </div>
+          ) : selectedAd ? (() => {
+            const ad = selectedAd;
+            const st = STATUS_STYLE[ad.status] ?? STATUS_STYLE.pending;
+            const isActingOnAd = acting === ad.id;
+            const isPending  = ad.status === 'pending';
+            const isRejected = ad.status === 'rejected';
+            const isActive   = ad.status === 'active';
+            return (
+              <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff', borderRadius: 20, border: isPending ? '2px solid #fde68a' : isRejected ? '2px solid #fecaca' : '1px solid #d1fae5', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.07)' }}>
+                {/* Status banner */}
+                {isPending && (
+                  <div style={{ background: 'linear-gradient(90deg,#d97706,#b45309)', padding: '8px 20px', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <Bell style={{ width: 14, height: 14, color: '#fff' }} />
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff', letterSpacing: '0.03em' }}>AWAITING YOUR REVIEW — Approve or reject this sponsored ad</span>
+                  </div>
+                )}
+                {isRejected && (
+                  <div style={{ background: 'linear-gradient(90deg,#dc2626,#b91c1c)', padding: '8px 20px', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <XCircle style={{ width: 14, height: 14, color: '#fff' }} />
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>AD REJECTED — Re-approve to push it live again</span>
+                  </div>
+                )}
+                {isActive && (
+                  <div style={{ background: 'linear-gradient(90deg,#059669,#047857)', padding: '8px 20px', display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <CheckCircle style={{ width: 14, height: 14, color: '#fff' }} />
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>LIVE — This ad is currently running on the platform</span>
+                  </div>
+                )}
+
+                <div style={{ flex: 1, overflowY: 'auto' }}>
+                  {/* Ad image (full-width like listings) */}
+                  <div style={{ position: 'relative', height: 220, background: '#1a1a2e', overflow: 'hidden', flexShrink: 0 }}>
+                    {ad.image_url ? (
+                      <>
+                        <img
+                          src={ad.image_url}
+                          alt={ad.headline}
+                          onClick={() => setLightbox(ad.image_url!)}
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in', filter: isRejected ? 'grayscale(0.4)' : 'none', opacity: isRejected ? 0.85 : 1 }}
+                        />
+                        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, background: 'linear-gradient(90deg,#f59e0b,#ef4444,#f59e0b)', padding: '4px 0', textAlign: 'center' }}>
+                          <span style={{ fontSize: 9, fontWeight: 900, color: '#fff', letterSpacing: '0.15em', textTransform: 'uppercase' }}>⚡ Sponsored Ad</span>
+                        </div>
+                        <div style={{ position: 'absolute', bottom: 10, right: 10, background: 'rgba(0,0,0,0.55)', borderRadius: 8, padding: '5px 10px', display: 'flex', alignItems: 'center', gap: 5 }}>
+                          <Eye style={{ width: 12, height: 12, color: '#fff' }} />
+                          <span style={{ fontSize: 10, color: '#fff', fontWeight: 600 }}>Click to zoom</span>
+                        </div>
+                      </>
+                    ) : (
+                      <div style={{ width: '100%', height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
+                        <Megaphone style={{ width: 48, height: 48, color: '#4b5563', opacity: 0.35 }} />
+                        <p style={{ fontSize: 13, color: '#6b7280', margin: 0 }}>No image uploaded</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div style={{ padding: '16px 20px', display: 'flex', flexDirection: 'column', gap: 16 }}>
+                    {/* Title + status */}
+                    <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
+                      <div style={{ flex: 1 }}>
+                        <h3 style={{ fontSize: 18, fontWeight: 700, color: isRejected ? '#7f1d1d' : '#0f172a', margin: '0 0 4px', lineHeight: 1.3 }}>{ad.headline}</h3>
+                        {ad.advertiser_name && <p style={{ fontSize: 13, color: '#64748b', margin: 0 }}>by {ad.advertiser_name}</p>}
+                      </div>
+                      <span style={{ fontSize: 11, fontWeight: 700, padding: '3px 10px', borderRadius: 20, color: st.color, background: st.bg, border: `1px solid ${st.border}`, flexShrink: 0 }}>{st.label}</span>
+                    </div>
+
+                    {/* Stats strip */}
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                      {ad.category && (
+                        <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: 10, border: '1px solid #e5e7eb' }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: '#374151' }}>📁 {ad.category}</span>
+                        </div>
+                      )}
+                      {ad.cta_text && (
+                        <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: 10, border: '1px solid #e5e7eb' }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: '#374151' }}>🔘 {ad.cta_text}</span>
+                        </div>
+                      )}
+                      <div style={{ padding: '6px 12px', background: '#f8fafc', borderRadius: 10, border: '1px solid #e5e7eb' }}>
+                        <span style={{ fontSize: 11, fontWeight: 600, color: '#374151' }}>📅 {new Date(ad.created_at).toLocaleDateString('en-US', { dateStyle: 'medium' })}</span>
+                      </div>
+                    </div>
+
+                    {/* Description */}
+                    {ad.description && (
+                      <div style={{ background: '#f8fafc', borderRadius: 12, padding: '12px 14px', border: '1px solid #e5e7eb' }}>
+                        <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 6px' }}>Description</p>
+                        <p style={{ fontSize: 13, color: '#374151', margin: 0, lineHeight: 1.6 }}>{ad.description}</p>
+                      </div>
+                    )}
+
+                    {/* Destination URL */}
+                    {ad.link && (
+                      <div style={{ background: '#f8fafc', borderRadius: 12, padding: '12px 14px', border: '1px solid #e5e7eb' }}>
+                        <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 6px' }}>Destination URL</p>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, background: '#fff', borderRadius: 8, border: '1px solid #d1fae5', padding: '7px 12px' }}>
+                          <p style={{ fontSize: 12, color: '#3b82f6', margin: 0, flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{ad.link}</p>
+                          <a href={ad.link} target="_blank" rel="noopener noreferrer" style={{ flexShrink: 0, display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, fontWeight: 600, color: '#059669', textDecoration: 'none', padding: '3px 10px', background: '#ecfdf5', borderRadius: 6 }}>
+                            <ExternalLink style={{ width: 11, height: 11 }} /> Open ↗
+                          </a>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Payment receipt */}
+                    <div style={{ background: 'linear-gradient(135deg,#fffbeb,#fef3c7)', borderRadius: 12, padding: '12px 14px', border: '1px solid #fde68a' }}>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#b45309', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>💳 Payment Receipt</p>
+                      {ad.slip_url ? (
+                        <>
+                          <div style={{ display: 'flex', gap: 10, marginBottom: 8, flexWrap: 'wrap' }}>
+                            {ad.amount_lkr && (
+                              <div style={{ background: '#fff', borderRadius: 8, padding: '6px 12px', border: '1px solid #fde68a' }}>
+                                <p style={{ fontSize: 9, color: '#9ca3af', margin: '0 0 1px', fontWeight: 600, textTransform: 'uppercase' }}>Amount</p>
+                                <p style={{ fontSize: 15, fontWeight: 800, color: '#059669', margin: 0 }}>Rs {Number(ad.amount_lkr).toLocaleString()}</p>
+                              </div>
+                            )}
+                            {ad.payment_ref && (
+                              <div style={{ background: '#fff', borderRadius: 8, padding: '6px 12px', border: '1px solid #fde68a' }}>
+                                <p style={{ fontSize: 9, color: '#9ca3af', margin: '0 0 1px', fontWeight: 600, textTransform: 'uppercase' }}>Ref</p>
+                                <p style={{ fontSize: 12, fontWeight: 700, color: '#374151', margin: 0, fontFamily: 'monospace' }}>{ad.payment_ref}</p>
+                              </div>
+                            )}
+                          </div>
+                          <div onClick={() => setLightbox(ad.slip_url!)} style={{ cursor: 'zoom-in', borderRadius: 8, overflow: 'hidden', border: '2px solid #fde68a', maxHeight: 200 }}>
+                            <img src={ad.slip_url} alt="Receipt" style={{ width: '100%', objectFit: 'cover', display: 'block' }} />
+                          </div>
+                          <a href={ad.slip_url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 5, marginTop: 6, fontSize: 11, fontWeight: 600, color: '#b45309', textDecoration: 'none' }}>
+                            <ExternalLink style={{ width: 11, height: 11 }} /> Open receipt in new tab
+                          </a>
+                        </>
+                      ) : (
+                        <p style={{ fontSize: 12, color: '#78350f', margin: 0, lineHeight: 1.6 }}>
+                          No receipt uploaded yet. The advertiser&rsquo;s payment slip will appear here once submitted.
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Action bar */}
+                <div style={{ flexShrink: 0, borderTop: isPending ? '1px solid #fde68a' : isRejected ? '1px solid #fecaca' : '1px solid #d1fae5', padding: '12px 20px', background: isPending ? '#fffdf5' : isRejected ? '#fff5f5' : '#f8fffe', display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <button onClick={() => void handleDelete(ad.id)} disabled={!!acting} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', borderRadius: 10, fontSize: 12, fontWeight: 600, color: '#9ca3af', background: '#f3f4f6', border: 'none', cursor: acting ? 'not-allowed' : 'pointer', opacity: acting ? 0.5 : 1 }}>
+                    Delete
+                  </button>
+                  <div style={{ flex: 1 }} />
+                  {!isActive && (
+                    <button onClick={() => void handleStatus(ad.id, 'active')} disabled={!!acting} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 22px', borderRadius: 10, fontSize: 13, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: acting ? 'not-allowed' : 'pointer', opacity: acting ? 0.5 : 1, boxShadow: '0 4px 14px rgba(16,185,129,0.35)' }}>
+                      <CheckCircle style={{ width: 14, height: 14 }} /> {isActingOnAd ? 'Processing…' : 'Approve & Go Live'}
+                    </button>
+                  )}
+                  {!isRejected && (
+                    <button onClick={() => void handleStatus(ad.id, 'rejected')} disabled={!!acting} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 22px', borderRadius: 10, fontSize: 13, fontWeight: 700, color: '#fff', background: '#ef4444', border: 'none', cursor: acting ? 'not-allowed' : 'pointer', opacity: acting ? 0.5 : 1, boxShadow: '0 4px 12px rgba(239,68,68,0.25)' }}>
+                      <XCircle style={{ width: 14, height: 14 }} /> Reject Ad
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })() : (
+            <div style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', background: '#fff', borderRadius: 20, border: '1px solid #d1fae5', color: '#9ca3af', gap: 14 }}>
+              <Megaphone style={{ width: 52, height: 52, opacity: 0.18 }} />
+              <p style={{ fontSize: 14, fontWeight: 600, margin: 0 }}>Select an ad from the list</p>
+              <p style={{ fontSize: 12, margin: 0 }}>or create a new one</p>
+              <button onClick={() => { setShowCreate(true); setSelectedAd(null); }} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '9px 18px', borderRadius: 10, fontSize: 13, fontWeight: 600, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: 'pointer' }}>
+                + New Ad
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+type Section = 'overview' | 'contact' | 'monitoring' | 'payments' | 'listings' | 'expiring' | 'ads';
 
 const navItems = [
-  { key: 'overview'  as Section, label: 'Overview',          icon: <LayoutDashboard className="h-5 w-5" /> },
-  { key: 'listings'  as Section, label: 'Listings',          icon: <ListChecks className="h-5 w-5" /> },
-  { key: 'expiring'  as Section, label: 'Expiring Soon',     icon: <Clock className="h-5 w-5" /> },
-  { key: 'payments'  as Section, label: 'Payment Approvals', icon: <CreditCard className="h-5 w-5" /> },
-  { key: 'monitoring' as Section, label: 'Monitoring',       icon: <Activity className="h-5 w-5" /> },
-  { key: 'contact'   as Section, label: 'Contact',           icon: <Mail className="h-5 w-5" /> },
+  { key: 'overview'   as Section, label: 'Overview',          icon: <LayoutDashboard className="h-5 w-5" /> },
+  { key: 'listings'   as Section, label: 'Listings',          icon: <ListChecks className="h-5 w-5" /> },
+  { key: 'ads'        as Section, label: 'Sponsored Ads',     icon: <Megaphone className="h-5 w-5" /> },
+  { key: 'expiring'   as Section, label: 'Expiring Soon',     icon: <Clock className="h-5 w-5" /> },
+  { key: 'payments'   as Section, label: 'Payment Approvals', icon: <CreditCard className="h-5 w-5" /> },
+  { key: 'monitoring' as Section, label: 'Monitoring',        icon: <Activity className="h-5 w-5" /> },
+  { key: 'contact'    as Section, label: 'Contact',           icon: <Mail className="h-5 w-5" /> },
 ];
 
 export default function AdminDashboard() {
@@ -2149,6 +2742,16 @@ export default function AdminDashboard() {
     adminLogout();
     const adminDashPath = process.env.NEXT_PUBLIC_ADMIN_PATH || 'slbk-portal-9x2m/dashboard';
     router.push(`/${adminDashPath.split('/')[0]}`);
+  };
+
+  const handleViewWebsite = async () => {
+    try {
+      const res = await fetch('/api/admin/view-as-user', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to establish session');
+      window.open('/', '_blank', 'noopener');
+    } catch {
+      toast.error('Could not open website — please try again.');
+    }
   };
 
   return (
@@ -2250,9 +2853,13 @@ export default function AdminDashboard() {
           </div>
 
           <div className="flex items-center gap-3">
-            <a href="/" target="_blank" className="text-xs text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl hover:bg-emerald-100 transition-colors" style={{ fontWeight: 500 }}>
-              View Website â†—
-            </a>
+            <button
+              onClick={handleViewWebsite}
+              className="text-xs text-emerald-600 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl hover:bg-emerald-100 transition-colors"
+              style={{ fontWeight: 500 }}
+            >
+              View Website ↗
+            </button>
             <button className="relative p-2 rounded-xl hover:bg-emerald-50 transition-colors">
               <Bell className="h-5 w-5 text-gray-500" />
               <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-emerald-500" />
@@ -2284,6 +2891,7 @@ export default function AdminDashboard() {
               }}
             />
           )}
+          {activeSection === 'ads'        && <AdsSection />}
           {activeSection === 'expiring'   && <ExpiringSection />}
           {activeSection === 'payments'   && <PaymentApprovalsSection />}
           {activeSection === 'monitoring' && <MonitoringSection />}

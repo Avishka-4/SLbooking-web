@@ -89,6 +89,7 @@ export default function EditProfile() {
   const [showNewPassword, setShowNewPassword] = useState(false);
   const [focusedSocial, setFocusedSocial] = useState<string | null>(null);
   const [profileImage, setProfileImage] = useState<string | null>(null);
+  const [imageFile, setImageFile] = useState<File | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteStep, setDeleteStep] = useState(1);
@@ -152,16 +153,34 @@ export default function EditProfile() {
     setSaveError('');
     setSaving(true);
     try {
+      let avatarUrl: string | undefined;
+
+      if (imageFile) {
+        const formData = new FormData();
+        formData.append('file', imageFile);
+        const res = await fetch('/api/upload/avatar', { method: 'POST', body: formData });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err?.error?.message ?? 'Avatar upload failed');
+        }
+        const { public_url } = await res.json();
+        avatarUrl = public_url;
+      }
+
       await updateProfile({
         name: form.name,
         phone: form.phone,
         location: form.location,
         bio: form.bio,
+        ...(avatarUrl ? { avatar: avatarUrl } : {}),
       });
+
+      setImageFile(null);
+      setProfileImage(null);
       setSaved(true);
       setTimeout(() => setSaved(false), 4000);
-    } catch {
-      setSaveError('Failed to save changes. Please try again.');
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : 'Failed to save changes. Please try again.');
     } finally {
       setSaving(false);
     }
@@ -192,6 +211,7 @@ export default function EditProfile() {
 
     // Clear any previous errors
     setImageError(null);
+    setImageFile(file);
 
     // Create preview
     const reader = new FileReader();
@@ -230,6 +250,14 @@ export default function EditProfile() {
             <div className="flex flex-col sm:flex-row items-center sm:items-start gap-6">
               {/* Avatar */}
               <div className="relative flex-shrink-0 group">
+                {(profileImage || user.avatar) ? (
+                  <img
+                    src={profileImage || user.avatar!}
+                    alt={user.name}
+                    className="w-28 h-28 rounded-3xl object-cover shadow-xl border-4 border-white"
+                    style={{ boxShadow: '0 8px 32px rgba(16,185,129,0.35)' }}
+                  />
+                ) : (
                 <div
                   className="w-28 h-28 rounded-3xl flex items-center justify-center text-white shadow-xl border-4 border-white"
                   style={{
@@ -241,6 +269,7 @@ export default function EditProfile() {
                 >
                   {form.name.charAt(0) || user.name.charAt(0)}
                 </div>
+                )}
                 <button
                   type="button"
                   className="absolute inset-0 w-28 h-28 rounded-3xl flex flex-col items-center justify-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200"
@@ -357,9 +386,9 @@ export default function EditProfile() {
                       <div className="flex flex-col sm:flex-row items-center gap-6">
                         {/* Preview */}
                         <div className="relative flex-shrink-0">
-                          {profileImage ? (
+                          {(profileImage || user.avatar) ? (
                             <img
-                              src={profileImage}
+                              src={profileImage || user.avatar!}
                               alt="Profile preview"
                               className="w-32 h-32 rounded-3xl object-cover border-4 border-emerald-100 shadow-lg"
                             />
@@ -400,6 +429,7 @@ export default function EditProfile() {
                               type="button"
                               onClick={() => {
                                 setProfileImage(null);
+                                setImageFile(null);
                                 setImageError(null);
                               }}
                               className="ml-3 px-4 py-3 rounded-2xl text-sm border-2 border-gray-200 hover:border-red-300 hover:bg-red-50 hover:text-red-600 transition-all text-gray-500"
@@ -427,7 +457,7 @@ export default function EditProfile() {
                           {profileImage && !imageError && (
                             <div className="mt-4 flex items-center gap-2 px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl">
                               <CheckCircle className="h-4 w-4 text-emerald-600" />
-                              <p className="text-sm text-emerald-700" style={{ fontWeight: 500 }}>Photo uploaded successfully!</p>
+                              <p className="text-sm text-emerald-700" style={{ fontWeight: 500 }}>Photo ready — click Save Changes to apply.</p>
                             </div>
                           )}
                         </div>

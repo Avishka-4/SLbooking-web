@@ -145,9 +145,17 @@ export default function ViewProfile() {
           <div className="flex flex-col sm:flex-row items-start sm:items-center gap-6">
             {/* Avatar */}
             <div className="relative">
-              <div className="w-24 h-24 bg-gradient-to-br from-primary to-accent rounded-2xl flex items-center justify-center text-white text-3xl">
-                {user.name.charAt(0)}
-              </div>
+              {user.avatar ? (
+                <img
+                  src={user.avatar}
+                  alt={user.name}
+                  className="w-24 h-24 rounded-2xl object-cover"
+                />
+              ) : (
+                <div className="w-24 h-24 bg-gradient-to-br from-primary to-accent rounded-2xl flex items-center justify-center text-white text-3xl">
+                  {user.name.charAt(0)}
+                </div>
+              )}
               <div className={`absolute -bottom-1 -right-1 w-6 h-6 ${user.isVerified ? 'bg-green-500' : 'bg-amber-400'} rounded-full border-2 border-white flex items-center justify-center`}>
                 <Shield className="h-3 w-3 text-white" />
               </div>

@@ -6,15 +6,16 @@ import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
 import { useAuth } from '../contexts/AuthContext';
 import { useReviews } from '../contexts/ReviewsContext';
-import { Star } from 'lucide-react';
+import { Star, Hash } from 'lucide-react';
 import { toast } from 'sonner';
 
 interface AddReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  listingId?: string;
 }
 
-export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
+export function AddReviewDialog({ open, onOpenChange, listingId: prefillId }: AddReviewDialogProps) {
   const { user } = useAuth();
   const { addReview } = useReviews();
   const [listingId, setListingId] = useState('');
@@ -22,8 +23,10 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
   const [hoveredRating, setHoveredRating] = useState(0);
   const [description, setDescription] = useState('');
 
+  const effectiveListingId = prefillId ?? listingId;
+
   const handlePublish = () => {
-    if (!user || !listingId || rating === 0) {
+    if (!user || !effectiveListingId || rating === 0) {
       toast.error('Please complete all required fields');
       return;
     }
@@ -41,7 +44,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
       rating,
       description: description.trim(),
       paymentId: '',
-      listingId: listingId.trim(),
+      listingId: effectiveListingId.trim(),
     });
 
     toast.success('Review published successfully!');
@@ -74,12 +77,19 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
             </div>
             <div>
               <Label className="text-xs text-muted-foreground">Listing ID</Label>
-              <Input
-                value={listingId}
-                onChange={(e) => setListingId(e.target.value)}
-                placeholder="Enter listing id"
-                className="mt-1.5"
-              />
+              {prefillId ? (
+                <div className="mt-1.5 flex items-center gap-2 px-3 py-2 bg-muted/50 border border-border rounded-md">
+                  <Hash className="h-3.5 w-3.5 text-muted-foreground flex-shrink-0" />
+                  <span className="text-sm font-mono font-semibold text-foreground">{prefillId}</span>
+                </div>
+              ) : (
+                <Input
+                  value={listingId}
+                  onChange={(e) => setListingId(e.target.value)}
+                  placeholder="Enter listing id"
+                  className="mt-1.5"
+                />
+              )}
             </div>
           </div>
 
@@ -96,7 +106,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
                   onClick={() => setRating(star)}
                   onMouseEnter={() => setHoveredRating(star)}
                   onMouseLeave={() => setHoveredRating(0)}
-                  disabled={!listingId}
+                  disabled={!effectiveListingId}
                   className="transition-transform hover:scale-110 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Star
@@ -126,7 +136,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
               placeholder="Share details about your experience..."
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              disabled={!listingId}
+              disabled={!effectiveListingId}
               className="mt-1.5 min-h-[100px]"
             />
             <p className="text-xs text-muted-foreground mt-1.5">
@@ -142,7 +152,7 @@ export function AddReviewDialog({ open, onOpenChange }: AddReviewDialogProps) {
           </Button>
           <Button
             onClick={handlePublish}
-            disabled={!listingId || rating === 0 || !description.trim()}
+            disabled={!effectiveListingId || rating === 0 || !description.trim()}
             className="bg-primary hover:bg-primary/90"
           >
             Publish Review

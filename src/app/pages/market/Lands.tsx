@@ -12,7 +12,8 @@ import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 import { AdCard } from '../../components/AdCard';
-import { interleaveAds, mockAds } from '../../lib/adUtils';
+import { interleaveAds } from '../../lib/adUtils';
+import { useSponsoredAds } from '../../hooks/useSponsoredAds';
 
 function mapListing(item: any) {
   const price = item.price != null
@@ -29,10 +30,14 @@ function mapListing(item: any) {
     reviews: Number(item.review_count ?? 0),
     area: item.area_perches ?? 0,
     areaUnit: 'perches',
+    hostName: item.host_name ?? undefined,
+    hostPhone: item.host_phone ?? undefined,
+    hostEmail: item.host_email ?? undefined,
   };
 }
 
 export default function Lands() {
+  const sponsoredAds = useSponsoredAds();
   const [allLands, setAllLands] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<LandsFilters>({
@@ -145,7 +150,7 @@ export default function Lands() {
             ) : (
               <>
                 <div className="flex flex-col gap-5">
-                  {interleaveAds(paginated, mockAds, currentPage - 1).map((item, i) => {
+                  {interleaveAds(paginated, sponsoredAds, currentPage - 1).map((item, i) => {
                     if ('isAd' in item) {
                       return (
                         <AdCard

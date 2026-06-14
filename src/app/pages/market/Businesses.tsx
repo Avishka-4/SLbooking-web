@@ -12,7 +12,8 @@ import { api } from '../../lib/apiClient';
 
 const ITEMS_PER_PAGE = 10;
 import { AdCard } from '../../components/AdCard';
-import { interleaveAds, mockAds } from '../../lib/adUtils';
+import { interleaveAds } from '../../lib/adUtils';
+import { useSponsoredAds } from '../../hooks/useSponsoredAds';
 
 function mapListing(item: any) {
   const price = item.price != null
@@ -30,10 +31,14 @@ function mapListing(item: any) {
     type: item.business_type ?? item.category ?? '',
     amenities: item.amenities ?? [],
     capacity: item.capacity ?? 0,
+    hostName: item.host_name ?? undefined,
+    hostPhone: item.host_phone ?? undefined,
+    hostEmail: item.host_email ?? undefined,
   };
 }
 
 export default function Businesses() {
+  const sponsoredAds = useSponsoredAds();
   const [allBusinesses, setAllBusinesses] = useState<any[]>([]);
   const [search, setSearch] = useState('');
   const [filters, setFilters] = useState<BusinessesFilters>({
@@ -162,7 +167,7 @@ export default function Businesses() {
             ) : (
               <>
                 <div className="flex flex-col gap-5">
-                  {interleaveAds(paginated, mockAds, currentPage - 1).map((item, i) => {
+                  {interleaveAds(paginated, sponsoredAds, currentPage - 1).map((item, i) => {
                     if ('isAd' in item) {
                       return (
                         <AdCard
@@ -177,7 +182,7 @@ export default function Businesses() {
                       <FeedListingCard
                         key={business.id ?? i}
                         {...business}
-                        theme="amber"
+                        theme="green"
                         onViewDetails={() => handleViewDetails(business)}
                         style={{ animationDelay: `${i * 0.04}s` }}
                       />
