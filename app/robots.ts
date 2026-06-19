@@ -7,7 +7,15 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: [
+          '/',
+          '/market/',
+          '/services/',
+          '/listings/',
+          '/blogs/',
+          '/faqs',
+          '/support',
+        ],
         disallow: [
           '/login',
           '/forgot-password',
@@ -20,7 +28,19 @@ export default function robots(): MetadataRoute.Robots {
           '/ad-payment',
           '/slbk-portal-9x2m/',
           '/api/',
+          '/*.json$',
+          '/*?*sort=',
+          '/admin/',
         ],
+      },
+      // Slow down aggressive crawlers
+      {
+        userAgent: 'AhrefsBot',
+        crawlDelay: 10,
+      },
+      {
+        userAgent: 'SemrushBot',
+        crawlDelay: 10,
       },
     ],
     sitemap: `${BASE_URL}/sitemap.xml`,

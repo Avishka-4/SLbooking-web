@@ -2,10 +2,25 @@ import { MetadataRoute } from 'next'
 
 const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://slbooking.lk'
 
-export default function sitemap(): MetadataRoute.Sitemap {
-  const now = new Date()
+// Fetch listings from database for dynamic sitemap entries
+async function getListings(): Promise<Array<{ id: string; updatedAt: string }>> {
+  try {
+    const response = await fetch(`${BASE_URL}/api/listings?limit=50000`, {
+      next: { revalidate: 3600 }, // Cache for 1 hour
+    })
+    if (!response.ok) return []
+    const data = await response.json()
+    return data.listings || []
+  } catch {
+    return []
+  }
+}
 
-  return [
+export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
+  const now = new Date()
+  const listings = await getListings()
+
+  const staticPages: MetadataRoute.Sitemap = [
     {
       url: BASE_URL,
       lastModified: now,
@@ -15,7 +30,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     {
       url: `${BASE_URL}/market`,
       lastModified: now,
-      changeFrequency: 'hourly',
+      changeFrequency: 'daily',
       priority: 0.9,
     },
     {
@@ -85,4 +100,13 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.5,
     },
   ]
+
+  const dynamicPages: MetadataRoute.Sitemap = listings.map((listing) => ({
+    url: `${BASE_URL}/listings/${listing.id}`,
+    lastModified: new Date(listing.updatedAt),
+    changeFrequency: 'weekly' as const,
+    priority: 0.7,
+  }))
+
+  return [...staticPages, ...dynamicPages]
 }
