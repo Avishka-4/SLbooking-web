@@ -121,10 +121,8 @@ function ExpiryCountdown({ expiresAt }: { expiresAt: string | null }) {
 const serviceTypes = [
   { id: 'rental', label: 'Rentals', icon: <HomeIcon className="h-5 w-5" />, color: 'from-blue-500 to-blue-600', bgColor: 'bg-blue-50', textColor: 'text-blue-700' },
   { id: 'lifestyle', label: 'Lifestyle', icon: <Settings className="h-5 w-5" />, color: 'from-purple-500 to-purple-600', bgColor: 'bg-purple-50', textColor: 'text-purple-700' },
-  { id: 'tutoring', label: 'Tutoring', icon: <GraduationCap className="h-5 w-5" />, color: 'from-green-500 to-green-600', bgColor: 'bg-green-50', textColor: 'text-green-700' },
   { id: 'business', label: 'Businesses', icon: <Briefcase className="h-5 w-5" />, color: 'from-orange-500 to-orange-600', bgColor: 'bg-orange-50', textColor: 'text-orange-700' },
   { id: 'land', label: 'Lands', icon: <TreePine className="h-5 w-5" />, color: 'from-teal-500 to-teal-600', bgColor: 'bg-teal-50', textColor: 'text-teal-700' },
-  { id: 'vehicle', label: 'Vehicles', icon: <Car className="h-5 w-5" />, color: 'from-red-500 to-red-600', bgColor: 'bg-red-50', textColor: 'text-red-700' },
 ];
 
 export default function HostedByMe() {

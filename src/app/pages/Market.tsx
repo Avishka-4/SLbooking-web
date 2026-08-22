@@ -5,7 +5,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { FilterSidebar } from '../components/FilterSidebar';
 import { PostAdSection } from '../components/PostAdSection';
-import { Building2, TreePine, Car, ArrowRight, Search, MapPin } from 'lucide-react';
+import { Building2, TreePine, ArrowRight, Search, MapPin } from 'lucide-react';
 
 const marketCategories = [
   {
@@ -22,14 +22,8 @@ const marketCategories = [
     image: 'https://images.unsplash.com/photo-1500382017468-9049fed747ef?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsYW5kJTIwcHJvcGVydHl8ZW58MXx8fHwxNzQyMzk5NDU2fDA&ixlib=rb-4.1.0&q=80&w=1080',
     link: '/market/lands',
   },
-  {
-    title: 'Vehicles',
-    description: 'Bikes, cars, SUVs',
-    icon: <Car className="h-8 w-8" />,
-    image: 'https://images.unsplash.com/photo-1615908397724-6dc711db34a7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxsdXh1cnklMjBjYXIlMjBTVVZ8ZW58MXx8fHwxNzczOTQ2MjUyfDA&ixlib=rb-4.1.0&q=80&w=1080',
-    link: '/market/vehicles',
-  },
 ];
+
 
 export default function Market() {
   return (
@@ -48,7 +42,7 @@ export default function Market() {
             Explore the <span className="text-primary">Market</span>
           </h1>
           <p className="text-xl text-white/80 mb-12 max-w-2xl mx-auto">
-            Find the best businesses, properties, and vehicles across Sri Lanka
+            Find the best businesses and properties across Sri Lanka
           </p>
           
           {/* Enhanced Search Bar */}
@@ -61,7 +55,7 @@ export default function Market() {
                   <Search className="h-5 w-5 text-primary flex-shrink-0" />
                   <input
                     type="text"
-                    placeholder="Search businesses, lands, vehicles..."
+                    placeholder="Search businesses, lands..."
                     className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
                   />
                 </div>
@@ -82,7 +76,7 @@ export default function Market() {
             {/* Quick filters */}
             <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
               <span className="text-white/60 text-sm">Popular:</span>
-              {['Restaurants', 'Beachfront Land', 'SUVs', 'Retail Shops'].map((tag) => (
+              {['Restaurants', 'Beachfront Land', 'Retail Shops', 'Warehouses'].map((tag) => (
                 <button
                   key={tag}
                   className="px-4 py-1.5 bg-white/10 hover:bg-white/20 text-white text-sm rounded-full backdrop-blur-sm border border-white/20 hover:border-white/40 transition-all hover:scale-105"
@@ -117,21 +111,22 @@ export default function Market() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {marketCategories.map((category) => (
+              {marketCategories.map((category, idx) => (
                 <Link
                   key={category.title}
                   href={category.link}
-                  className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary"
+                  className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary fade-up"
+                  style={{ animationDelay: `${0.05 + idx * 0.1}s` }}
                 >
                   <div className="relative h-48 overflow-hidden">
                     <img
                       src={category.image}
                       alt={category.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                     <div className="absolute bottom-4 left-4 text-white">
-                      <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mb-2">
+                      <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mb-2 group-hover:scale-110 transition-transform duration-300">
                         {category.icon}
                       </div>
                     </div>
@@ -149,6 +144,7 @@ export default function Market() {
                 </Link>
               ))}
             </div>
+
           </main>
         </div>
       </div>

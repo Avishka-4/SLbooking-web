@@ -70,7 +70,6 @@ export default function NotFound() {
               { label: 'Market', path: '/market' },
               { label: 'Rentals', path: '/services/rentals' },
               { label: 'Lifestyle', path: '/services/lifestyle' },
-              { label: 'Vehicles', path: '/market/vehicles' },
               { label: 'Businesses', path: '/market/businesses' },
             ].map((link) => (
               <Link

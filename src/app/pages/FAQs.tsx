@@ -12,7 +12,7 @@ const faqCategories = [
     faqs: [
       {
         q: 'What is SLbooking?',
-        a: 'SLbooking is Sri Lanka\'s premier booking and marketplace platform. We connect people with rentals, lifestyle services, tutoring, businesses, lands, and vehicles all in one place.',
+        a: 'SLbooking is Sri Lanka\'s premier booking and marketplace platform. We connect people with rentals, lifestyle services, businesses, and lands all in one place.',
       },
       {
         q: 'Do I need an account to browse listings?',
@@ -67,16 +67,7 @@ const faqCategories = [
     faqs: [
       {
         q: 'What is the difference between Services and Market?',
-        a: 'Services covers bookable experiences — property rentals, lifestyle services (spas, salons, tailoring), and tutoring. Market covers listings for sale or long-term purposes — businesses, lands, and vehicles.',
-      },
-      {
-        q: 'Are tutors verified?',
-        a: 'Yes, all tutors on our platform are required to submit qualifications and undergo a verification process before their listing is approved.',
-      },
-      {
-        q: 'Can I list my vehicle for rent?',
-        a: 'Yes! You can list your bike, car, or SUV for daily/weekly rental. You set the price, availability, and any conditions. Insurance documentation may be required.',
-      },
+        a: 'Services covers bookable experiences — property rentals and lifestyle services (spas, salons, tailoring). Market covers listings for sale or long-term purposes — businesses and lands.',
     ],
   },
   {

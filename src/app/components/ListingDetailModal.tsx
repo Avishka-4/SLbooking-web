@@ -145,18 +145,21 @@ export function ListingDetailModal({
     );
 
   const allMedia: Array<{ type: 'image' | 'video'; url: string }> = [
-    { type: 'image', url: listing.image },
-    ...(listing.images || []).map((img) => ({ type: 'image' as const, url: img })),
-    ...(listing.videos || []).map((vid) => ({ type: 'video' as const, url: vid })),
+    ...(listing.image ? [{ type: 'image' as const, url: listing.image }] : []),
+    ...(listing.images || []).filter(Boolean).map((img) => ({ type: 'image' as const, url: img })),
+    ...(listing.videos || []).filter(Boolean).map((vid) => ({ type: 'video' as const, url: vid })),
   ];
 
+  // Fallback to a placeholder if no valid media
+  const safeMedia = allMedia.length > 0 ? allMedia : [{ type: 'image' as const, url: '/placeholder-image.jpg' }];
+
   const handlePrevMedia = () =>
-    setCurrentMediaIndex((prev) => (prev === 0 ? allMedia.length - 1 : prev - 1));
+    setCurrentMediaIndex((prev) => (prev === 0 ? safeMedia.length - 1 : prev - 1));
 
   const handleNextMedia = () =>
-    setCurrentMediaIndex((prev) => (prev === allMedia.length - 1 ? 0 : prev + 1));
+    setCurrentMediaIndex((prev) => (prev === safeMedia.length - 1 ? 0 : prev + 1));
 
-  const currentMedia = allMedia[currentMediaIndex];
+  const currentMedia = safeMedia[currentMediaIndex] ?? safeMedia[0];
   const listingId = listing?.id ? String(listing.id) : '';
   const liked = listingId ? isLiked(listingId) : false;
 

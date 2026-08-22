@@ -5,11 +5,11 @@ import { useRouter } from 'next/navigation';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import {
-  Search, MapPin, Briefcase, GraduationCap, Car,
+  Search, MapPin, Briefcase,
   Building2, TreePine, Upload, Star, Shield,
   CheckCircle, Sparkles, Home as HomeIcon, ArrowRight, MessageCircle,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 const CATEGORIES = [
   {
@@ -19,6 +19,7 @@ const CATEGORIES = [
     label: 'Rentals',
     desc: 'Beach villas, cottages & apartments',
     color: '#0ea5e9',
+    badge: 'Most Popular',
   },
   {
     href: '/services/lifestyle',
@@ -27,14 +28,7 @@ const CATEGORIES = [
     label: 'Lifestyle',
     desc: 'Spas, salons & personal care',
     color: '#a855f7',
-  },
-  {
-    href: '/services/tutoring',
-    image: 'https://images.unsplash.com/photo-1522202176988-66273c2fd55f?w=700&h=500&fit=crop&q=80',
-    icon: GraduationCap,
-    label: 'Tutoring',
-    desc: 'O/L, A/L & language classes',
-    color: '#10b981',
+    badge: 'Trending',
   },
   {
     href: '/market/businesses',
@@ -43,6 +37,7 @@ const CATEGORIES = [
     label: 'Businesses',
     desc: 'Restaurants, shops & hotels',
     color: '#f97316',
+    badge: null,
   },
   {
     href: '/market/lands',
@@ -51,26 +46,53 @@ const CATEGORIES = [
     label: 'Lands',
     desc: 'Residential & agricultural plots',
     color: '#16a34a',
-  },
-  {
-    href: '/market/vehicles',
-    image: 'https://images.unsplash.com/photo-1449965408869-eaa3f722e40d?w=700&h=500&fit=crop&q=80',
-    icon: Car,
-    label: 'Vehicles',
-    desc: 'Cars, SUVs & motorbikes',
-    color: '#6366f1',
+    badge: 'New',
   },
 ];
 
 const HOW_IT_WORKS = [
   { icon: Search, step: '01', title: 'Search', desc: 'Browse listings by category, location, or keyword.' },
   { icon: Star, step: '02', title: 'Choose', desc: 'Read details and contact the host directly.' },
-  { icon: CheckCircle, step: '03', title: 'Enjoy', desc: 'Book or message through the platform — done!' },
+  { icon: CheckCircle, step: '03', title: 'Enjoy', desc: 'Book or message through the platform \u2014 done!' },
 ];
+
+
+const MARQUEE_ITEMS = [
+  'Beachfront Villas', 'Luxury Spas', 'Prime Businesses',
+  'Agricultural Lands', 'Boutique Shops', 'Hillside Cottages',
+  'Hair Salons', 'Ocean-view Properties', 'Eco Retreats', 'City Apartments',
+];
+
+
+function useScrollReveal() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => { if (entry.isIntersecting) { setVisible(true); observer.disconnect(); } },
+      { threshold: 0.15 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  return { ref, visible };
+}
+
 
 export default function Home() {
   const [search, setSearch] = useState('');
   const router = useRouter();
+  const [heroLoaded, setHeroLoaded] = useState(false);
+  const categoriesReveal = useScrollReveal();
+  const howItWorksReveal = useScrollReveal();
+  const ctaReveal = useScrollReveal();
+
+  useEffect(() => {
+    const t = setTimeout(() => setHeroLoaded(true), 80);
+    return () => clearTimeout(t);
+  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -78,88 +100,155 @@ export default function Home() {
   };
 
   return (
-    <div className="min-h-screen bg-white">
+    <div className="min-h-screen bg-white overflow-x-hidden">
       <Header />
 
-      {/* ── Hero ── */}
-      <section className="relative overflow-hidden" style={{ minHeight: 520 }}>
+      {/* Hero */}
+      <section className="relative overflow-hidden" style={{ minHeight: 560 }}>
         <img
           src="https://images.unsplash.com/photo-1568918223182-5ab2f1d87ec5?w=1600&h=700&fit=crop&q=80"
           alt="Sri Lanka"
           className="absolute inset-0 w-full h-full object-cover"
+          style={{ transform: heroLoaded ? 'scale(1)' : 'scale(1.06)', transition: 'transform 7s ease-out' }}
         />
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(135deg, rgba(2,6,23,0.80) 0%, rgba(2,6,23,0.55) 60%, rgba(5,150,105,0.35) 100%)' }} />
+        <div className="absolute inset-0 hero-gradient-anim" />
+        <div className="absolute top-12 left-8 w-64 h-64 rounded-full opacity-10 blur-3xl blob-anim" style={{ background: '#10b981' }} />
+        <div className="absolute bottom-16 right-12 w-80 h-80 rounded-full opacity-10 blur-3xl blob-anim-reverse" style={{ background: '#0ea5e9', animationDelay: '1.5s' }} />
 
-        <div className="relative max-w-4xl mx-auto px-6 py-24 text-center">
-          <p className="text-emerald-400 font-semibold text-sm tracking-widest uppercase mb-4">Sri Lanka's Booking Platform</p>
-          <h1 className="text-4xl sm:text-6xl font-black text-white mb-4 leading-tight">
+        <div className="relative max-w-4xl mx-auto px-6 py-28 text-center">
+          <div
+            className="inline-flex items-center gap-2 bg-emerald-400/20 border border-emerald-400/40 text-emerald-300 px-4 py-1.5 rounded-full text-xs font-bold tracking-widest uppercase mb-6 backdrop-blur-sm"
+            style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(16px)', transition: 'all 0.6s cubic-bezier(0.22,1,0.36,1)' }}
+          >
+            <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
+            Sri Lanka #1 Booking Platform
+          </div>
+
+          <h1
+            className="text-4xl sm:text-6xl font-black text-white mb-5 leading-tight"
+            style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(28px)', transition: 'all 0.65s cubic-bezier(0.22,1,0.36,1) 0.1s' }}
+          >
             Find anything.<br />
-            <span className="text-emerald-400">Book with trust.</span>
+            <span className="text-emerald-400" style={{ textShadow: '0 0 40px rgba(52,211,153,0.45)' }}>Book with trust.</span>
           </h1>
-          <p className="text-white/70 text-lg mb-10 max-w-xl mx-auto">
-            Rentals, lifestyle services, tutoring, lands, vehicles & businesses — all across Sri Lanka.
+
+          <p
+            className="text-white/70 text-lg mb-10 max-w-xl mx-auto"
+            style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(20px)', transition: 'all 0.65s cubic-bezier(0.22,1,0.36,1) 0.2s' }}
+          >
+            Rentals, lifestyle services, lands &amp; businesses all across Sri Lanka.
           </p>
 
-          {/* Search */}
-          <form onSubmit={handleSearch} className="max-w-2xl mx-auto">
-            <div className="flex items-center gap-3 bg-white rounded-2xl p-2 shadow-2xl">
+          <form
+            onSubmit={handleSearch}
+            className="max-w-2xl mx-auto"
+            style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0) scale(1)' : 'translateY(20px) scale(0.97)', transition: 'all 0.7s cubic-bezier(0.22,1,0.36,1) 0.3s' }}
+          >
+            <div className="flex items-center gap-3 bg-white rounded-2xl p-2 shadow-2xl ring-1 ring-white/20 hover:ring-2 hover:ring-emerald-300/50 transition-all duration-300">
               <div className="flex items-center gap-3 flex-1 px-4">
                 <Search className="h-5 w-5 text-emerald-500 flex-shrink-0" />
                 <input
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search rentals, services, tutors..."
+                  placeholder="Search rentals, lifestyle, businesses..."
                   className="w-full py-3 bg-transparent focus:outline-none text-gray-800 text-base placeholder:text-gray-400"
                 />
               </div>
               <button
                 type="submit"
-                className="px-7 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition-colors flex-shrink-0"
+                className="px-7 py-3 text-white font-bold rounded-xl flex-shrink-0 relative overflow-hidden group"
+                style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}
               >
-                Search
+                <span className="relative z-10">Search</span>
+                <div className="absolute inset-0 bg-white/0 group-hover:bg-white/10 transition-all duration-300" />
+                <div className="absolute inset-0 btn-shimmer" />
               </button>
             </div>
           </form>
+
+          <div
+            className="flex items-center justify-center gap-2 mt-5 flex-wrap"
+            style={{ opacity: heroLoaded ? 1 : 0, transition: 'opacity 0.7s ease 0.5s' }}
+          >
+            <span className="text-white/40 text-xs">Popular:</span>
+            {['Beachfront Villas', 'Spa Packages', 'Commercial Land', 'Hotel Venues'].map((tag) => (
+              <button
+                key={tag}
+                onClick={() => setSearch(tag)}
+                className="px-3 py-1 bg-white/10 hover:bg-white/20 text-white/80 hover:text-white text-xs rounded-full border border-white/15 hover:border-white/30 transition-all duration-200 hover:scale-105"
+              >
+                {tag}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
-      {/* ── Categories ── */}
-      <section className="max-w-6xl mx-auto px-6 py-16">
-        <div className="text-center mb-10">
+      {/* Marquee ticker */}
+      <div className="bg-emerald-500 py-3 overflow-hidden">
+        <div className="flex marquee-track gap-12 whitespace-nowrap">
+          {[...MARQUEE_ITEMS, ...MARQUEE_ITEMS, ...MARQUEE_ITEMS].map((item, i) => (
+            <span key={i} className="text-white font-semibold text-sm flex-shrink-0 flex items-center gap-3">
+              <span className="w-1.5 h-1.5 bg-white/60 rounded-full" />
+              {item}
+            </span>
+          ))}
+        </div>
+      </div>
+
+
+      {/* Categories */}
+      <section className="max-w-6xl mx-auto px-6 py-16" ref={categoriesReveal.ref}>
+        <div
+          className="text-center mb-10"
+          style={{
+            opacity: categoriesReveal.visible ? 1 : 0,
+            transform: categoriesReveal.visible ? 'translateY(0)' : 'translateY(20px)',
+            transition: 'all 0.6s cubic-bezier(0.22,1,0.36,1)',
+          }}
+        >
           <h2 className="text-3xl font-black text-gray-900 mb-2">Explore by Category</h2>
           <p className="text-gray-500">Tap a category to browse all listings</p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-          {CATEGORIES.map(({ href, image, icon: Icon, label, desc, color }) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5 max-w-2xl mx-auto">
+          {CATEGORIES.map(({ href, image, icon: Icon, label, desc, color, badge }, idx) => (
             <Link
               key={label}
               href={href}
               className="group relative rounded-2xl overflow-hidden block"
-              style={{ height: 200 }}
+              style={{
+                height: 230,
+                opacity: categoriesReveal.visible ? 1 : 0,
+                transform: categoriesReveal.visible ? 'translateY(0) scale(1)' : 'translateY(28px) scale(0.96)',
+                transition: `opacity 0.55s cubic-bezier(0.22,1,0.36,1) ${0.1 + idx * 0.09}s, transform 0.55s cubic-bezier(0.22,1,0.36,1) ${0.1 + idx * 0.09}s, box-shadow 0.3s ease`,
+                boxShadow: '0 4px 20px rgba(0,0,0,0.08)',
+              }}
+              onMouseEnter={e => (e.currentTarget.style.boxShadow = '0 20px 56px rgba(0,0,0,0.22)')}
+              onMouseLeave={e => (e.currentTarget.style.boxShadow = '0 4px 20px rgba(0,0,0,0.08)')}
             >
-              <img
-                src={image}
-                alt={label}
-                className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-              {/* Dark gradient always visible */}
-              <div className="absolute inset-0" style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.72) 0%, rgba(0,0,0,0.15) 60%, transparent 100%)' }} />
-
-              {/* Content */}
+              <img src={image} alt={label} className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-110" />
+              <div className="absolute inset-0" style={{ background: 'linear-gradient(0deg, rgba(0,0,0,0.78) 0%, rgba(0,0,0,0.18) 55%, transparent 100%)' }} />
+              <div className="absolute inset-0 card-shine opacity-0 group-hover:opacity-100 transition-opacity duration-300" />
+              {badge && (
+                <div
+                  className="absolute top-3 left-3 px-2.5 py-1 text-white text-xs font-bold rounded-full"
+                  style={{ background: color, boxShadow: `0 0 14px ${color}90` }}
+                >
+                  {badge}
+                </div>
+              )}
               <div className="absolute bottom-0 left-0 right-0 p-5">
                 <div className="flex items-center gap-3 mb-1">
-                  <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: color }}>
+                  <div className="w-9 h-9 rounded-xl flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform duration-300" style={{ background: color }}>
                     <Icon className="h-4 w-4 text-white" />
                   </div>
                   <span className="text-white font-bold text-lg">{label}</span>
                 </div>
                 <p className="text-white/75 text-sm">{desc}</p>
               </div>
-
-              {/* Hover arrow */}
-              <div className="absolute top-4 right-4 w-8 h-8 bg-white/0 group-hover:bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center transition-all duration-300 opacity-0 group-hover:opacity-100">
+              <div className="absolute top-3 right-3 w-9 h-9 bg-white/0 group-hover:bg-white/20 backdrop-blur-sm rounded-full flex items-center justify-center transition-all duration-300 opacity-0 group-hover:opacity-100 translate-x-2 group-hover:translate-x-0">
                 <ArrowRight className="h-4 w-4 text-white" />
               </div>
             </Link>
@@ -167,26 +256,40 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── How it works ── */}
-      <section className="bg-gray-50 py-16 px-6">
+      {/* How it works */}
+      <section className="bg-gray-50 py-16 px-6" ref={howItWorksReveal.ref}>
         <div className="max-w-4xl mx-auto">
-          <div className="text-center mb-12">
+          <div
+            className="text-center mb-12"
+            style={{
+              opacity: howItWorksReveal.visible ? 1 : 0,
+              transform: howItWorksReveal.visible ? 'translateY(0)' : 'translateY(20px)',
+              transition: 'all 0.6s cubic-bezier(0.22,1,0.36,1)',
+            }}
+          >
             <h2 className="text-3xl font-black text-gray-900 mb-2">How it works</h2>
             <p className="text-gray-500">Simple steps to find what you need</p>
           </div>
-
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-8">
-            {HOW_IT_WORKS.map(({ icon: Icon, step, title, desc }) => (
-              <div key={step} className="text-center">
+            {HOW_IT_WORKS.map(({ icon: Icon, step, title, desc }, idx) => (
+              <div
+                key={step}
+                className="text-center group cursor-default"
+                style={{
+                  opacity: howItWorksReveal.visible ? 1 : 0,
+                  transform: howItWorksReveal.visible ? 'translateY(0)' : 'translateY(32px)',
+                  transition: `opacity 0.6s cubic-bezier(0.22,1,0.36,1) ${0.1 + idx * 0.14}s, transform 0.6s cubic-bezier(0.22,1,0.36,1) ${0.1 + idx * 0.14}s`,
+                }}
+              >
                 <div className="relative inline-flex mb-5">
-                  <div className="w-16 h-16 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-200">
+                  <div className="w-16 h-16 bg-emerald-500 rounded-2xl flex items-center justify-center shadow-lg shadow-emerald-200 group-hover:-translate-y-2 group-hover:shadow-xl group-hover:shadow-emerald-300 transition-all duration-300">
                     <Icon className="h-7 w-7 text-white" />
                   </div>
                   <span className="absolute -top-2 -right-2 w-6 h-6 bg-gray-900 text-white text-xs font-black rounded-full flex items-center justify-center">
                     {step.slice(-1)}
                   </span>
                 </div>
-                <h3 className="font-bold text-gray-900 text-lg mb-1">{title}</h3>
+                <h3 className="font-bold text-gray-900 text-lg mb-1 group-hover:text-emerald-600 transition-colors">{title}</h3>
                 <p className="text-gray-500 text-sm leading-relaxed">{desc}</p>
               </div>
             ))}
@@ -194,8 +297,8 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── Trust row ── */}
-      <section className="border-y border-gray-100 py-8 px-6">
+      {/* Trust row */}
+      <section className="border-y border-gray-100 py-8 px-6 bg-white">
         <div className="max-w-4xl mx-auto flex flex-wrap justify-center gap-8">
           {[
             { icon: Shield, label: 'Verified Listings' },
@@ -203,35 +306,49 @@ export default function Home() {
             { icon: MessageCircle, label: 'Direct Messaging' },
             { icon: Building2, label: 'All Categories' },
           ].map(({ icon: Icon, label }) => (
-            <div key={label} className="flex items-center gap-2.5 text-gray-600">
-              <Icon className="h-5 w-5 text-emerald-500" />
+            <div key={label} className="flex items-center gap-2.5 text-gray-600 group hover:text-emerald-600 transition-colors duration-200 cursor-default">
+              <div className="w-8 h-8 bg-emerald-50 group-hover:bg-emerald-100 rounded-lg flex items-center justify-center transition-colors duration-200">
+                <Icon className="h-4 w-4 text-emerald-500" />
+              </div>
               <span className="font-semibold text-sm">{label}</span>
             </div>
           ))}
         </div>
       </section>
 
-      {/* ── CTA ── */}
-      <section className="py-16 px-6">
+      {/* CTA */}
+      <section className="py-16 px-6" ref={ctaReveal.ref}>
         <div
           className="max-w-3xl mx-auto rounded-3xl p-12 text-center relative overflow-hidden"
-          style={{ background: 'linear-gradient(135deg, #064e3b, #065f46, #0f172a)' }}
+          style={{
+            background: 'linear-gradient(135deg, #064e3b, #065f46, #0f172a)',
+            opacity: ctaReveal.visible ? 1 : 0,
+            transform: ctaReveal.visible ? 'translateY(0) scale(1)' : 'translateY(32px) scale(0.97)',
+            transition: 'all 0.7s cubic-bezier(0.22,1,0.36,1)',
+          }}
         >
           <div className="absolute inset-0" style={{ backgroundImage: 'radial-gradient(rgba(255,255,255,0.06) 1px, transparent 1px)', backgroundSize: '20px 20px' }} />
+          <div className="absolute -top-12 -left-12 w-48 h-48 bg-emerald-500/20 rounded-full blur-3xl" />
+          <div className="absolute -bottom-12 -right-12 w-48 h-48 bg-blue-500/10 rounded-full blur-3xl" />
           <div className="relative">
-            <Upload className="h-10 w-10 text-emerald-400 mx-auto mb-4" />
+            <div className="w-16 h-16 bg-emerald-500/20 border border-emerald-400/30 rounded-2xl flex items-center justify-center mx-auto mb-5">
+              <Upload className="h-8 w-8 text-emerald-400 float-y" />
+            </div>
             <h2 className="text-3xl font-black text-white mb-3">Have something to offer?</h2>
             <p className="text-white/60 mb-8 text-base">List your property, service, or product and reach thousands of people across Sri Lanka.</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 href="/profile/create-listing"
-                className="px-8 py-3.5 bg-emerald-500 hover:bg-emerald-600 text-white font-bold rounded-xl transition-colors"
+                className="px-8 py-3.5 text-white font-bold rounded-xl relative overflow-hidden group"
+                style={{ background: 'linear-gradient(135deg, #10b981, #059669)' }}
               >
-                Post a Listing
+                <span className="relative z-10">Post a Listing</span>
+                <div className="absolute inset-0 btn-shimmer" />
+                <div className="absolute inset-0 rounded-xl pulse-ring" />
               </Link>
               <Link
                 href="/profile/create-ad"
-                className="px-8 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-colors border border-white/20"
+                className="px-8 py-3.5 bg-white/10 hover:bg-white/20 text-white font-bold rounded-xl transition-all duration-200 border border-white/20 hover:border-white/40 hover:scale-105"
               >
                 Run an Ad
               </Link>

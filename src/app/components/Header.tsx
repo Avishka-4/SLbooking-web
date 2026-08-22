@@ -70,10 +70,6 @@ export function Header() {
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Lifestyle Services</div>
                     <div className="text-sm text-gray-500">Suits, spas, hair styling</div>
                   </Link>
-                  <Link href="/services/tutoring" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
-                    <div className="text-gray-900" style={{ fontWeight: 600 }}>Tutoring</div>
-                    <div className="text-sm text-gray-500">O/L, A/L, English</div>
-                  </Link>
                 </div>
               )}
             </div>
@@ -101,10 +97,6 @@ export function Header() {
                   <Link href="/market/lands" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Lands</div>
                     <div className="text-sm text-gray-500">Property for sale/rent</div>
-                  </Link>
-                  <Link href="/market/vehicles" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setMarketOpen(false)}>
-                    <div className="text-gray-900" style={{ fontWeight: 600 }}>Vehicles</div>
-                    <div className="text-sm text-gray-500">Bikes, cars, SUVs</div>
                   </Link>
                 </div>
               )}
@@ -148,7 +140,6 @@ export function Header() {
                   {[
                     { href: '/services/rentals',   label: 'Rentals' },
                     { href: '/services/lifestyle',  label: 'Lifestyle Services' },
-                    { href: '/services/tutoring',   label: 'Tutoring' },
                   ].map((l) => (
                     <Link
                       key={l.href}
@@ -168,7 +159,6 @@ export function Header() {
                   {[
                     { href: '/market/businesses', label: 'Businesses' },
                     { href: '/market/lands',      label: 'Lands' },
-                    { href: '/market/vehicles',   label: 'Vehicles' },
                   ].map((l) => (
                     <Link
                       key={l.href}

@@ -5,7 +5,7 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { FilterSidebar } from '../components/FilterSidebar';
 import { PostAdSection } from '../components/PostAdSection';
-import { Home, Briefcase, GraduationCap, ArrowRight, Search, MapPin } from 'lucide-react';
+import { Home, Briefcase, ArrowRight, Search, MapPin } from 'lucide-react';
 
 const serviceCategories = [
   {
@@ -22,14 +22,8 @@ const serviceCategories = [
     image: 'https://images.unsplash.com/photo-1737352777897-e22953991a32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzcGElMjBtYXNzYWdlJTIwdGhlcmFweXxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
     link: '/services/lifestyle',
   },
-  {
-    title: 'Tutoring',
-    description: 'Education & skill development',
-    icon: <GraduationCap className="h-8 w-8" />,
-    image: 'https://images.unsplash.com/photo-1509062522246-3755977927d7?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHx0dXRvcmluZyUyMGVkdWNhdGlvbnxlbnwxfHx8fDE3NDIzOTk0NTZ8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    link: '/services/tutoring',
-  },
 ];
+
 
 export default function Services() {
   return (
@@ -61,7 +55,7 @@ export default function Services() {
                   <Search className="h-5 w-5 text-primary flex-shrink-0" />
                   <input
                     type="text"
-                    placeholder="Search services, rentals, tutors..."
+                    placeholder="Search services, rentals, lifestyle..."
                     className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
                   />
                 </div>
@@ -82,7 +76,7 @@ export default function Services() {
             {/* Quick filters */}
             <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
               <span className="text-white/60 text-sm">Popular:</span>
-              {['Apartments', 'Spa Services', 'O/L Classes', 'Event Planning'].map((tag) => (
+              {['Apartments', 'Spa Services', 'Hair Styling', 'Event Planning'].map((tag) => (
                 <button
                   key={tag}
                   className="px-4 py-1.5 bg-white/10 hover:bg-white/20 text-white text-sm rounded-full backdrop-blur-sm border border-white/20 hover:border-white/40 transition-all hover:scale-105"
@@ -117,21 +111,22 @@ export default function Services() {
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {serviceCategories.map((category) => (
+              {serviceCategories.map((category, idx) => (
                 <Link
                   key={category.title}
                   href={category.link}
-                  className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary"
+                  className="group bg-white rounded-2xl overflow-hidden shadow-sm hover:shadow-xl transition-all duration-300 border border-gray-100 hover:border-primary fade-up"
+                  style={{ animationDelay: `${0.05 + idx * 0.1}s` }}
                 >
                   <div className="relative h-48 overflow-hidden">
                     <img
                       src={category.image}
                       alt={category.title}
-                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-300"
+                      className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent" />
                     <div className="absolute bottom-4 left-4 text-white">
-                      <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mb-2">
+                      <div className="w-12 h-12 bg-white/20 backdrop-blur-sm rounded-xl flex items-center justify-center mb-2 group-hover:scale-110 transition-transform duration-300">
                         {category.icon}
                       </div>
                     </div>
