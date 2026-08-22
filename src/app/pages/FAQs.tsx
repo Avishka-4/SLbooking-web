@@ -68,6 +68,7 @@ const faqCategories = [
       {
         q: 'What is the difference between Services and Market?',
         a: 'Services covers bookable experiences — property rentals and lifestyle services (spas, salons, tailoring). Market covers listings for sale or long-term purposes — businesses and lands.',
+      },
     ],
   },
   {
