@@ -1,10 +1,10 @@
-﻿import CreateTutoring from '@/app/pages/create-listing/CreateTutoring'
+import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
 
 export default function Page() {
-  return <CreateTutoring />
+  notFound()
 }
 
 

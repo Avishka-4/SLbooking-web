@@ -17,7 +17,7 @@ export async function GET(request: NextRequest) {
     let query = supabase
       .from('payments')
       .select(`
-        id, listing_id, amount_lkr, payment_method, payment_ref, status, slip_url, created_at,
+        id, listing_id, amount_lkr, payment_method, payment_ref, status, slip_url, duration_days, created_at,
         users!payments_user_id_fkey(email, profiles(name)),
         listings!payments_listing_id_fkey(title, category),
         ad_packages!payments_package_id_fkey(name, duration_days, is_featured)
@@ -39,7 +39,7 @@ export async function GET(request: NextRequest) {
       listing_title:    p.listings?.title,
       listing_category: p.listings?.category,
       package_name:     p.ad_packages?.name,
-      duration_days:    p.ad_packages?.duration_days,
+      duration_days:    p.duration_days ?? p.ad_packages?.duration_days,
       is_featured:      p.ad_packages?.is_featured,
     }));
 

@@ -1,10 +1,10 @@
-﻿import CreateVehicle from '@/app/pages/create-listing/CreateVehicle'
+import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
 
 export default function Page() {
-  return <CreateVehicle />
+  notFound()
 }
 
 

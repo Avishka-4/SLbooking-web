@@ -4,17 +4,15 @@ import { useRouter } from 'next/navigation';
 import { Header } from '@/app/components/Header';
 import { Footer } from '@/app/components/Footer';
 import {
-  Home as HomeIcon, Sparkles, GraduationCap,
-  Briefcase, TreePine, Car, ArrowLeft,
+  Home as HomeIcon, Sparkles,
+  Briefcase, TreePine, ArrowLeft,
 } from 'lucide-react';
 
 const LISTING_TYPES = [
   { id: 'rental',    label: 'Rental',    desc: 'Holiday stays & properties',        icon: HomeIcon,       color: 'from-blue-500 to-blue-600' },
   { id: 'lifestyle', label: 'Lifestyle', desc: 'Spas, salons & personal care',       icon: Sparkles,       color: 'from-purple-500 to-purple-600' },
-  { id: 'tutoring',  label: 'Tutoring',  desc: 'O/L, A/L & language classes',        icon: GraduationCap,  color: 'from-green-500 to-green-600' },
   { id: 'business',  label: 'Business',  desc: 'Restaurants, cafes & stores',         icon: Briefcase,      color: 'from-orange-500 to-orange-600' },
   { id: 'land',      label: 'Land',      desc: 'Real estate & agricultural plots',    icon: TreePine,       color: 'from-teal-500 to-teal-600' },
-  { id: 'vehicle',   label: 'Vehicle',   desc: 'Cars, SUVs & motorbikes',             icon: Car,            color: 'from-red-500 to-red-600' },
 ];
 
 export default function CreateListingPage() {

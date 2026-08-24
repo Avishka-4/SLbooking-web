@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { getAuth, unauthorized } from '@/lib/auth';
+import { getAdminAuth, getAuth, unauthorized } from '@/lib/auth';
 import { createPresignedUpload } from '@/lib/s3';
 
 const ALLOWED_CONTEXTS = ['listing', 'avatar', 'document', 'payment_slip', 'message'] as const;
 type Context = (typeof ALLOWED_CONTEXTS)[number];
 
 export async function POST(request: NextRequest) {
-  const auth = await getAuth(request);
+  const auth = await getAuth(request) ?? await getAdminAuth(request);
   if (!auth) return unauthorized();
 
   try {

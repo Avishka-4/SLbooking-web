@@ -4,9 +4,9 @@ import Services from '@/app/pages/Services'
 export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Services in Sri Lanka | Rentals, Lifestyle & Tutoring',
+  title: 'Services in Sri Lanka | Rentals & Lifestyle',
   description:
-    'Explore a wide range of services in Sri Lanka on SLbooking — item rentals, lifestyle services, and tutoring. Book trusted local service providers near you.',
+    'Explore rentals and lifestyle services in Sri Lanka on SLbooking. Find trusted local providers near you.',
   alternates: {
     canonical: '/services',
   },

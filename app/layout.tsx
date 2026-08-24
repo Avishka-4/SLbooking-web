@@ -11,15 +11,13 @@ export const metadata: Metadata = {
     template: '%s | SLbooking',
   },
   description:
-    "SLbooking is Sri Lanka's trusted online marketplace to rent, buy, and sell properties, vehicles, businesses, and services. Find lands, vehicles, lifestyle services, rentals, and tutoring across Sri Lanka.",
+    "SLbooking is Sri Lanka's trusted online marketplace for rentals, lifestyle services, businesses, and lands across Sri Lanka.",
   keywords: [
     'Sri Lanka marketplace',
     'rent in Sri Lanka',
     'buy property Sri Lanka',
     'land for sale Sri Lanka',
-    'vehicles for sale Sri Lanka',
     'businesses for sale Sri Lanka',
-    'tutoring Sri Lanka',
     'lifestyle services Sri Lanka',
     'rentals Sri Lanka',
     'SLbooking',
@@ -46,7 +44,7 @@ export const metadata: Metadata = {
     siteName: 'SLbooking',
     title: "SLbooking | Sri Lanka's Marketplace for Rentals, Sales & Services",
     description:
-      "SLbooking is Sri Lanka's trusted online marketplace to rent, buy, and sell properties, vehicles, and services.",
+      "SLbooking is Sri Lanka's trusted online marketplace for rentals, lifestyle services, businesses, and lands.",
     images: [
       {
         url: '/og-image.png',
@@ -60,7 +58,7 @@ export const metadata: Metadata = {
     card: 'summary_large_image',
     title: "SLbooking | Sri Lanka's Marketplace",
     description:
-      'Rent, buy, and sell properties, vehicles, businesses, and services across Sri Lanka.',
+      'Discover rentals, lifestyle services, businesses, and lands across Sri Lanka.',
     images: ['/og-image.png'],
   },
   alternates: {

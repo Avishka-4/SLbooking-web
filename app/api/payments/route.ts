@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 import { randomUUID } from 'crypto';
+import { findListingPlan, findSponsoredAdPlan } from '@/lib/paymentDetails';
 
 export async function GET(request: NextRequest) {
   const auth = await getAuth(request);
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
     const { data, error } = await supabase
       .from('payments')
       .select(`
-        id, amount_lkr, payment_method, payment_ref, status, slip_url, created_at,
+        id, amount_lkr, payment_method, payment_ref, status, slip_url, duration_days, created_at,
         listings(title, category),
         ad_packages(name, duration_days)
       `)
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
       listing_title:    p.listings?.title,
       listing_category: p.listings?.category,
       package_name:     p.ad_packages?.name,
-      duration_days:    p.ad_packages?.duration_days,
+      duration_days:    p.duration_days ?? p.ad_packages?.duration_days,
       listings: undefined, ad_packages: undefined,
     }));
 
@@ -68,6 +69,65 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const durationDays = Number(ad_duration);
+    if (!Number.isInteger(durationDays) || durationDays <= 0) {
+      return NextResponse.json(
+        { error: { message: 'A valid payment duration is required', code: 'VALIDATION_ERROR' } },
+        { status: 400 },
+      );
+    }
+
+    let expectedPlan;
+    let pricingCategory: string;
+    if (listing_id) {
+      const { data: listing, error: listingErr } = await supabase
+        .from('listings')
+        .select('category')
+        .eq('id', listing_id)
+        .eq('user_id', auth.sub)
+        .maybeSingle();
+
+      if (listingErr) throw listingErr;
+      if (!listing) {
+        return NextResponse.json(
+          { error: { message: 'Listing not found', code: 'NOT_FOUND' } },
+          { status: 404 },
+        );
+      }
+
+      const listingCategory = (listing as { category: string }).category;
+      expectedPlan = findListingPlan(listingCategory, durationDays);
+      if (expectedPlan) {
+        pricingCategory = listingCategory;
+      } else {
+        expectedPlan = findSponsoredAdPlan(ad_type, durationDays);
+        pricingCategory = ad_type === 'video' ? 'sponsored_video' : 'sponsored_image';
+      }
+    } else {
+      expectedPlan = findSponsoredAdPlan(ad_type, durationDays);
+      pricingCategory = ad_type === 'video' ? 'sponsored_video' : 'sponsored_image';
+    }
+
+    if (!expectedPlan || Number(amount_lkr) !== expectedPlan.priceLkr) {
+      return NextResponse.json(
+        { error: { message: 'The payment amount does not match the selected package', code: 'INVALID_AMOUNT' } },
+        { status: 400 },
+      );
+    }
+
+    const { data: matchedPackage, error: packageErr } = await supabase
+      .from('ad_packages')
+      .select('id')
+      .eq('category', pricingCategory)
+      .eq('duration_days', durationDays)
+      .eq('price_lkr', expectedPlan.priceLkr)
+      .eq('is_active', true)
+      .limit(1)
+      .maybeSingle();
+    if (packageErr) throw packageErr;
+
+    const resolvedPackageId = (matchedPackage as { id: string } | null)?.id ?? null;
+
     const ref    = payment_ref ?? `SLB-${Date.now()}-${randomUUID().slice(0, 8).toUpperCase()}`;
     const status = slip_url ? 'pending_verification' : 'pending';
 
@@ -76,12 +136,13 @@ export async function POST(request: NextRequest) {
       .insert({
         user_id:        auth.sub,
         listing_id:     listing_id  ?? null,
-        package_id:     package_id  ?? null,
+        package_id:     resolvedPackageId,
         amount_lkr,
         payment_method: payment_method ?? 'bank_transfer',
         payment_ref:    ref,
         status,
         slip_url:       slip_url ?? null,
+        duration_days:  durationDays,
       })
       .select().single();
     if (payErr) throw payErr;

@@ -173,6 +173,10 @@ export default function CreateAd() {
 
       /* Write BOTH keys so AdPricing picks it up regardless of which key it reads */
       const typeVal = mediaType === 'poster' ? 'image' : 'video';
+      sessionStorage.setItem('pricingPurpose', 'sponsored_ad');
+      sessionStorage.removeItem('listingCategory');
+      sessionStorage.removeItem('listing_id');
+      sessionStorage.removeItem('package_id');
       sessionStorage.setItem('adType',        typeVal);
       sessionStorage.setItem('adFileType',     typeVal);
       sessionStorage.setItem('adName',         adName.trim());

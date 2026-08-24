@@ -8,7 +8,7 @@ import { useEffect, useState, useRef } from 'react';
 import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
-  MapPin, Settings, GraduationCap, Briefcase, TreePine, Car,
+  MapPin, Settings, Briefcase, TreePine,
   RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2, Flame, Zap,
   Archive, RefreshCw
 } from 'lucide-react';
@@ -490,10 +490,8 @@ export default function HostedByMe() {
                     <p className="text-sm text-muted-foreground">
                       {type.id === 'rental' && 'Holiday stays & properties'}
                       {type.id === 'lifestyle' && 'Spas, salons & services'}
-                      {type.id === 'tutoring' && 'O/L, A/L & language classes'}
                       {type.id === 'business' && 'Restaurants, cafes & stores'}
                       {type.id === 'land' && 'Real estate & properties'}
-                      {type.id === 'vehicle' && 'Cars, SUVs & bikes'}
                     </p>
                   </div>
                 </button>

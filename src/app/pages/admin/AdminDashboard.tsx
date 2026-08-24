@@ -36,6 +36,8 @@ import {
   Send,
   Shield,
   Star,
+  Plus,
+  Trash2,
   User,
   Users,
   X,
@@ -60,6 +62,7 @@ import { useAdmin } from '@/app/contexts/AdminContext';
 import { api } from '@/app/lib/apiClient';
 import { toast } from 'sonner';
 import logoImage from '@/imports/Green_and_White_Circle_Modern_Organic_Shop_Logo_(1).svg';
+import AdminCreateListingModal from './AdminCreateListingModal';
 
 const CATEGORY_COLORS: Record<string, string> = {
   rentals: '#34d399',
@@ -1244,12 +1247,14 @@ function CatIcon({ cat, cls }: { cat: string; cls?: string }) {
 
 function ListingsSection({ onContactUser }: { onContactUser?: (name: string, email: string) => void }) {
   type ListingRow = {
-    id: string; user_id: string; category: string; title: string; description: string | null;
+    id: string; user_id: string | null; category: string; title: string; description: string | null;
     price: number | null; price_unit: string | null; district: string; province: string;
     address: string | null; status: string; is_featured: boolean; expires_at: string | null;
     view_count: number; created_at: string; updated_at: string;
     host_name: string | null; host_email: string | null; host_avatar: string | null;
     host_phone: string | null; images: string[]; avg_rating: number; review_count: number;
+    created_by_admin: boolean; contact_phone: string | null;
+    category_data: Record<string, unknown> | null;
   };
   type PaymentRow = {
     id: string; listing_id: string | null; amount_lkr: number; payment_method: string | null;
@@ -1260,7 +1265,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   type DisplayStatus = 'pending' | 'success' | 'failure' | 'active' | 'draft' | 'suspended' | 'expired';
   type CombinedRow = ListingRow & { payment: PaymentRow | null; displayStatus: DisplayStatus };
 
-  const CATEGORIES = ['all', 'rental', 'vehicle', 'tutoring', 'lifestyle', 'business', 'land'] as const;
+  const CATEGORIES = ['all', 'rental', 'lifestyle', 'business', 'land'] as const;
   type CategoryFilter = typeof CATEGORIES[number];
   const STATUSES = ['all', 'pending', 'success', 'failure', 'active', 'draft', 'suspended', 'expired'] as const;
   type StatusFilter = typeof STATUSES[number];
@@ -1285,16 +1290,33 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   const [lightbox, setLightbox]           = useState<string | null>(null);
   const [selectedRow, setSelectedRow]     = useState<CombinedRow | null>(null);
   const [imgIndex, setImgIndex]           = useState(0);
+  const [showCreateModal, setShowCreateModal] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [listRes, payRes] = await Promise.all([
-        api.get<{ data: ListingRow[] }>('/api/admin/listings?limit=200'),
-        api.get<{ data: PaymentRow[] }>('/api/admin/payments?status=all&limit=200'),
-      ]);
-      setListings(listRes.data ?? []);
-      setPayments(payRes.data ?? []);
+      const loadAllListings = async () => {
+        const first = await api.get<{ data: ListingRow[]; meta: { pages: number } }>('/api/admin/listings?limit=100&page=1');
+        const remaining = first.meta?.pages > 1
+          ? await Promise.all(Array.from({ length: first.meta.pages - 1 }, (_, index) =>
+              api.get<{ data: ListingRow[] }>(`/api/admin/listings?limit=100&page=${index + 2}`),
+            ))
+          : [];
+        return [...(first.data ?? []), ...remaining.flatMap(result => result.data ?? [])];
+      };
+      const loadAllPayments = async () => {
+        const first = await api.get<{ data: PaymentRow[]; total: number; limit: number }>('/api/admin/payments?status=all&limit=50&page=1');
+        const pages = Math.ceil((first.total ?? 0) / Math.max(1, first.limit ?? 50));
+        const remaining = pages > 1
+          ? await Promise.all(Array.from({ length: pages - 1 }, (_, index) =>
+              api.get<{ data: PaymentRow[] }>(`/api/admin/payments?status=all&limit=50&page=${index + 2}`),
+            ))
+          : [];
+        return [...(first.data ?? []), ...remaining.flatMap(result => result.data ?? [])];
+      };
+      const [allListings, allPayments] = await Promise.all([loadAllListings(), loadAllPayments()]);
+      setListings(allListings);
+      setPayments(allPayments);
     } catch (e) { console.error('[ListingsSection] load failed:', e); toast.error('Failed to load listings.'); }
     finally { setLoading(false); }
   }, []);
@@ -1341,7 +1363,8 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
         r.title.toLowerCase().includes(q) ||
         r.district.toLowerCase().includes(q) ||
         (r.host_name ?? '').toLowerCase().includes(q) ||
-        (r.host_email ?? '').toLowerCase().includes(q),
+        (r.host_email ?? '').toLowerCase().includes(q) ||
+        (r.host_phone ?? '').toLowerCase().includes(q),
       );
     }
     return rows;
@@ -1379,17 +1402,43 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
     finally { setActionLoading(null); }
   };
 
+  const handleDeleteListing = async (row: CombinedRow) => {
+    if (!window.confirm(`Permanently delete “${row.title}”? This cannot be undone.`)) return;
+    setActionLoading(row.id);
+    try {
+      await api.delete(`/api/admin/listings?id=${encodeURIComponent(row.id)}`);
+      toast.success('Listing permanently deleted.');
+      setSelectedRow(null);
+      await load();
+    } catch { toast.error('Failed to delete listing.'); }
+    finally { setActionLoading(null); }
+  };
+
   const getPublicUrl = (cat: string) => {
     const map: Record<string, string> = {
-      rental: '/services/rentals', vehicle: '/market/vehicles',
-      tutoring: '/services/tutoring', lifestyle: '/services/lifestyle',
+      rental: '/services/rentals', lifestyle: '/services/lifestyle',
       business: '/market/businesses', land: '/market/lands',
     };
     return map[cat] ?? '/market';
   };
 
+  const detailLabel = (key: string) => key
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, char => char.toUpperCase());
+
+  const detailValue = (value: unknown) => {
+    if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+    if (typeof value === 'object' && value !== null) return JSON.stringify(value);
+    return String(value);
+  };
+
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <AdminCreateListingModal
+        open={showCreateModal}
+        onClose={() => setShowCreateModal(false)}
+        onCreated={load}
+      />
       {/* Lightbox */}
       {lightbox && (
         <div onClick={() => setLightbox(null)} style={{ position: 'fixed', inset: 0, zIndex: 200, display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'rgba(0,0,0,0.92)', padding: 16 }}>
@@ -1407,6 +1456,9 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
           <p style={{ color: '#64748b', fontSize: 14, marginTop: 4 }}>Click any listing to review details, receipt and take action</p>
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <button onClick={() => setShowCreateModal(true)} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', borderRadius: 12, fontSize: 13, fontWeight: 700, color: '#fff', cursor: 'pointer', boxShadow: '0 4px 12px rgba(16,185,129,0.25)' }}>
+            <Plus style={{ width: 14, height: 14 }} /> Create Listing
+          </button>
           {pendingCount > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '8px 14px', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12 }}>
               <Bell style={{ width: 14, height: 14, color: '#d97706' }} />
@@ -1493,7 +1545,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                       <p style={{ fontSize: 12, fontWeight: 600, color: isSuspended ? '#991b1b' : '#111827', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', margin: '0 0 2px' }}>
                         {row.is_featured && <Star style={{ width: 9, height: 9, color: '#f59e0b', marginRight: 3 }} />}{row.title}
                       </p>
-                      <p style={{ fontSize: 11, color: '#6b7280', margin: '0 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.district} · {row.host_name ?? 'Unknown'}</p>
+                      <p style={{ fontSize: 11, color: '#6b7280', margin: '0 0 4px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{row.district} · {row.host_name ?? row.host_phone ?? 'Unknown'}</p>
                       <span style={{ fontSize: 10, fontWeight: 700, padding: '1px 8px', borderRadius: 20, color: st.color, background: st.bg, border: `1px solid ${st.border}` }}>
                         {isSuspended ? '⛔ ' : ''}{st.label}
                       </span>
@@ -1511,6 +1563,8 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
             const acting = actionLoading === row.id || actionLoading === (row.payment?.id ?? '__');
             const images = Array.isArray(row.images) ? row.images.filter(Boolean) : [];
             const isSuspended = row.displayStatus === 'suspended';
+            const categoryDetails = Object.entries(row.category_data ?? {})
+              .filter(([key, value]) => key !== 'listing_id' && value !== null && value !== undefined && value !== '');
             return (
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', background: '#fff', borderRadius: 20, border: isSuspended ? '2px solid #fecaca' : '1px solid #d1fae5', overflow: 'hidden', boxShadow: '0 4px 20px rgba(0,0,0,0.07)' }}>
                 {isSuspended && (
@@ -1551,6 +1605,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5, flexWrap: 'wrap' }}>
                           {row.is_featured && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>★ Featured</span>}
+                          {row.created_by_admin && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>Admin managed</span>}
                           <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: '#f0fdf4', color: '#059669', textTransform: 'capitalize' }}>{row.category}</span>
                         </div>
                         <h3 style={{ fontSize: 17, fontWeight: 700, color: isSuspended ? '#7f1d1d' : '#0f172a', margin: 0, lineHeight: 1.3 }}>{row.title}</h3>
@@ -1565,7 +1620,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 10 }}>
                       <div style={{ background: '#f8fafc', borderRadius: 12, padding: '10px 14px' }}>
                         <p style={{ fontSize: 10, color: '#9ca3af', margin: '0 0 3px', fontWeight: 600, textTransform: 'uppercase' }}>Price</p>
-                        <p style={{ fontSize: 14, fontWeight: 700, color: '#059669', margin: 0 }}>{row.price ? `Rs ${row.price.toLocaleString()}${row.price_unit ? `/${row.price_unit}` : ''}` : '—'}</p>
+                        <p style={{ fontSize: 14, fontWeight: 700, color: '#059669', margin: 0 }}>{row.price !== null ? `Rs ${Number(row.price).toLocaleString()}${row.price_unit ? `/${row.price_unit}` : ''}` : '—'}</p>
                       </div>
                       <div style={{ background: '#f8fafc', borderRadius: 12, padding: '10px 14px' }}>
                         <p style={{ fontSize: 10, color: '#9ca3af', margin: '0 0 3px', fontWeight: 600, textTransform: 'uppercase' }}>Views</p>
@@ -1573,34 +1628,42 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                       </div>
                       <div style={{ background: '#f8fafc', borderRadius: 12, padding: '10px 14px' }}>
                         <p style={{ fontSize: 10, color: '#9ca3af', margin: '0 0 3px', fontWeight: 600, textTransform: 'uppercase' }}>Expires</p>
-                        <p style={{ fontSize: 12, fontWeight: 600, margin: 0, color: (() => { if (!row.expires_at) return '#9ca3af'; const d = (new Date(row.expires_at).getTime() - Date.now()) / 86400000; return d < 0 ? '#dc2626' : d < 7 ? '#d97706' : '#374151'; })() }}>
-                          {row.expires_at ? (() => { const d = Math.ceil((new Date(row.expires_at).getTime() - Date.now()) / 86400000); return d < 0 ? 'Expired' : `${d}d left`; })() : '—'}
+                        <p style={{ fontSize: 12, fontWeight: 700, margin: 0, color: (() => { if (!row.expires_at) return '#9ca3af'; const d = (new Date(row.expires_at).getTime() - Date.now()) / 86400000; return d < 0 ? '#dc2626' : d < 7 ? '#d97706' : '#374151'; })() }}>
+                          {row.expires_at ? new Date(row.expires_at).toLocaleString('en-LK', { dateStyle: 'medium', timeStyle: 'short' }) : 'No expiry set'}
                         </p>
+                        {row.expires_at && <p style={{ fontSize: 10, color: '#9ca3af', margin: '2px 0 0' }}>{(() => { const d = Math.ceil((new Date(row.expires_at!).getTime() - Date.now()) / 86400000); return d < 0 ? 'Expired' : `${d} day${d === 1 ? '' : 's'} remaining`; })()}</p>}
                       </div>
                     </div>
 
                     {/* Host info */}
                     <div style={{ background: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', borderRadius: 14, padding: '14px 16px' }}>
-                      <p style={{ fontSize: 10, fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>Host Information</p>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>{row.created_by_admin ? 'Phone Contact (Admin Managed)' : 'Host Information'}</p>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16, flexShrink: 0 }}>
-                          {(row.host_name ?? '?')[0].toUpperCase()}
+                          {(row.host_name ?? (row.created_by_admin ? 'P' : '?'))[0].toUpperCase()}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontWeight: 600, color: '#111827', margin: 0 }}>{row.host_name ?? '—'}</p>
+                          <p style={{ fontWeight: 600, color: '#111827', margin: 0 }}>{row.host_name ?? (row.created_by_admin ? 'Customer without an account' : '—')}</p>
                           {row.host_email && <p style={{ fontSize: 12, color: '#10b981', margin: '2px 0 0' }}>{row.host_email}</p>}
                           {row.host_phone && <a href={`tel:${row.host_phone}`} style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2, textDecoration: 'none' }}><Phone style={{ width: 10, height: 10 }} /> {row.host_phone}</a>}
                         </div>
-                        <button onClick={() => onContactUser?.(row.host_name ?? '', row.host_email ?? '')} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 14px', background: '#fff', border: '1px solid #a7f3d0', borderRadius: 10, fontSize: 12, fontWeight: 600, color: '#059669', cursor: 'pointer', flexShrink: 0 }}>
-                          <MessageSquare style={{ width: 12, height: 12 }} /> Message
-                        </button>
+                        {row.host_email && (
+                          <button onClick={() => onContactUser?.(row.host_name ?? '', row.host_email ?? '')} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '7px 14px', background: '#fff', border: '1px solid #a7f3d0', borderRadius: 10, fontSize: 12, fontWeight: 600, color: '#059669', cursor: 'pointer', flexShrink: 0 }}>
+                            <MessageSquare style={{ width: 12, height: 12 }} /> Message
+                          </button>
+                        )}
                       </div>
                     </div>
 
                     {/* Payment receipt */}
                     <div>
                       <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Payment Receipt</p>
-                      {row.payment?.slip_url ? (
+                      {row.created_by_admin ? (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '12px 14px', background: '#eff6ff', borderRadius: 12, border: '1px solid #bfdbfe' }}>
+                          <Shield style={{ width: 16, height: 16, color: '#2563eb' }} />
+                          <span style={{ fontSize: 12, color: '#1d4ed8', fontWeight: 600 }}>Admin-created listing — approved without payment</span>
+                        </div>
+                      ) : row.payment?.slip_url ? (
                         <div>
                           <div onClick={() => setLightbox(row.payment!.slip_url!)} style={{ borderRadius: 14, overflow: 'hidden', border: `2px solid ${row.payment.status === 'pending_verification' ? '#fde68a' : row.payment.status === 'completed' ? '#a7f3d0' : '#fecaca'}`, cursor: 'zoom-in', background: '#f8fafc', maxHeight: 220, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                             <img src={row.payment.slip_url} alt="Receipt" style={{ width: '100%', height: '100%', objectFit: 'contain', maxHeight: 220 }} />
@@ -1630,6 +1693,26 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                         <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.6, margin: 0 }}>{row.description}</p>
                       </div>
                     )}
+
+                    {/* Complete category-specific data */}
+                    <div>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 8px' }}>Listing Details</p>
+                      {categoryDetails.length > 0 ? (
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8 }}>
+                          {categoryDetails.map(([key, value]) => (
+                            <div key={key} style={{ background: '#f8fafc', border: '1px solid #e2e8f0', borderRadius: 10, padding: '9px 11px' }}>
+                              <p style={{ fontSize: 9, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', margin: '0 0 3px' }}>{detailLabel(key)}</p>
+                              <p style={{ fontSize: 12, fontWeight: 600, color: '#334155', margin: 0, wordBreak: 'break-word' }}>{detailValue(value)}</p>
+                            </div>
+                          ))}
+                        </div>
+                      ) : <p style={{ fontSize: 12, color: '#9ca3af', margin: 0 }}>No category-specific details were supplied.</p>}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      <div style={{ background: '#f8fafc', borderRadius: 10, padding: '9px 11px' }}><p style={{ fontSize: 9, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', margin: '0 0 3px' }}>Created</p><p style={{ fontSize: 11, color: '#334155', margin: 0 }}>{new Date(row.created_at).toLocaleString('en-LK', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
+                      <div style={{ background: '#f8fafc', borderRadius: 10, padding: '9px 11px' }}><p style={{ fontSize: 9, fontWeight: 700, color: '#94a3b8', textTransform: 'uppercase', margin: '0 0 3px' }}>Last updated</p><p style={{ fontSize: 11, color: '#334155', margin: 0 }}>{new Date(row.updated_at).toLocaleString('en-LK', { dateStyle: 'medium', timeStyle: 'short' })}</p></div>
+                    </div>
                   </div>
                 </div>
 
@@ -1639,6 +1722,9 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                     <Eye style={{ width: 13, height: 13 }} /> View on Site ↗
                   </a>
                   <div style={{ flex: 1 }} />
+                  <button onClick={() => void handleDeleteListing(row)} disabled={!!actionLoading} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 14px', borderRadius: 10, fontSize: 12, fontWeight: 700, color: '#dc2626', background: '#fff', border: '1px solid #fecaca', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1 }}>
+                    <Trash2 style={{ width: 13, height: 13 }} /> Delete
+                  </button>
                   {row.displayStatus === 'pending' && row.payment && (
                     <>
                       <button onClick={() => void handlePaymentAction(row.payment!.id, 'verify')} disabled={!!actionLoading} style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 16px', borderRadius: 10, fontSize: 12, fontWeight: 700, color: '#fff', background: 'linear-gradient(135deg,#10b981,#059669)', border: 'none', cursor: actionLoading ? 'not-allowed' : 'pointer', opacity: actionLoading ? 0.5 : 1, boxShadow: '0 4px 12px rgba(16,185,129,0.3)' }}>

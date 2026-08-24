@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized, forbidden } from '@/lib/auth';
 
+const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
+
 export async function GET(
   _request: NextRequest,
   { params }: { params: { id: string } },
@@ -10,6 +12,9 @@ export async function GET(
     const { data, error } = await supabase.rpc('get_listing_details', { p_id: params.id });
     if (error) throw error;
     if (!data) return NextResponse.json({ error: { message: 'Listing not found' } }, { status: 404 });
+    if (!PUBLIC_LISTING_CATEGORIES.includes(String((data as any).category ?? ''))) {
+      return NextResponse.json({ error: { message: 'Listing not found' } }, { status: 404 });
+    }
 
     supabase.from('listings').update({ view_count: (data as any).view_count + 1 })
       .eq('id', params.id).then(() => {});

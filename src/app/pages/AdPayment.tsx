@@ -7,6 +7,7 @@ import Image from 'next/image';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { api } from '../lib/apiClient';
+import { BANK_TRANSFER_DETAILS } from '../lib/paymentDetails';
 import logoImage from '../../assets/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png';
 
 export default function AdPayment() {
@@ -14,6 +15,8 @@ export default function AdPayment() {
   const [adType, setAdType]       = useState<string>('');
   const [duration, setDuration]   = useState<number>(0);
   const [totalPrice, setTotalPrice] = useState<number>(0);
+  const [durationLabel, setDurationLabel] = useState<string>('');
+  const [paymentItemLabel, setPaymentItemLabel] = useState<string>('');
   const [adName, setAdName]       = useState<string>('');
   const [adMediaUrl, setAdMediaUrl] = useState<string>('');
   const [adLink, setAdLink]       = useState<string>('');
@@ -30,6 +33,8 @@ export default function AdPayment() {
     setAdType(sessionStorage.getItem('adType') || 'image');
     setDuration(parseInt(sessionStorage.getItem('adDuration') || '7'));
     setTotalPrice(parseInt(sessionStorage.getItem('adTotalPrice') || '0'));
+    setDurationLabel(sessionStorage.getItem('adDurationLabel') || '');
+    setPaymentItemLabel(sessionStorage.getItem('paymentItemLabel') || '');
     setAdName(sessionStorage.getItem('adName') || '');
     setAdMediaUrl(sessionStorage.getItem('adMediaUrl') || '');
     setAdLink(sessionStorage.getItem('adLink') || '');
@@ -174,12 +179,12 @@ export default function AdPayment() {
               <h3 className="text-gray-900 mb-4" style={{ fontWeight: 700 }}>Order Summary</h3>
               <div className="space-y-3">
                 <div className="flex justify-between text-sm">
-                  <span className="text-gray-600">Ad Type:</span>
-                  <span className="text-gray-900 font-semibold capitalize">{adType}</span>
+                  <span className="text-gray-600">Package:</span>
+                  <span className="text-gray-900 font-semibold">{paymentItemLabel || adType}</span>
                 </div>
                 <div className="flex justify-between text-sm">
                   <span className="text-gray-600">Duration:</span>
-                  <span className="text-gray-900 font-semibold">{duration} days</span>
+                  <span className="text-gray-900 font-semibold">{durationLabel || `${duration} days`}</span>
                 </div>
                 <div className="h-px bg-gray-200 my-3" />
                 <div className="flex justify-between">
@@ -201,13 +206,7 @@ export default function AdPayment() {
               </div>
 
               <div className="space-y-4">
-                {[
-                  { label: 'Bank Name', value: 'Commercial Bank of Ceylon' },
-                  { label: 'Account Name', value: 'SLbooking (Pvt) Ltd' },
-                  { label: 'Account Number', value: '1234 5678 9012 3456' },
-                  { label: 'Branch', value: 'Colombo Main Branch' },
-                  { label: 'SWIFT Code', value: 'CCEYLKLX' },
-                ].map(({ label, value }) => (
+                {BANK_TRANSFER_DETAILS.map(({ label, value }) => (
                   <div key={label} className="p-4 rounded-xl bg-gray-50 border border-gray-200">
                     <p className="text-xs text-gray-500 mb-1">{label}</p>
                     <p className="text-gray-900 font-semibold tracking-wide">{value}</p>

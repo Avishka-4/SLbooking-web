@@ -23,7 +23,7 @@ export default function Support() {
     },
     {
       question: 'Is it free to post listings?',
-      answer: 'Yes! Creating a basic listing is completely free. We offer premium plans starting at Rs 2,500/month for enhanced visibility and additional features like priority placement and analytics.'
+      answer: 'Listing packages start at Rs 400 for rentals and lifestyle services. Business plans start at Rs 1,500, land plans start at Rs 1,000, and sponsored image ads start at Rs 500.'
     },
     {
       question: 'How do I make a booking?',

@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 
+const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as const;
+
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   const category = searchParams.get('category');
@@ -17,7 +19,11 @@ export async function GET(request: NextRequest) {
   try {
     let query = supabase.from('listings_with_stats').select('*', { count: 'exact' });
 
+    if (category && !PUBLIC_LISTING_CATEGORIES.includes(category as any)) {
+      return NextResponse.json({ data: [], meta: { page, limit, total: 0, pages: 0 } });
+    }
     if (category) query = query.eq('category', category);
+    else query = query.in('category', [...PUBLIC_LISTING_CATEGORIES]);
     if (district) query = query.eq('district', district);
     if (status !== 'all') query = query.eq('status', status);
     if (userId)  query = query.eq('user_id', userId);
@@ -54,15 +60,19 @@ export async function POST(request: NextRequest) {
       district, province, address, images = [],
       property_type, bedrooms, bathrooms, area_sqft, furnished, parking,
       land_type, area_perches, road_access, deed_type,
-      vehicle_type, make, model, year, mileage_km, fuel_type, transmission, condition,
       business_type, industry, employees, annual_revenue, established_year,
       service_type, availability,
-      subject, level, mode, languages,
     } = body as Record<string, unknown>;
 
     if (!category || !title || !district) {
       return NextResponse.json(
         { error: { message: 'category, title and district are required', code: 'VALIDATION_ERROR' } },
+        { status: 400 },
+      );
+    }
+    if (!PUBLIC_LISTING_CATEGORIES.includes(category as any)) {
+      return NextResponse.json(
+        { error: { message: 'category must be rental, lifestyle, business, or land', code: 'VALIDATION_ERROR' } },
         { status: 400 },
       );
     }
@@ -81,14 +91,12 @@ export async function POST(request: NextRequest) {
     const catInserts: Record<string, object> = {
       rental:    { listing_id: listing.id, property_type: property_type ?? null, bedrooms: bedrooms ?? null, bathrooms: bathrooms ?? null, area_sqft: area_sqft ?? null, furnished: furnished ?? null, parking: parking ?? null },
       land:      { listing_id: listing.id, land_type: land_type ?? null, area_perches: area_perches ?? null, road_access: road_access ?? null, deed_type: deed_type ?? null },
-      vehicle:   { listing_id: listing.id, vehicle_type: vehicle_type ?? null, make: make ?? null, model: model ?? null, year: year ?? null, mileage_km: mileage_km ?? null, fuel_type: fuel_type ?? null, transmission: transmission ?? null, condition: condition ?? null },
       business:  { listing_id: listing.id, business_type: business_type ?? null, industry: industry ?? null, employees: employees ?? null, annual_revenue: annual_revenue ?? null, established_year: established_year ?? null },
       lifestyle: { listing_id: listing.id, service_type: service_type ?? null, availability: availability ? JSON.stringify(availability) : null },
-      tutoring:  { listing_id: listing.id, subject: subject ?? null, level: level ?? null, mode: mode ?? null, languages: languages ?? null },
     };
     const catTable: Record<string, string> = {
-      rental: 'listing_rentals', land: 'listing_lands', vehicle: 'listing_vehicles',
-      business: 'listing_businesses', lifestyle: 'listing_lifestyle', tutoring: 'listing_tutoring',
+      rental: 'listing_rentals', land: 'listing_lands',
+      business: 'listing_businesses', lifestyle: 'listing_lifestyle',
     };
     if (catInserts[category as string]) {
       await supabase.from(catTable[category as string] as any).insert(catInserts[category as string]);

@@ -200,12 +200,18 @@ export default function EditListing() {
       toast.success('Listing saved!');
 
       if (toPayment) {
-        sessionStorage.setItem('adType',       'listing_renewal');
-        sessionStorage.setItem('adDuration',   '30');
-        sessionStorage.setItem('adTotalPrice', '1500');
+        const hasCategoryPricing = ['rental', 'lifestyle', 'business', 'land'].includes(type);
+        sessionStorage.setItem('pricingPurpose', hasCategoryPricing ? 'listing' : 'sponsored_ad');
+        if (hasCategoryPricing) sessionStorage.setItem('listingCategory', type);
+        else sessionStorage.removeItem('listingCategory');
+        sessionStorage.setItem('adType',       'image');
+        sessionStorage.setItem('adFileType',   'image');
         sessionStorage.setItem('adName',       form.title.trim());
         sessionStorage.setItem('listing_id',   id);
-        router.push('/ad-payment');
+        sessionStorage.removeItem('adId');
+        sessionStorage.removeItem('adMediaUrl');
+        sessionStorage.removeItem('adLink');
+        router.push('/ad-pricing');
       } else {
         router.push('/profile/hosted-by-me');
       }
@@ -614,8 +620,8 @@ export default function EditListing() {
                   </div>
                   <div>
                     <p className="font-bold text-foreground mb-1">Submit for Admin Review</p>
-                    <p className="text-sm text-muted-foreground">Pay Rs 1,500 to have your listing reviewed and published by the admin team.</p>
-                    <p className="text-xs text-primary font-semibold mt-1.5">→ Active for 30 days once approved</p>
+                    <p className="text-sm text-muted-foreground">Choose a listing duration, pay the category rate, and submit your receipt for review.</p>
+                    <p className="text-xs text-primary font-semibold mt-1.5">The selected duration begins after approval.</p>
                   </div>
                   <button
                     onClick={() => handleSave(true)}

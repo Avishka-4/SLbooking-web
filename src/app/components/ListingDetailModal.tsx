@@ -82,6 +82,7 @@ interface ListingDetail {
   hostName?: string;
   hostPhone?: string;
   hostEmail?: string;
+  created_by_admin?: boolean;
   hostRating?: number;
   hostListings?: number;
   hostJoined?: string;
@@ -895,18 +896,20 @@ export function ListingDetailModal({
                     </div>
                   </a>
                 )}
-                <button
-                  onClick={() => { onClose(); router.push('/messages'); }}
-                  className="w-full flex items-center gap-3 p-3 bg-primary/5 hover:bg-primary/10 rounded-xl transition-colors group text-left"
-                >
-                  <div className="p-1.5 bg-primary/10 group-hover:bg-primary/20 rounded-lg transition-colors">
-                    <MessageCircle className="h-4 w-4 text-primary" />
-                  </div>
-                  <div>
-                    <p className="text-xs text-gray-500">Message</p>
-                    <p className="font-semibold text-primary text-sm">Message on Website</p>
-                  </div>
-                </button>
+                {!listing.created_by_admin && (
+                  <button
+                    onClick={() => { onClose(); router.push('/messages'); }}
+                    className="w-full flex items-center gap-3 p-3 bg-primary/5 hover:bg-primary/10 rounded-xl transition-colors group text-left"
+                  >
+                    <div className="p-1.5 bg-primary/10 group-hover:bg-primary/20 rounded-lg transition-colors">
+                      <MessageCircle className="h-4 w-4 text-primary" />
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-500">Message</p>
+                      <p className="font-semibold text-primary text-sm">Message on Website</p>
+                    </div>
+                  </button>
+                )}
               </div>
             )}
           </div>

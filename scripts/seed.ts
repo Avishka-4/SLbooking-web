@@ -51,12 +51,24 @@ async function seed() {
 
   // ── Ad packages ───────────────────────────────────────────────────────────
   const packages = [
-    { name: 'Basic 7-Day',      category: null,       duration_days: 7,   price_lkr: 500,  is_featured: false },
-    { name: 'Standard 15-Day',  category: null,       duration_days: 15,  price_lkr: 1000, is_featured: false },
-    { name: 'Premium 30-Day',   category: null,       duration_days: 30,  price_lkr: 1800, is_featured: false },
-    { name: 'Featured 30-Day',  category: null,       duration_days: 30,  price_lkr: 3500, is_featured: true  },
-    { name: 'Tutoring 6-Month', category: 'tutoring', duration_days: 180, price_lkr: 5000, is_featured: false },
-    { name: 'Tutoring 1-Year',  category: 'tutoring', duration_days: 365, price_lkr: 8500, is_featured: true  },
+    { name: 'Rental 1 Month',       category: 'rental',          duration_days: 30,  price_lkr: 400,  is_featured: false },
+    { name: 'Rental 2 Months',      category: 'rental',          duration_days: 60,  price_lkr: 600,  is_featured: false },
+    { name: 'Rental 6 Months',      category: 'rental',          duration_days: 180, price_lkr: 1000, is_featured: false },
+    { name: 'Rental 12 Months',     category: 'rental',          duration_days: 365, price_lkr: 1500, is_featured: false },
+    { name: 'Lifestyle 1 Month',    category: 'lifestyle',       duration_days: 30,  price_lkr: 400,  is_featured: false },
+    { name: 'Lifestyle 2 Months',   category: 'lifestyle',       duration_days: 60,  price_lkr: 600,  is_featured: false },
+    { name: 'Lifestyle 6 Months',   category: 'lifestyle',       duration_days: 180, price_lkr: 1000, is_featured: false },
+    { name: 'Lifestyle 12 Months',  category: 'lifestyle',       duration_days: 365, price_lkr: 1500, is_featured: false },
+    { name: 'Business 6 Months',    category: 'business',        duration_days: 180, price_lkr: 1500, is_featured: false },
+    { name: 'Business 12 Months',   category: 'business',        duration_days: 365, price_lkr: 3000, is_featured: false },
+    { name: 'Land 1 Month',         category: 'land',            duration_days: 30,  price_lkr: 1000, is_featured: false },
+    { name: 'Land 2 Months',        category: 'land',            duration_days: 60,  price_lkr: 1500, is_featured: false },
+    { name: 'Land 3 Months',        category: 'land',            duration_days: 90,  price_lkr: 2000, is_featured: false },
+    { name: 'Land 6 Months',        category: 'land',            duration_days: 180, price_lkr: 3000, is_featured: false },
+    { name: 'Image Ad 7 Days',      category: 'sponsored_image', duration_days: 7,   price_lkr: 500,  is_featured: false },
+    { name: 'Image Ad 14 Days',     category: 'sponsored_image', duration_days: 14,  price_lkr: 1000, is_featured: false },
+    { name: 'Video Ad 7 Days',      category: 'sponsored_video', duration_days: 7,   price_lkr: 1000, is_featured: false },
+    { name: 'Video Ad 14 Days',     category: 'sponsored_video', duration_days: 14,  price_lkr: 1500, is_featured: false },
   ];
 
   for (const pkg of packages) {

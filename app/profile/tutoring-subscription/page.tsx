@@ -1,8 +1,8 @@
-﻿import TutoringSubscription from '@/app/pages/profile/TutoringSubscription'
+import { notFound } from 'next/navigation'
 
 export const dynamic = 'force-dynamic'
 
 export default function Page() {
-  return <TutoringSubscription />
+  notFound()
 }
 

@@ -113,6 +113,12 @@ export default function CreateRental() {
         images: imageUrls,
       });
       sessionStorage.setItem('listing_id', listing.id);
+      sessionStorage.removeItem('adId');
+      sessionStorage.removeItem('adMediaUrl');
+      sessionStorage.removeItem('adLink');
+      sessionStorage.setItem('pricingPurpose', 'listing');
+      sessionStorage.setItem('listingCategory', 'rental');
+      sessionStorage.setItem('adType', 'image');
       sessionStorage.setItem('adFileType', 'image');
       toast.success('Listing created! Proceed to choose your ad package.');
       router.push('/ad-pricing');
