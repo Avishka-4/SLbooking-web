@@ -18,7 +18,7 @@ Create a new user account.
   "name": "Kasun Perera",
   "email": "kasun@example.com",
   "password": "min8chars",
-  "phone": "+94742330023"
+  "phone": "077 8273 163"
 }
 ```
 
@@ -28,7 +28,7 @@ Create a new user account.
   "id": "uuid",
   "name": "Kasun Perera",
   "email": "kasun@example.com",
-  "phone": "+94742330023",
+  "phone": "077 8273 163",
   "joinedDate": "2024-03-01T00:00:00Z"
 }
 ```
