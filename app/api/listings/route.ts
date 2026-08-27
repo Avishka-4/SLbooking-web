@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
+import { splitListingMedia } from '@/app/lib/listingMedia';
 
 const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as const;
 
@@ -39,8 +40,12 @@ export async function GET(request: NextRequest) {
     if (error) throw error;
 
     const total = count ?? 0;
+    const listings = (data ?? []).map(listing => {
+      const media = splitListingMedia(Array.isArray(listing.images) ? listing.images : []);
+      return { ...listing, images: media.images, videos: media.videos };
+    });
     return NextResponse.json({
-      data: data ?? [],
+      data: listings,
       meta: { page, limit, total, pages: Math.ceil(total / limit) },
     });
   } catch (err) {
@@ -53,6 +58,7 @@ export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
+  let listingId: string | null = null;
   try {
     const body = await request.json() as Record<string, unknown>;
     const {
@@ -87,6 +93,7 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
     if (listingErr || !listing) throw listingErr ?? new Error('Listing insert failed');
+    listingId = listing.id;
 
     const catInserts: Record<string, object> = {
       rental:    { listing_id: listing.id, property_type: property_type ?? null, bedrooms: bedrooms ?? null, bathrooms: bathrooms ?? null, area_sqft: area_sqft ?? null, furnished: furnished ?? null, parking: parking ?? null },
@@ -99,17 +106,23 @@ export async function POST(request: NextRequest) {
       business: 'listing_businesses', lifestyle: 'listing_lifestyle',
     };
     if (catInserts[category as string]) {
-      await supabase.from(catTable[category as string] as any).insert(catInserts[category as string]);
+      const { error: categoryError } = await supabase
+        .from(catTable[category as string] as any)
+        .insert(catInserts[category as string]);
+      if (categoryError) throw categoryError;
     }
 
     if (Array.isArray(images) && images.length > 0) {
-      await supabase.from('listing_images').insert(
-        (images as string[]).map((url, i) => ({ listing_id: listing.id, url, sort_order: i })),
+      const mediaUrls = images.filter((url): url is string => typeof url === 'string' && url.trim() !== '');
+      const { error: mediaError } = await supabase.from('listing_images').insert(
+        mediaUrls.map((url, i) => ({ listing_id: listing.id, url, sort_order: i })),
       );
+      if (mediaError) throw mediaError;
     }
 
     return NextResponse.json(listing, { status: 201 });
   } catch (err) {
+    if (listingId) await supabase.from('listings').delete().eq('id', listingId);
     console.error('[POST /api/listings]', err);
     return NextResponse.json({ error: { message: 'Failed to create listing' } }, { status: 500 });
   }

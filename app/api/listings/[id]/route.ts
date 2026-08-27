@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized, forbidden } from '@/lib/auth';
+import { splitListingMedia } from '@/app/lib/listingMedia';
 
 const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
 
@@ -19,7 +20,9 @@ export async function GET(
     supabase.from('listings').update({ view_count: (data as any).view_count + 1 })
       .eq('id', params.id).then(() => {});
 
-    return NextResponse.json(data);
+    const listing = data as Record<string, unknown>;
+    const media = splitListingMedia(Array.isArray(listing.images) ? listing.images as string[] : []);
+    return NextResponse.json({ ...listing, images: media.images, videos: media.videos });
   } catch (err) {
     console.error('[GET /api/listings/[id]]', err);
     return NextResponse.json({ error: { message: 'Failed to fetch listing' } }, { status: 500 });
@@ -85,11 +88,17 @@ export async function PATCH(
     }
 
     if (Array.isArray(images)) {
-      await supabase.from('listing_images').delete().eq('listing_id', params.id);
+      const { error: deleteMediaError } = await supabase
+        .from('listing_images')
+        .delete()
+        .eq('listing_id', params.id);
+      if (deleteMediaError) throw deleteMediaError;
       if (images.length > 0) {
-        await supabase.from('listing_images').insert(
-          (images as string[]).map((url, i) => ({ listing_id: params.id, url, sort_order: i })),
+        const mediaUrls = images.filter((url): url is string => typeof url === 'string' && url.trim() !== '');
+        const { error: insertMediaError } = await supabase.from('listing_images').insert(
+          mediaUrls.map((url, i) => ({ listing_id: params.id, url, sort_order: i })),
         );
+        if (insertMediaError) throw insertMediaError;
       }
     }
 

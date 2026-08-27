@@ -13,6 +13,17 @@ import { useLikedPosts } from '../contexts/LikedPostsContext';
 import { useRouter } from 'next/navigation';
 import { MapEmbed } from './MapEmbed';
 import { AddReviewDialog } from './AddReviewDialog';
+import { isListingVideo } from '../lib/listingMedia';
+import { api } from '../lib/apiClient';
+
+interface ListingReview {
+  id: string;
+  rating: number;
+  comment?: string | null;
+  reviewer_name?: string | null;
+  reviewer_avatar?: string | null;
+  created_at: string;
+}
 
 interface ListingDetail {
   id?: string | number;
@@ -112,6 +123,12 @@ export function ListingDetailModal({
   const [showReviewDialog, setShowReviewDialog] = useState(false);
   const [calcCheckIn, setCalcCheckIn] = useState(filterCheckIn);
   const [calcCheckOut, setCalcCheckOut] = useState(filterCheckOut);
+  const [reviewItems, setReviewItems] = useState<ListingReview[]>([]);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewCount, setReviewCount] = useState(0);
+  const [reviewsLoading, setReviewsLoading] = useState(false);
+  const [reviewsError, setReviewsError] = useState('');
+  const [reviewRefreshKey, setReviewRefreshKey] = useState(0);
   const { isLoggedIn } = useAuth();
   const { toggleLike, isLiked } = useLikedPosts();
   const router = useRouter();
@@ -125,6 +142,37 @@ export function ListingDetailModal({
       setShowReviewDialog(false);
     }
   }, [isOpen, listing?.id, filterCheckIn, filterCheckOut]);
+
+  useEffect(() => {
+    if (!isOpen || !listing?.id) return;
+
+    let cancelled = false;
+    setReviewsLoading(true);
+    setReviewsError('');
+    setReviewItems([]);
+    setReviewRating(Number(listing.rating ?? 0));
+    setReviewCount(Number(listing.reviews ?? 0));
+
+    api.get<{
+      reviews?: ListingReview[];
+      avg_rating?: string | number | null;
+      review_count?: string | number | null;
+    }>(`/api/listings/${listing.id}`)
+      .then((details) => {
+        if (cancelled) return;
+        setReviewItems(Array.isArray(details.reviews) ? details.reviews : []);
+        setReviewRating(Number(details.avg_rating ?? 0));
+        setReviewCount(Number(details.review_count ?? 0));
+      })
+      .catch(() => {
+        if (!cancelled) setReviewsError('Reviews could not be loaded. Please try again.');
+      })
+      .finally(() => {
+        if (!cancelled) setReviewsLoading(false);
+      });
+
+    return () => { cancelled = true; };
+  }, [isOpen, listing?.id, reviewRefreshKey]);
 
   if (!isOpen || !listing) return null;
 
@@ -145,11 +193,16 @@ export function ListingDetailModal({
       (block) => calcCheckIn <= block.to && calcCheckOut >= block.from,
     );
 
-  const allMedia: Array<{ type: 'image' | 'video'; url: string }> = [
-    ...(listing.image ? [{ type: 'image' as const, url: listing.image }] : []),
-    ...(listing.images || []).filter(Boolean).map((img) => ({ type: 'image' as const, url: img })),
-    ...(listing.videos || []).filter(Boolean).map((vid) => ({ type: 'video' as const, url: vid })),
-  ];
+  const explicitVideos = new Set((listing.videos ?? []).filter(Boolean));
+  const mediaUrls = [...new Set([
+    listing.image,
+    ...(listing.images ?? []),
+    ...(listing.videos ?? []),
+  ].filter(Boolean))];
+  const allMedia: Array<{ type: 'image' | 'video'; url: string }> = mediaUrls.map(url => ({
+    type: explicitVideos.has(url) || isListingVideo(url) ? 'video' : 'image',
+    url,
+  }));
 
   // Fallback to a placeholder if no valid media
   const safeMedia = allMedia.length > 0 ? allMedia : [{ type: 'image' as const, url: '/placeholder-image.jpg' }];
@@ -327,11 +380,11 @@ export function ListingDetailModal({
                     <span>{listing.location}</span>
                     <Navigation className="h-3 w-3 opacity-0 group-hover:opacity-70 transition-opacity" />
                   </button>
-                  {listing.rating && (
+                  {reviewRating > 0 && (
                     <span className="flex items-center gap-1 text-sm text-gray-600">
                       <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
-                      <span className="font-semibold">{listing.rating}</span>
-                      <span className="text-gray-400">({listing.reviews ?? 0})</span>
+                      <span className="font-semibold">{reviewRating.toFixed(1)}</span>
+                      <span className="text-gray-400">({reviewCount})</span>
                     </span>
                   )}
                   {listingId && (
@@ -836,6 +889,80 @@ export function ListingDetailModal({
                   <MapEmbed location={listing.location} district={listing.district} height={220} />
                 </div>
               )}
+
+              {/* Listing reviews - keep last in the scrollable details */}
+              <div>
+                <div className="mb-3 flex items-center justify-between gap-3">
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-gray-900">
+                    <Star className="h-4 w-4 fill-yellow-400 text-yellow-400" />
+                    Reviews ({reviewCount})
+                  </h3>
+                  {reviewRating > 0 && (
+                    <span className="rounded-full bg-yellow-50 px-2.5 py-1 text-xs font-bold text-yellow-700">
+                      {reviewRating.toFixed(1)} / 5
+                    </span>
+                  )}
+                </div>
+
+                {reviewsLoading ? (
+                  <div className="space-y-3" aria-label="Loading reviews">
+                    {[0, 1].map((item) => (
+                      <div key={item} className="animate-pulse rounded-xl border border-gray-100 p-3">
+                        <div className="mb-2 h-3 w-32 rounded bg-gray-200" />
+                        <div className="h-3 w-full rounded bg-gray-100" />
+                      </div>
+                    ))}
+                  </div>
+                ) : reviewsError ? (
+                  <p className="rounded-xl bg-red-50 p-3 text-xs text-red-700">{reviewsError}</p>
+                ) : reviewItems.length === 0 ? (
+                  <p className="rounded-xl border border-dashed border-gray-200 bg-gray-50 p-4 text-center text-sm text-gray-500">
+                    No reviews yet. Be the first to review this listing.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {reviewItems.map((review) => {
+                      const reviewerName = review.reviewer_name?.trim() || 'Anonymous user';
+                      return (
+                        <article key={review.id} className="rounded-xl border border-gray-100 bg-white p-3 shadow-sm">
+                          <div className="flex items-start gap-3">
+                            {review.reviewer_avatar ? (
+                              <img
+                                src={review.reviewer_avatar}
+                                alt={reviewerName}
+                                className="h-9 w-9 flex-shrink-0 rounded-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-bold text-primary">
+                                {reviewerName.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="truncate text-sm font-semibold text-gray-900">{reviewerName}</p>
+                                <time className="text-xs text-gray-400" dateTime={review.created_at}>
+                                  {new Date(review.created_at).toLocaleDateString()}
+                                </time>
+                              </div>
+                              <div className="mt-1 flex items-center gap-0.5" aria-label={`${review.rating} out of 5 stars`}>
+                                {[1, 2, 3, 4, 5].map((star) => (
+                                  <Star
+                                    key={star}
+                                    className={`h-3.5 w-3.5 ${star <= review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-200'}`}
+                                  />
+                                ))}
+                              </div>
+                              {review.comment && (
+                                <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-gray-600">{review.comment}</p>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -920,6 +1047,7 @@ export function ListingDetailModal({
         open={showReviewDialog}
         onOpenChange={setShowReviewDialog}
         listingId={listingId || undefined}
+        onReviewAdded={() => setReviewRefreshKey((key) => key + 1)}
       />
     </div>
   );

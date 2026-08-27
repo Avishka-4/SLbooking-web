@@ -8,19 +8,10 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { GraduationCap, MapPin, DollarSign, ArrowLeft, Image, Loader2 } from 'lucide-react';
 import { api } from '../../lib/apiClient';
+import { uploadListingMedia } from '../../lib/listingMedia';
 import { toast } from 'sonner';
 
 const DISTRICTS = ['Colombo','Gampaha','Kalutara','Kandy','Matale','Nuwara Eliya','Galle','Matara','Hambantota','Jaffna','Kilinochchi','Mannar','Vavuniya','Mullaitivu','Batticaloa','Ampara','Trincomalee','Kurunegala','Puttalam','Anuradhapura','Polonnaruwa','Badulla','Monaragala','Ratnapura','Kegalle'];
-
-async function uploadFiles(files: File[]): Promise<string[]> {
-  const urls: string[] = [];
-  for (const file of files) {
-    const { uploadUrl, publicUrl } = await api.post<{ uploadUrl: string; publicUrl: string }>('/api/upload/presign', { filename: file.name, contentType: file.type, context: 'listing' });
-    await fetch(uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type } });
-    urls.push(publicUrl);
-  }
-  return urls;
-}
 
 export default function CreateTutoring() {
   const { isLoggedIn, isReady } = useAuth();
@@ -46,10 +37,10 @@ export default function CreateTutoring() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.district) { toast.error('Please select a district'); return; }
-    if (!formData.images.length) { toast.error('Please upload at least one image before proceeding to payment.'); return; }
+    if (!formData.images.some(file => file.type.startsWith('image/'))) { toast.error('Please upload at least one image before proceeding to payment.'); return; }
     setSubmitting(true);
     try {
-      const imageUrls = formData.images.length ? await uploadFiles(formData.images) : [];
+      const imageUrls = formData.images.length ? await uploadListingMedia(formData.images) : [];
       const listing = await api.post<{ id: string }>('/api/listings', {
         category: 'tutoring', title: formData.title, description: formData.description,
         price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per month',

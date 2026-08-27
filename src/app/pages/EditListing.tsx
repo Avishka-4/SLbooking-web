@@ -7,10 +7,11 @@ import { Footer } from '../components/Footer';
 import {
   ArrowLeft, ArrowRight, Check, ImageIcon, MapPin, DollarSign,
   Loader2, X, Upload, CreditCard, ClipboardList, RotateCcw, Trash2,
-  FileCheck, ZoomIn,
+  FileCheck, ZoomIn, Play,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../lib/apiClient';
+import { isListingVideo } from '../lib/listingMedia';
 
 /* ─── Constants ──────────────────────────────────────────────────────────── */
 const DISTRICTS = [
@@ -121,7 +122,7 @@ export default function EditListing() {
           serviceType:  cat.service_type ?? '',
           businessType: cat.business_type ?? '',
           revenue:      cat.annual_revenue ?? cat.revenue ?? '',
-          images:       data?.images ?? [],
+          images:       [...(data?.images ?? []), ...(data?.videos ?? [])],
         });
       })
       .catch(() => {
@@ -140,8 +141,11 @@ export default function EditListing() {
 
   /* ── Image upload ── */
   const uploadImage = useCallback(async (file: File) => {
-    if (!['image/jpeg','image/jpg','image/png','image/webp'].includes(file.type.toLowerCase())) {
-      toast.error('Only JPG, PNG and WebP images are allowed.'); return;
+    const mime = file.type.toLowerCase();
+    const isImage = ['image/jpeg','image/jpg','image/png','image/webp'].includes(mime);
+    const isVideo = ['video/mp4','video/quicktime','video/webm'].includes(mime);
+    if (!isImage && !isVideo) {
+      toast.error('Only JPG, PNG, WebP, MP4, MOV and WebM files are allowed.'); return;
     }
     if (file.size > 8 * 1024 * 1024) { toast.error('Image too large — max 8 MB.'); return; }
     if (form.images.length >= 8) { toast.error('Maximum 8 images allowed.'); return; }
@@ -161,6 +165,10 @@ export default function EditListing() {
       setUploadingImg(false);
     }
   }, [form.images]);
+
+  const removeImage = (index: number) => {
+    set('images', form.images.filter((_: string, mediaIndex: number) => mediaIndex !== index));
+  };
 
   const handleFiles = useCallback((files: FileList | File[]) => {
     const slots = 8 - form.images.length;
@@ -462,12 +470,18 @@ export default function EditListing() {
                 <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
                   {form.images.map((url: string, i: number) => (
                     <div key={`${url}-${i}`} className="relative group aspect-square rounded-xl overflow-hidden border border-border shadow-sm">
-                      <img src={url} alt="" className="w-full h-full object-cover" />
+                      {isListingVideo(url) ? (
+                        <video src={url} className="w-full h-full object-cover bg-black" controls />
+                      ) : (
+                        <img src={url} alt="" className="w-full h-full object-cover" />
+                      )}
                       {/* Overlay controls */}
                       <div className="absolute inset-0 bg-black/0 group-hover:bg-black/40 transition-colors flex items-center justify-center gap-2 opacity-0 group-hover:opacity-100">
-                        <button onClick={() => setLightbox(url)} className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center hover:bg-white shadow">
-                          <ZoomIn className="h-4 w-4 text-gray-700" />
-                        </button>
+                        {!isListingVideo(url) && (
+                          <button onClick={() => setLightbox(url)} className="w-8 h-8 rounded-full bg-white/90 flex items-center justify-center hover:bg-white shadow">
+                            <ZoomIn className="h-4 w-4 text-gray-700" />
+                          </button>
+                        )}
                         <button onClick={() => removeImage(i)} className="w-8 h-8 rounded-full bg-red-500 flex items-center justify-center hover:bg-red-600 shadow">
                           <Trash2 className="h-4 w-4 text-white" />
                         </button>
@@ -520,7 +534,7 @@ export default function EditListing() {
               <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm"
                 multiple
                 className="sr-only"
                 onChange={e => { if (e.target.files) { handleFiles(e.target.files); e.target.value = ''; } }}
@@ -576,7 +590,13 @@ export default function EditListing() {
                       <p className="text-xs text-muted-foreground mb-2">{form.images.length} photo{form.images.length !== 1 ? 's' : ''} attached</p>
                       <div className="flex gap-2 overflow-x-auto pb-1">
                         {form.images.slice(0, 6).map((url: string, i: number) => (
-                          <img key={i} src={url} alt="" className="h-16 w-16 object-cover rounded-lg flex-shrink-0 border border-border" />
+                          isListingVideo(url) ? (
+                            <div key={i} className="h-16 w-16 rounded-lg flex-shrink-0 border border-border bg-black flex items-center justify-center">
+                              <Play className="h-5 w-5 text-white" />
+                            </div>
+                          ) : (
+                            <img key={i} src={url} alt="" className="h-16 w-16 object-cover rounded-lg flex-shrink-0 border border-border" />
+                          )
                         ))}
                         {form.images.length > 6 && (
                           <div className="h-16 w-16 rounded-lg bg-gray-100 flex items-center justify-center text-sm text-muted-foreground flex-shrink-0 border border-border">

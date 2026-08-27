@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getAuth, unauthorized } from '@/lib/auth';
-import { uploadToStorage, supabase } from '@/lib/supabase';
+import { isS3Configured, uploadFileBuffer } from '@/lib/s3';
 
 const ALLOWED_IMAGES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const ALLOWED_VIDEOS = ['video/mp4', 'video/quicktime', 'video/webm'];
@@ -10,9 +10,9 @@ export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
 
-  if (!supabase) {
+  if (!isS3Configured()) {
     return NextResponse.json(
-      { error: { message: 'Storage not configured — add NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY to .env.local' } },
+      { error: { message: 'Amazon S3 story media storage is not configured.' } },
       { status: 503 },
     );
   }
@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const buffer     = Buffer.from(await file.arrayBuffer());
-    const public_url = await uploadToStorage('stories', buffer, mime, file.name);
+    const public_url = await uploadFileBuffer('story', buffer, mime, file.name, auth.sub);
 
     return NextResponse.json({
       public_url,

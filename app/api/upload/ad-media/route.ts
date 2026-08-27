@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { PutObjectCommand } from '@aws-sdk/client-s3';
 import { getAuth, unauthorized } from '@/lib/auth';
-import { s3, BUCKET, REGION } from '@/lib/s3';
-import { randomUUID } from 'crypto';
+import { isS3Configured, uploadFileBuffer } from '@/lib/s3';
 
 const IMAGE_TYPES = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
 const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/avi', 'video/msvideo'];
@@ -10,6 +8,13 @@ const VIDEO_TYPES = ['video/mp4', 'video/quicktime', 'video/x-msvideo', 'video/a
 export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
+
+  if (!isS3Configured()) {
+    return NextResponse.json(
+      { error: { message: 'Amazon S3 advertisement storage is not configured.' } },
+      { status: 503 },
+    );
+  }
 
   let file: File | null = null;
   try {
@@ -44,17 +49,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
-    const ext    = (file.name.split('.').pop() ?? (isImage ? 'jpg' : 'mp4')).toLowerCase();
-    const key    = `ads/${randomUUID()}.${ext}`;
-
-    await s3.send(new PutObjectCommand({
-      Bucket:      BUCKET,
-      Key:         key,
-      Body:        buffer,
-      ContentType: mime,
-    }));
-
-    const url = `https://${BUCKET}.s3.${REGION}.amazonaws.com/${key}`;
+    const url = await uploadFileBuffer('ad', buffer, mime, file.name, auth.sub);
     return NextResponse.json({ url });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

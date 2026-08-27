@@ -96,21 +96,22 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
   const uploadImages = async () => {
     const urls: string[] = [];
     for (const file of images) {
-      const presign = await api.post<{
-        upload_url?: string; public_url?: string; uploadUrl?: string; publicUrl?: string;
-      }>('/api/upload/presign', {
-        filename: file.name,
-        contentType: file.type,
-        context: 'listing',
+      const data = new FormData();
+      data.append('file', file);
+
+      const response = await fetch('/api/upload/listing-image', {
+        method: 'POST',
+        body: data,
+        credentials: 'include',
       });
-      const uploadUrl = presign.upload_url ?? presign.uploadUrl;
-      const publicUrl = presign.public_url ?? presign.publicUrl;
-      if (!uploadUrl || !publicUrl) throw new Error('Upload URL was not returned');
-      const response = await fetch(uploadUrl, {
-        method: 'PUT', body: file, headers: { 'Content-Type': file.type },
-      });
-      if (!response.ok) throw new Error(`Could not upload ${file.name}`);
-      urls.push(publicUrl);
+      const result = await response.json().catch(() => null) as {
+        public_url?: string;
+        error?: { message?: string };
+      } | null;
+      if (!response.ok || !result?.public_url) {
+        throw new Error(result?.error?.message ?? `Could not upload ${file.name}`);
+      }
+      urls.push(result.public_url);
     }
     return urls;
   };
@@ -123,6 +124,9 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
 
     setSubmitting(true);
     try {
+      // Check the admin-specific database columns before uploading files so a
+      // missing migration cannot leave orphaned images in storage.
+      await api.get<{ ready: boolean }>('/api/admin/listings?check=create');
       const imageUrls = await uploadImages();
       await api.post('/api/admin/listings', {
         category: form.category,

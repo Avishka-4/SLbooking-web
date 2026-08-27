@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile, mkdir } from 'fs/promises';
-import path from 'path';
-import { randomUUID } from 'crypto';
 import { getAuth, unauthorized } from '@/lib/auth';
+import { isS3Configured, uploadFileBuffer } from '@/lib/s3';
 
 const ALLOWED  = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif'];
 const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -10,6 +8,13 @@ const MAX_BYTES = 2 * 1024 * 1024; // 2 MB
 export async function POST(request: NextRequest) {
   const auth = await getAuth(request);
   if (!auth) return unauthorized();
+
+  if (!isS3Configured()) {
+    return NextResponse.json(
+      { error: { message: 'Amazon S3 avatar storage is not configured.' } },
+      { status: 503 },
+    );
+  }
 
   let file: File | null = null;
   try {
@@ -30,15 +35,9 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    const buffer   = Buffer.from(await file.arrayBuffer());
-    const ext      = (file.name.split('.').pop() ?? 'jpg').toLowerCase();
-    const filename = `${auth.sub}-${randomUUID()}.${ext}`;
-    const dir      = path.join(process.cwd(), 'public', 'uploads', 'avatars');
-
-    await mkdir(dir, { recursive: true });
-    await writeFile(path.join(dir, filename), buffer);
-
-    return NextResponse.json({ public_url: `/uploads/avatars/${filename}` });
+    const buffer = Buffer.from(await file.arrayBuffer());
+    const public_url = await uploadFileBuffer('avatar', buffer, file.type.toLowerCase(), file.name, auth.sub);
+    return NextResponse.json({ public_url });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[POST /api/upload/avatar]', msg);

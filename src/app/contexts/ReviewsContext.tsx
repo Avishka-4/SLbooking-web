@@ -33,7 +33,7 @@ export interface Transaction {
 interface ReviewsContextType {
   reviews: Review[];
   transactions: Transaction[];
-  addReview: (review: Omit<Review, 'id' | 'createdAt'>) => void;
+  addReview: (review: Omit<Review, 'id' | 'createdAt'>) => Promise<void>;
   deleteReview: (reviewId: string) => void;
   getReviewsByRecipient: (userId: string) => Review[];
   getReviewsByReviewer: (userId: string) => Review[];
@@ -49,20 +49,21 @@ export function ReviewsProvider({ children }: { children: ReactNode }) {
   const [reviews, setReviews] = useState<Review[]>([]);
   const [transactions] = useState<Transaction[]>([]);
 
-  const addReview = (review: Omit<Review, 'id' | 'createdAt'>) => {
-    if (!review.listingId) return;
-    api.post('/api/reviews', {
+  const addReview = async (review: Omit<Review, 'id' | 'createdAt'>) => {
+    if (!review.listingId) throw new Error('Listing ID is required');
+
+    const created = await api.post<{ id?: string; created_at?: string }>('/api/reviews', {
       listing_id: review.listingId,
       rating: review.rating,
       comment: review.description,
-    }).then(() => {
-      const newReview: Review = {
-        ...review,
-        id: `review-${Date.now()}`,
-        createdAt: new Date().toISOString(),
-      };
-      setReviews((prev) => [newReview, ...prev]);
-    }).catch(() => {});
+    });
+
+    const newReview: Review = {
+      ...review,
+      id: created.id ?? `review-${Date.now()}`,
+      createdAt: created.created_at ?? new Date().toISOString(),
+    };
+    setReviews((prev) => [newReview, ...prev]);
   };
 
   const deleteReview = (reviewId: string) => {

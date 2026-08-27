@@ -30,7 +30,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const result = await createPresignedUpload(context as Context, contentType, filename);
+    const result = await createPresignedUpload(context as Context, contentType, filename, auth.sub);
     return NextResponse.json({
       upload_url: result.uploadUrl,
       public_url: result.publicUrl,

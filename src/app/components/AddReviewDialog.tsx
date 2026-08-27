@@ -13,19 +13,21 @@ interface AddReviewDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   listingId?: string;
+  onReviewAdded?: () => void;
 }
 
-export function AddReviewDialog({ open, onOpenChange, listingId: prefillId }: AddReviewDialogProps) {
+export function AddReviewDialog({ open, onOpenChange, listingId: prefillId, onReviewAdded }: AddReviewDialogProps) {
   const { user } = useAuth();
   const { addReview } = useReviews();
   const [listingId, setListingId] = useState('');
   const [rating, setRating] = useState(0);
   const [hoveredRating, setHoveredRating] = useState(0);
   const [description, setDescription] = useState('');
+  const [isPublishing, setIsPublishing] = useState(false);
 
   const effectiveListingId = prefillId ?? listingId;
 
-  const handlePublish = () => {
+  const handlePublish = async () => {
     if (!user || !effectiveListingId || rating === 0) {
       toast.error('Please complete all required fields');
       return;
@@ -36,19 +38,27 @@ export function AddReviewDialog({ open, onOpenChange, listingId: prefillId }: Ad
       return;
     }
 
-    addReview({
-      reviewerId: user.id,
-      reviewerName: user.name,
-      recipientId: '',
-      recipientName: '',
-      rating,
-      description: description.trim(),
-      paymentId: '',
-      listingId: effectiveListingId.trim(),
-    });
+    try {
+      setIsPublishing(true);
+      await addReview({
+        reviewerId: user.id,
+        reviewerName: user.name,
+        recipientId: '',
+        recipientName: '',
+        rating,
+        description: description.trim(),
+        paymentId: '',
+        listingId: effectiveListingId.trim(),
+      });
 
-    toast.success('Review published successfully!');
-    handleClose();
+      toast.success('Review published successfully!');
+      onReviewAdded?.();
+      handleClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to publish review');
+    } finally {
+      setIsPublishing(false);
+    }
   };
 
   const handleClose = () => {
@@ -152,10 +162,10 @@ export function AddReviewDialog({ open, onOpenChange, listingId: prefillId }: Ad
           </Button>
           <Button
             onClick={handlePublish}
-            disabled={!effectiveListingId || rating === 0 || !description.trim()}
+            disabled={isPublishing || !effectiveListingId || rating === 0 || !description.trim()}
             className="bg-primary hover:bg-primary/90"
           >
-            Publish Review
+            {isPublishing ? 'Publishing...' : 'Publish Review'}
           </Button>
         </div>
       </DialogContent>

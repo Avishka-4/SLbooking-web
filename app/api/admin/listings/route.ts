@@ -6,11 +6,43 @@ const ADMIN_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as 
 type AdminListingCategory = (typeof ADMIN_LISTING_CATEGORIES)[number];
 const db = supabase as any;
 
+const schemaNotReady = () => NextResponse.json(
+  {
+    error: {
+      message: 'Admin listing database setup is incomplete. Apply migration 014_admin_managed_listings.sql and try again.',
+      code: 'ADMIN_LISTING_SCHEMA_NOT_READY',
+    },
+  },
+  { status: 503 },
+);
+
+function isAdminListingSchemaMissing(error: unknown) {
+  const value = error as { code?: string; message?: string } | null;
+  const message = value?.message?.toLowerCase() ?? '';
+  return value?.code === '42703'
+    || value?.code === 'PGRST204'
+    || message.includes('contact_phone')
+    || message.includes('created_by_admin');
+}
+
 export async function GET(request: NextRequest) {
   const auth = await getAdminAuth(request);
   if (!auth) return unauthorized();
 
   const { searchParams } = new URL(request.url);
+  if (searchParams.get('check') === 'create') {
+    const { error } = await db
+      .from('listings')
+      .select('id, contact_phone, created_by_admin')
+      .limit(1);
+    if (isAdminListingSchemaMissing(error)) return schemaNotReady();
+    if (error) {
+      console.error('[GET /api/admin/listings?check=create]', error);
+      return NextResponse.json({ error: { message: 'Could not verify listing setup' } }, { status: 500 });
+    }
+    return NextResponse.json({ ready: true });
+  }
+
   const status   = searchParams.get('status');
   const category = searchParams.get('category');
   const page     = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10));
@@ -159,6 +191,7 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     if (listingId) await db.from('listings').delete().eq('id', listingId);
     console.error('[POST /api/admin/listings]', err);
+    if (isAdminListingSchemaMissing(err)) return schemaNotReady();
     return NextResponse.json({ error: { message: 'Failed to create admin listing' } }, { status: 500 });
   }
 }

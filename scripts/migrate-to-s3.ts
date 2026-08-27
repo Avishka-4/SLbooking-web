@@ -1,245 +1,229 @@
 /**
- * migrate-to-s3.ts
+ * Copy existing Supabase Storage/local media to S3 and update database URLs.
+ * Existing source files are retained as a rollback backup.
  *
- * One-time script to migrate all existing Supabase Storage URLs in the database
- * to Amazon S3. Runs safely: skips records already on S3, reports every action.
- *
- * Usage:
- *   node --env-file=.env.local --import tsx scripts/migrate-to-s3.ts
- *
- * Dry-run (no DB writes, no S3 uploads):
- *   DRY_RUN=true node --env-file=.env.local --import tsx scripts/migrate-to-s3.ts
+ * Dry run: npm run migrate:s3:dry
+ * Apply:   npm run migrate:s3
  */
-
 import { createClient } from '@supabase/supabase-js';
-import { S3Client, PutObjectCommand } from '@aws-sdk/client-s3';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { randomUUID } from 'crypto';
+import { readFile } from 'fs/promises';
+import path from 'path';
 
-/* ─── Config ──────────────────────────────────────────────────────────────── */
-const DRY_RUN = process.env.DRY_RUN === 'true';
+const APPLY = process.argv.includes('--apply');
+const BUCKET = process.env.AWS_S3_BUCKET ?? '';
+const REGION = process.env.AWS_REGION ?? 'ap-south-1';
 
 const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  process.env.NEXT_PUBLIC_SUPABASE_URL ?? '',
+  process.env.SUPABASE_SERVICE_ROLE_KEY ?? '',
   { auth: { persistSession: false } },
 );
-
-const BUCKET = process.env.AWS_S3_BUCKET ?? 'slbooking-uploads';
-const REGION = process.env.AWS_REGION ?? 'ap-south-1';
 
 const s3 = new S3Client({
   region: REGION,
   credentials: {
-    accessKeyId: process.env.AWS_ACCESS_KEY_ID!,
-    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY!,
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID ?? '',
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY ?? '',
   },
 });
 
-/* ─── Helpers ─────────────────────────────────────────────────────────────── */
-const MIME_TO_EXT: Record<string, string> = {
-  'image/jpeg': 'jpg',
-  'image/jpg': 'jpg',
-  'image/png': 'png',
-  'image/webp': 'webp',
-  'image/gif': 'gif',
-  'application/pdf': 'pdf',
-  'video/mp4': 'mp4',
-  'video/quicktime': 'mov',
-  'video/webm': 'webm',
+const MIME_BY_EXT: Record<string, string> = {
+  jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+  pdf: 'application/pdf', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
 };
 
-function isSupabaseStorageUrl(url: string | null | undefined): boolean {
-  if (!url) return false;
-  return url.includes('.supabase.co/storage/') || url.includes('supabase.in/storage/');
+const migratedUrls = new Map<string, string>();
+let uploaded = 0;
+let relinked = 0;
+let updated = 0;
+let skipped = 0;
+let errors = 0;
+
+function mediaUrl(key: string): string {
+  return `/api/media?key=${encodeURIComponent(key)}`;
 }
 
-function isAlreadyS3(url: string | null | undefined): boolean {
-  if (!url) return false;
-  return url.includes('amazonaws.com') || url.includes(`${BUCKET}.s3.`);
+function isDeliveryUrl(url: string): boolean {
+  return url.startsWith('/api/media?key=');
 }
 
-function guessExt(url: string, contentType: string): string {
-  // Try from URL first
-  const fromUrl = url.split('?')[0].split('.').pop()?.toLowerCase();
-  if (fromUrl && fromUrl.length <= 4 && /^[a-z0-9]+$/.test(fromUrl)) return fromUrl;
-  // Fall back to MIME type
-  return MIME_TO_EXT[contentType] ?? 'bin';
+function isSupabaseUrl(url: string): boolean {
+  return url.includes('.supabase.co/storage/') || url.includes('.supabase.in/storage/');
 }
 
-async function download(url: string): Promise<{ buffer: Buffer; contentType: string }> {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(`HTTP ${res.status} downloading ${url}`);
-  const contentType = res.headers.get('content-type')?.split(';')[0].trim() ?? 'application/octet-stream';
-  const buffer = Buffer.from(await res.arrayBuffer());
-  return { buffer, contentType };
+function isLocalUpload(url: string): boolean {
+  return url.startsWith('/uploads/');
 }
 
-async function uploadToS3(buffer: Buffer, contentType: string, folder: string, ext: string): Promise<string> {
-  const key = `${folder}/${randomUUID()}.${ext}`;
-  if (!DRY_RUN) {
-    await s3.send(new PutObjectCommand({
-      Bucket: BUCKET,
-      Key: key,
-      Body: buffer,
-      ContentType: contentType,
-    }));
+function extensionFromUrl(url: string, contentType = ''): string {
+  const pathname = url.startsWith('http') ? new URL(url).pathname : url.split('?')[0];
+  const ext = pathname.split('.').pop()?.toLowerCase() ?? '';
+  if (/^[a-z0-9]{1,8}$/.test(ext)) return ext;
+  return Object.entries(MIME_BY_EXT).find(([, mime]) => mime === contentType)?.[0] ?? 'bin';
+}
+
+function contentTypeFromUrl(url: string): string {
+  return MIME_BY_EXT[extensionFromUrl(url)] ?? 'application/octet-stream';
+}
+
+function newKey(folder: string, url: string, ownerId?: string): string {
+  const owner = ownerId && /^[0-9a-f-]{36}$/i.test(ownerId) ? `/${ownerId}` : '';
+  return `${folder}${owner}/${randomUUID()}.${extensionFromUrl(url)}`;
+}
+
+function configuredS3Key(url: string): string | null {
+  try {
+    const parsed = new URL(url);
+    const hostname = parsed.hostname.toLowerCase();
+    const parts = parsed.pathname.split('/').filter(Boolean).map(decodeURIComponent);
+    if (hostname === `${BUCKET}.s3.${REGION}.amazonaws.com` || hostname === `${BUCKET}.s3.amazonaws.com`) {
+      return parts.join('/');
+    }
+    if (hostname.startsWith('s3.') && parts[0] === BUCKET) return parts.slice(1).join('/');
+  } catch {}
+  return null;
+}
+
+async function loadSource(url: string): Promise<{ body: Buffer; contentType: string }> {
+  if (isLocalUpload(url)) {
+    const publicRoot = path.resolve(process.cwd(), 'public');
+    const localPath = path.resolve(publicRoot, url.replace(/^\/+/, ''));
+    if (!localPath.startsWith(`${publicRoot}${path.sep}`)) throw new Error('Unsafe local media path');
+    return { body: await readFile(localPath), contentType: contentTypeFromUrl(url) };
   }
-  return `https://${BUCKET}.s3.${REGION}.amazonaws.com/${key}`;
+
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Source returned HTTP ${response.status}`);
+  const contentType = response.headers.get('content-type')?.split(';')[0] || contentTypeFromUrl(url);
+  return { body: Buffer.from(await response.arrayBuffer()), contentType };
 }
 
-/* ─── Counters ────────────────────────────────────────────────────────────── */
-let totalMigrated = 0;
-let totalSkipped = 0;
-let totalErrors = 0;
+async function migrateUrl(url: string | null, folder: string, ownerId?: string): Promise<string | null> {
+  if (!url) return null;
+  const alreadyMigrated = migratedUrls.get(url);
+  if (alreadyMigrated) return alreadyMigrated;
+  if (isDeliveryUrl(url)) { skipped++; return null; }
 
-async function migrateUrl(url: string, folder: string): Promise<string | null> {
-  if (!url) { totalSkipped++; return null; }
-  if (isAlreadyS3(url)) { totalSkipped++; return null; }
-  if (!isSupabaseStorageUrl(url)) { totalSkipped++; return null; }
+  const existingKey = configuredS3Key(url);
+  if (existingKey) {
+    const nextUrl = mediaUrl(existingKey);
+    migratedUrls.set(url, nextUrl);
+    relinked++;
+    return nextUrl;
+  }
+
+  if (!isSupabaseUrl(url) && !isLocalUpload(url)) {
+    skipped++;
+    return null;
+  }
 
   try {
-    const { buffer, contentType } = await download(url);
-    const ext = guessExt(url, contentType);
-    const s3Url = await uploadToS3(buffer, contentType, folder, ext);
-    totalMigrated++;
-    console.log(`  ✅ ${url.slice(-60)}`);
-    console.log(`     → ${s3Url}`);
-    return s3Url;
-  } catch (err) {
-    totalErrors++;
-    console.error(`  ❌ ${url.slice(-60)}`);
-    console.error(`     ${err instanceof Error ? err.message : String(err)}`);
+    const key = newKey(folder, url, ownerId);
+    const { body, contentType } = await loadSource(url);
+    if (APPLY) {
+      await s3.send(new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: key,
+        Body: body,
+        ContentType: contentType,
+      }));
+    }
+    const nextUrl = mediaUrl(key);
+    migratedUrls.set(url, nextUrl);
+    uploaded++;
+    return nextUrl;
+  } catch (error) {
+    errors++;
+    console.error(`  ERROR: ${error instanceof Error ? error.message : String(error)}`);
     return null;
   }
 }
 
-/* ─── Migration tasks ─────────────────────────────────────────────────────── */
-async function migrateListingImages() {
-  console.log('\n📸  Listing images (listing_images.url)');
-  const { data, error } = await supabase
-    .from('listing_images')
-    .select('id, url')
-    .not('url', 'is', null);
-
-  if (error) { console.error('  query error:', error.message); return; }
-  console.log(`  Found ${data?.length ?? 0} rows`);
-
-  for (const row of data ?? []) {
-    const newUrl = await migrateUrl(row.url, 'listings');
-    if (newUrl && !DRY_RUN) {
-      await supabase.from('listing_images').update({ url: newUrl }).eq('id', row.id);
-    }
-  }
-}
-
-async function migrateAvatars() {
-  console.log('\n👤  Profile avatars (profiles.avatar_url)');
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('id, avatar_url')
-    .not('avatar_url', 'is', null);
-
-  if (error) { console.error('  query error:', error.message); return; }
-  console.log(`  Found ${data?.length ?? 0} rows`);
-
-  for (const row of data ?? []) {
-    const newUrl = await migrateUrl(row.avatar_url, 'avatars');
-    if (newUrl && !DRY_RUN) {
-      await supabase.from('profiles').update({ avatar_url: newUrl }).eq('id', row.id);
-    }
-  }
-}
-
-async function migratePaymentSlips() {
-  console.log('\n💳  Payment slips (payments.slip_url)');
-  const { data, error } = await supabase
-    .from('payments')
-    .select('id, slip_url')
-    .not('slip_url', 'is', null);
-
-  if (error) { console.error('  query error:', error.message); return; }
-  console.log(`  Found ${data?.length ?? 0} rows`);
-
-  for (const row of data ?? []) {
-    const newUrl = await migrateUrl(row.slip_url, 'payment_slips');
-    if (newUrl && !DRY_RUN) {
-      await supabase.from('payments').update({ slip_url: newUrl }).eq('id', row.id);
-    }
-  }
-}
-
-async function migrateMessageAttachments() {
-  console.log('\n💬  Message attachments (messages.attachment_url)');
-  const { data, error } = await supabase
-    .from('messages')
-    .select('id, attachment_url')
-    .not('attachment_url', 'is', null);
-
-  if (error) { console.error('  query error:', error.message); return; }
-  console.log(`  Found ${data?.length ?? 0} rows`);
-
-  for (const row of data ?? []) {
-    const newUrl = await migrateUrl(row.attachment_url, 'messages');
-    if (newUrl && !DRY_RUN) {
-      await supabase.from('messages').update({ attachment_url: newUrl }).eq('id', row.id);
-    }
-  }
-}
-
-async function migrateListingVideos() {
-  // Some listing categories store a video_url directly on the listing
-  console.log('\n🎬  Listing videos (listings.video_url)');
-  const { data, error } = await supabase
-    .from('listings')
-    .select('id, video_url')
-    .not('video_url', 'is', null);
-
+async function updateRow(table: string, id: string, values: Record<string, unknown>) {
+  if (!APPLY) { updated++; return; }
+  const { error } = await supabase.from(table).update(values).eq('id', id);
   if (error) {
-    // Column may not exist — that's fine
-    console.log('  (column not found or no data — skipping)');
+    errors++;
+    console.error(`  ERROR updating ${table}: ${error.message}`);
     return;
   }
-  console.log(`  Found ${data?.length ?? 0} rows`);
+  updated++;
+}
 
-  for (const row of data ?? []) {
-    const newUrl = await migrateUrl((row as any).video_url, 'videos');
-    if (newUrl && !DRY_RUN) {
-      await supabase.from('listings').update({ video_url: newUrl }).eq('id', row.id);
+async function migrateSimpleColumn(
+  table: string,
+  column: string,
+  folder: string,
+  ownerColumn?: string,
+) {
+  console.log(`- ${table}.${column}`);
+  const fields = ['id', column, ownerColumn].filter(Boolean).join(', ');
+  const { data, error } = await supabase.from(table).select(fields).not(column, 'is', null);
+  if (error) { errors++; console.error(`  ERROR querying ${table}: ${error.message}`); return; }
+
+  for (const rawRow of data ?? []) {
+    const row = rawRow as unknown as Record<string, string | null>;
+    const current = row[column];
+    const next = await migrateUrl(current, folder, ownerColumn ? row[ownerColumn] ?? undefined : undefined);
+    if (next) await updateRow(table, row.id!, { [column]: next });
+  }
+}
+
+async function migrateStories() {
+  console.log('- stories.media_urls and stories.author_avatar');
+  const { data, error } = await supabase
+    .from('stories')
+    .select('id, user_id, author_avatar, media_urls');
+  if (error) { errors++; console.error(`  ERROR querying stories: ${error.message}`); return; }
+
+  for (const rawStory of data ?? []) {
+    const story = rawStory as unknown as {
+      id: string;
+      user_id: string;
+      author_avatar: string | null;
+      media_urls: Array<{ url: string; type: string }> | null;
+    };
+    const values: Record<string, unknown> = {};
+    const avatar = await migrateUrl(story.author_avatar, 'avatars', story.user_id);
+    if (avatar) values.author_avatar = avatar;
+
+    let mediaChanged = false;
+    const media = [];
+    for (const item of Array.isArray(story.media_urls) ? story.media_urls : []) {
+      const next = await migrateUrl(item.url, 'stories', story.user_id);
+      media.push(next ? { ...item, url: next } : item);
+      if (next) mediaChanged = true;
     }
+    if (mediaChanged) values.media_urls = media;
+    if (Object.keys(values).length > 0) await updateRow('stories', story.id, values);
   }
 }
 
-/* ─── Main ────────────────────────────────────────────────────────────────── */
 async function main() {
-  console.log('════════════════════════════════════════════');
-  console.log('  SLbooking  →  S3 Media Migration');
-  console.log(`  Bucket : ${BUCKET}  (${REGION})`);
-  console.log(`  Mode   : ${DRY_RUN ? '🔍 DRY RUN  (no writes)' : '🚀 LIVE'}`);
-  console.log('════════════════════════════════════════════');
-
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    console.error('\n❌  Missing NEXT_PUBLIC_SUPABASE_URL or SUPABASE_SERVICE_ROLE_KEY in .env.local');
-    process.exit(1);
+    throw new Error('Supabase environment variables are missing');
   }
-  if (!process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
-    console.error('\n❌  Missing AWS_ACCESS_KEY_ID or AWS_SECRET_ACCESS_KEY in .env.local');
-    process.exit(1);
+  if (!BUCKET || !process.env.AWS_ACCESS_KEY_ID || !process.env.AWS_SECRET_ACCESS_KEY) {
+    throw new Error('Amazon S3 environment variables are missing');
   }
 
-  await migrateListingImages();
-  await migrateAvatars();
-  await migratePaymentSlips();
-  await migrateMessageAttachments();
-  await migrateListingVideos();
+  console.log(`SLbooking media migration to S3 (${APPLY ? 'APPLY' : 'DRY RUN'})`);
+  await migrateSimpleColumn('listing_images', 'url', 'listings');
+  await migrateSimpleColumn('profiles', 'avatar_url', 'avatars', 'id');
+  await migrateSimpleColumn('payments', 'slip_url', 'payment_slips', 'user_id');
+  await migrateSimpleColumn('messages', 'attachment_url', 'messages', 'sender_id');
+  await migrateStories();
+  await migrateSimpleColumn('sponsored_ads', 'image_url', 'ads', 'user_id');
+  await migrateSimpleColumn('sponsored_ads', 'slip_url', 'payment_slips', 'user_id');
 
-  console.log('\n════════════════════════════════════════════');
-  console.log(`  Migrated : ${totalMigrated}`);
-  console.log(`  Skipped  : ${totalSkipped}  (already S3, null, or non-Supabase)`);
-  console.log(`  Errors   : ${totalErrors}`);
-  if (DRY_RUN) console.log('\n  ⚠️  DRY RUN — no files uploaded, no DB rows updated.');
-  console.log('════════════════════════════════════════════\n');
-
-  if (totalErrors > 0) process.exit(1);
+  console.log(JSON.stringify({ uploaded, relinked, database_updates: updated, skipped, errors }));
+  if (!APPLY) console.log('Dry run only: no S3 objects or database rows were changed.');
+  if (errors > 0) process.exitCode = 1;
 }
 
-main().catch((err) => { console.error(err); process.exit(1); });
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : String(error));
+  process.exit(1);
+});

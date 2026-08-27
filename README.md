@@ -85,8 +85,9 @@ Your App (Vercel)
 │  AWS SES                │  ← transactional email
 └─────────────────────────┘
 ```
-
-Same `.env` variable names in both environments — swap the values, nothing else changes.
+Supabase Database stores text, records, details, comments, and media references.
+Amazon S3 stores all uploaded media: listings, stories, advertisements, profile photos,
+message attachments, and payment receipts. The private bucket is delivered through
+short-lived signed URLs; receipts and message attachments also require authorization.
 
 ---
-

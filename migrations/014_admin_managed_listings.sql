@@ -31,9 +31,9 @@ SELECT
   l.status, l.is_featured, l.expires_at, l.view_count,
   l.created_at, l.updated_at,
   p.name AS host_name,
-  COALESCE(p.phone, l.contact_phone) AS host_phone,
+  COALESCE(p.phone, l.contact_phone)::VARCHAR(20) AS host_phone,
   p.avatar_url AS host_avatar,
-  CASE WHEN l.created_by_admin THEN NULL ELSE u.email END AS host_email,
+  CASE WHEN l.created_by_admin THEN NULL ELSE u.email END::VARCHAR(255) AS host_email,
   COALESCE(
     (SELECT json_agg(li.url ORDER BY li.sort_order)
      FROM listing_images li WHERE li.listing_id = l.id),
