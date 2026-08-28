@@ -10,15 +10,22 @@ export async function GET(request: NextRequest) {
 
   const code = searchParams.get('code');
   const state = searchParams.get('state');
-  const storedState = request.cookies.get('google_oauth_state')?.value;
 
-  console.log('[google/callback] code:', !!code, 'state:', state, 'storedState:', storedState);
+  // Mobile OAuth uses the same Google-registered HTTPS callback, then hands
+  // the app a short-lived, PKCE-bound one-time code. Website requests never
+  // use this prefix and continue through the original cookie flow below.
+  if (state && /^slbm_[A-Za-z0-9_-]{43}$/.test(state)) {
+    const { handleMobileGoogleCallback } = await import('@/app/lib/mobileGoogleOAuth');
+    return handleMobileGoogleCallback(request);
+  }
+
+  const storedState = request.cookies.get('google_oauth_state')?.value;
 
   if (!code) {
     return NextResponse.redirect(`${appUrl}/login?error=no_code`);
   }
   if (!state || state !== storedState) {
-    console.error('[google/callback] state mismatch — state:', state, 'storedState:', storedState);
+    console.error('[google/callback] state mismatch');
     return NextResponse.redirect(`${appUrl}/login?error=state_mismatch`);
   }
 
@@ -36,8 +43,7 @@ export async function GET(request: NextRequest) {
     });
 
     if (!tokenRes.ok) {
-      const body = await tokenRes.text();
-      console.error('[google/callback] token exchange failed:', body);
+      console.error('[google/callback] token exchange failed:', tokenRes.status);
       return NextResponse.redirect(`${appUrl}/login?error=token_exchange_failed`);
     }
 
@@ -58,8 +64,6 @@ export async function GET(request: NextRequest) {
       name: string;
       picture?: string;
     };
-
-    console.log('[google/callback] google user email:', googleUser.email);
 
     const email = googleUser.email.toLowerCase().trim();
 

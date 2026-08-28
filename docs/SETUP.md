@@ -164,10 +164,13 @@ App runs at **http://localhost:3000**.
 | Variable | Required | Description |
 |----------|----------|-------------|
 | `NEXT_PUBLIC_DEV_MOCK` | Dev only | `true` to use mock data, skip real API |
-| `NEXT_PUBLIC_APP_URL` | Both | Public base URL |
+| `NEXT_PUBLIC_APP_URL` | Both | Public base URL; `/api/auth/google/callback` on this exact origin must be registered with Google |
 | `NEXT_PUBLIC_API_URL` | Both | API base URL (same as app URL on Vercel) |
 | `DATABASE_URL` | Production | PostgreSQL connection string |
-| `REDIS_URL` | Optional | Redis connection string |
+| `REDIS_URL` | Mobile Google login | Redis connection string; mobile OAuth state, rate limits and one-time codes fail closed without it |
+| `GOOGLE_CLIENT_ID` | Google login | Google OAuth web client ID |
+| `GOOGLE_CLIENT_SECRET` | Google login | Google OAuth web client secret; server environment only |
+| `MOBILE_AUTH_REDIRECT_URIS` | Optional | Comma-separated additional exact mobile redirect URIs; `slbooking://auth/callback` is always allowed |
 | `MEILISEARCH_HOST` | Optional | Meilisearch base URL |
 | `MEILISEARCH_API_KEY` | Optional | Meilisearch master key |
 | `AWS_REGION` | Production | S3 + SES region |
