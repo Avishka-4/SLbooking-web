@@ -5,13 +5,14 @@ import Link from 'next/link';
 import {
   APP_NAME,
   APP_DESCRIPTION,
-  SUPPORT_EMAIL,
   SUPPORT_PHONE,
   SUPPORT_ADDRESS,
   SOCIAL_FACEBOOK,
   SOCIAL_INSTAGRAM,
   SOCIAL_LINKEDIN,
 } from '../lib/config';
+
+const FOOTER_EMAIL = 'contact@slbooking.lk';
 
 export function Footer() {
   return (
@@ -82,8 +83,8 @@ export function Footer() {
             <ul className="space-y-3 text-sm">
               <li className="flex items-start gap-3">
                 <Mail className="h-4 w-4 text-primary mt-0.5 flex-shrink-0" />
-                <a href={`mailto:${SUPPORT_EMAIL}`} className="text-gray-700 hover:text-primary transition-colors">
-                  {SUPPORT_EMAIL}
+                <a href={`mailto:${FOOTER_EMAIL}`} className="text-gray-700 hover:text-primary transition-colors">
+                  {FOOTER_EMAIL}
                 </a>
               </li>
               <li className="flex items-start gap-3">
