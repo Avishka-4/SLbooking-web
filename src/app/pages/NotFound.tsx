@@ -68,7 +68,7 @@ export default function NotFound() {
             {[
               { label: 'Services', path: '/services' },
               { label: 'Market', path: '/market' },
-              { label: 'Rentals', path: '/services/rentals' },
+              { label: 'Repair Services', path: '/services/repair' },
               { label: 'Lifestyle', path: '/services/lifestyle' },
               { label: 'Businesses', path: '/market/businesses' },
             ].map((link) => (

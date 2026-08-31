@@ -103,7 +103,7 @@ interface ListingDetailModalProps {
   isOpen: boolean;
   onClose: () => void;
   listing: ListingDetail | null;
-  listingType: 'rental' | 'vehicle' | 'tutoring' | 'business' | 'land' | 'lifestyle';
+  listingType: 'rental' | 'vehicle' | 'tutoring' | 'business' | 'land' | 'lifestyle' | 'repair';
   filterCheckIn?: string;
   filterCheckOut?: string;
   filterGuests?: number;

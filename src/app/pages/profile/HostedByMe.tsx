@@ -9,7 +9,7 @@ import { api } from '../../lib/apiClient';
 import { toast } from 'sonner';
 import {
   MapPin, Settings, Briefcase, TreePine,
-  RotateCcw, Trash2, Clock, Eye, Plus, X, Home as HomeIcon, Loader2, Flame, Zap,
+  RotateCcw, Trash2, Clock, Eye, Plus, X, Wrench, Loader2, Flame, Zap,
   Archive, RefreshCw
 } from 'lucide-react';
 
@@ -119,7 +119,7 @@ function ExpiryCountdown({ expiresAt }: { expiresAt: string | null }) {
 
 // Service type configuration
 const serviceTypes = [
-  { id: 'rental', label: 'Rentals', icon: <HomeIcon className="h-5 w-5" />, color: 'from-blue-500 to-blue-600', bgColor: 'bg-blue-50', textColor: 'text-blue-700' },
+  { id: 'repair', label: 'Repair Services', icon: <Wrench className="h-5 w-5" />, color: 'from-amber-500 to-amber-600', bgColor: 'bg-amber-50', textColor: 'text-amber-700' },
   { id: 'lifestyle', label: 'Lifestyle', icon: <Settings className="h-5 w-5" />, color: 'from-purple-500 to-purple-600', bgColor: 'bg-purple-50', textColor: 'text-purple-700' },
   { id: 'business', label: 'Businesses', icon: <Briefcase className="h-5 w-5" />, color: 'from-orange-500 to-orange-600', bgColor: 'bg-orange-50', textColor: 'text-orange-700' },
   { id: 'land', label: 'Lands', icon: <TreePine className="h-5 w-5" />, color: 'from-teal-500 to-teal-600', bgColor: 'bg-teal-50', textColor: 'text-teal-700' },
@@ -245,7 +245,7 @@ export default function HostedByMe() {
         {/* Stats Cards */}
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-8">
           {[
-            { label: 'Total Listings', value: hostedListings.length, color: 'text-primary', icon: <HomeIcon className="h-5 w-5" /> },
+            { label: 'Total Listings', value: hostedListings.length, color: 'text-primary', icon: <Wrench className="h-5 w-5" /> },
             { label: 'Active', value: hostedListings.filter((l) => l.status === 'active').length, color: 'text-green-600', icon: <Eye className="h-5 w-5" /> },
             { label: 'Expiring Soon', value: hostedListings.filter((l) => { if (!l.expiresAt) return false; const diff = new Date(l.expiresAt).getTime() - Date.now(); return diff > 0 && diff <= 3 * 24 * 60 * 60 * 1000; }).length, color: 'text-orange-600', icon: <Clock className="h-5 w-5" /> },
             { label: 'Archived', value: hostedListings.filter((l) => l.status === 'expired' || (!l.expiresAt ? false : new Date(l.expiresAt).getTime() <= Date.now())).length, color: 'text-gray-500', icon: <Archive className="h-5 w-5" /> },
@@ -444,7 +444,7 @@ export default function HostedByMe() {
 
           {filteredListings.length === 0 && (
             <div className="col-span-full text-center py-20 bg-white border border-border rounded-2xl">
-              <HomeIcon className="h-16 w-16 text-muted-foreground/30 mx-auto mb-4" />
+              <MapPin className="h-16 w-16 text-muted-foreground/30 mx-auto mb-4" />
               <p className="text-muted-foreground text-lg">No listings found</p>
               <p className="text-sm text-muted-foreground/60 mt-2">Try changing the filter or add a new listing</p>
             </div>
@@ -488,7 +488,7 @@ export default function HostedByMe() {
                     </div>
                     <h3 className="font-bold text-foreground text-lg mb-1">{type.label}</h3>
                     <p className="text-sm text-muted-foreground">
-                      {type.id === 'rental' && 'Holiday stays & properties'}
+                      {type.id === 'repair' && 'Plumbing, electrical & more'}
                       {type.id === 'lifestyle' && 'Spas, salons & services'}
                       {type.id === 'business' && 'Restaurants, cafes & stores'}
                       {type.id === 'land' && 'Real estate & properties'}

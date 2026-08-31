@@ -5,15 +5,15 @@ import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import { FilterSidebar } from '../components/FilterSidebar';
 import { PostAdSection } from '../components/PostAdSection';
-import { Home, Briefcase, ArrowRight, Search, MapPin } from 'lucide-react';
+import { Wrench, Briefcase, ArrowRight, Search, MapPin } from 'lucide-react';
 
 const serviceCategories = [
   {
-    title: 'Rentals',
-    description: 'Houses, apartments & properties',
-    icon: <Home className="h-8 w-8" />,
-    image: 'https://images.unsplash.com/photo-1594873604892-b599f847e859?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtb2Rlcm4lMjBhcGFydG1lbnQlMjBpbnRlcmlvcnxlbnwxfHx8fDE3NzM4MzY0NDR8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    link: '/services/rentals',
+    title: 'Repair Services',
+    description: 'Plumbing, electrical, AC, phone & more',
+    icon: <Wrench className="h-8 w-8" />,
+    image: 'https://images.unsplash.com/photo-1581092921461-7031e3e24e29?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXBhaXIlMjBzZXJ2aWNlJTIwdGVjaG5pY2lhbnxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
+    link: '/services/repair',
   },
   {
     title: 'Lifestyle & Suits',
@@ -55,7 +55,7 @@ export default function Services() {
                   <Search className="h-5 w-5 text-primary flex-shrink-0" />
                   <input
                     type="text"
-                    placeholder="Search services, rentals, lifestyle..."
+                    placeholder="Search repair services, lifestyle..."
                     className="w-full focus:outline-none text-foreground placeholder:text-muted-foreground bg-transparent font-medium"
                   />
                 </div>
@@ -76,7 +76,7 @@ export default function Services() {
             {/* Quick filters */}
             <div className="flex items-center justify-center gap-2 mt-6 flex-wrap">
               <span className="text-white/60 text-sm">Popular:</span>
-              {['Apartments', 'Spa Services', 'Hair Styling', 'Event Planning'].map((tag) => (
+              {['AC Repair', 'Plumbing', 'Electrical', 'Phone Repair', 'Spa Services'].map((tag) => (
                 <button
                   key={tag}
                   className="px-4 py-1.5 bg-white/10 hover:bg-white/20 text-white text-sm rounded-full backdrop-blur-sm border border-white/20 hover:border-white/40 transition-all hover:scale-105"

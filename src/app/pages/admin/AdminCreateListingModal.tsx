@@ -5,7 +5,7 @@ import { ImagePlus, Loader2, Phone, X } from 'lucide-react';
 import { api } from '@/app/lib/apiClient';
 import { toast } from 'sonner';
 
-type Category = 'rental' | 'lifestyle' | 'business' | 'land';
+type Category = 'repair' | 'lifestyle' | 'business' | 'land';
 
 type Props = {
   open: boolean;
@@ -22,14 +22,14 @@ const DISTRICTS = [
 ];
 
 const CATEGORY_OPTIONS: Array<{ value: Category; label: string }> = [
-  { value: 'rental', label: 'Rental' },
+  { value: 'repair', label: 'Repair' },
   { value: 'lifestyle', label: 'Lifestyle' },
   { value: 'business', label: 'Business' },
   { value: 'land', label: 'Land' },
 ];
 
 const DURATION_OPTIONS: Record<Category, Array<{ days: number; label: string }>> = {
-  rental: [
+  repair: [
     { days: 30, label: '1 month' }, { days: 60, label: '2 months' },
     { days: 180, label: '6 months' }, { days: 365, label: '12 months' },
   ],
@@ -45,10 +45,10 @@ const DURATION_OPTIONS: Record<Category, Array<{ days: number; label: string }>>
 };
 
 const initialForm = {
-  category: 'rental' as Category,
-  title: '', description: '', contactPhone: '', price: '', priceUnit: 'per night',
+  category: 'repair' as Category,
+  title: '', description: '', tagline: '', contactPhone: '', contactEmail: '', price: '', priceUnit: 'per job',
   district: '', province: '', address: '', durationDays: 30,
-  propertyType: 'apartment', bedrooms: '1', bathrooms: '1', areaSqft: '', furnished: false, parking: false,
+  repairServiceType: 'plumbing',
   serviceType: 'salon', availability: '',
   businessType: 'hotel', industry: '', employees: '', annualRevenue: '', establishedYear: '',
   landType: 'residential', areaPerches: '', roadAccess: false, deedType: '',
@@ -86,7 +86,7 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
 
   const changeCategory = (category: Category) => {
     const durationDays = DURATION_OPTIONS[category][0].days;
-    const priceUnit = category === 'rental' ? 'per night'
+    const priceUnit = category === 'repair' ? 'per job'
       : category === 'lifestyle' ? 'per session'
       : category === 'business' ? 'per event'
       : 'total';
@@ -132,7 +132,9 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
         category: form.category,
         title: form.title.trim(),
         description: form.description.trim(),
+        tagline: form.tagline.trim() || null,
         contact_phone: form.contactPhone.trim(),
+        contact_email: form.contactEmail.trim() || null,
         price: numberOrNull(form.price),
         price_unit: form.priceUnit.trim() || null,
         district: form.district,
@@ -140,19 +142,18 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
         address: form.address.trim() || null,
         duration_days: form.durationDays,
         images: imageUrls,
-        property_type: form.propertyType,
-        bedrooms: numberOrNull(form.bedrooms),
-        bathrooms: numberOrNull(form.bathrooms),
-        area_sqft: numberOrNull(form.areaSqft),
-        furnished: form.furnished,
-        parking: form.parking,
-        service_type: form.serviceType,
+        // Repair-specific
+        repair_service_type: form.category === 'repair' ? form.repairServiceType : null,
+        // Lifestyle-specific
+        service_type: form.category === 'lifestyle' ? form.serviceType : null,
         availability: form.availability.trim() || null,
+        // Business-specific
         business_type: form.businessType,
         industry: form.industry.trim() || null,
         employees: numberOrNull(form.employees),
         annual_revenue: numberOrNull(form.annualRevenue),
         established_year: numberOrNull(form.establishedYear),
+        // Land-specific
         land_type: form.landType,
         area_perches: numberOrNull(form.areaPerches),
         road_access: form.roadAccess,
@@ -245,14 +246,11 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
               <p className="text-xs text-emerald-700">Expires {expiresOn}</p>
             </div>
 
-            {form.category === 'rental' && (
+            {form.category === 'repair' && (
               <>
-                <div><label className={labelClass}>Property type</label><select value={form.propertyType} onChange={event => update({ propertyType: event.target.value })} className={inputClass}><option value="apartment">Apartment</option><option value="house">House</option><option value="villa">Villa</option><option value="cottage">Cottage</option><option value="studio">Studio</option></select></div>
-                <div><label className={labelClass}>Area (sq ft)</label><input type="number" min="0" value={form.areaSqft} onChange={event => update({ areaSqft: event.target.value })} className={inputClass} /></div>
-                <div><label className={labelClass}>Bedrooms</label><input type="number" min="0" value={form.bedrooms} onChange={event => update({ bedrooms: event.target.value })} className={inputClass} /></div>
-                <div><label className={labelClass}>Bathrooms</label><input type="number" min="0" value={form.bathrooms} onChange={event => update({ bathrooms: event.target.value })} className={inputClass} /></div>
-                <label className="flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" checked={form.furnished} onChange={event => update({ furnished: event.target.checked })} /> Furnished</label>
-                <label className="flex items-center gap-2 text-sm font-semibold text-gray-700"><input type="checkbox" checked={form.parking} onChange={event => update({ parking: event.target.checked })} /> Parking available</label>
+                <div><label className={labelClass}>Type of service</label><select value={form.repairServiceType} onChange={event => update({ repairServiceType: event.target.value })} className={inputClass}><option value="plumbing">Plumbing</option><option value="electrical">Electrical</option><option value="ac_repair">AC Repair</option><option value="phone_electronics">Phone &amp; Electronics</option><option value="vehicle_repair">Vehicle Repair</option><option value="furniture">Furniture Repair</option><option value="welding">Welding &amp; Fabrication</option><option value="painting">Painting &amp; Plastering</option><option value="roofing">Roofing &amp; Waterproofing</option><option value="appliance">Appliance Repair</option><option value="other">Other</option></select></div>
+                <div><label className={labelClass}>Tagline</label><input value={form.tagline} onChange={event => update({ tagline: event.target.value })} className={inputClass} placeholder="e.g., Fast, certified & same-day service" /></div>
+                <div><label className={labelClass}>Contact email</label><input type="email" value={form.contactEmail} onChange={event => update({ contactEmail: event.target.value })} className={inputClass} placeholder="repair@example.com" /></div>
               </>
             )}
 

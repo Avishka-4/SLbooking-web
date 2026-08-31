@@ -7,19 +7,19 @@ import { Footer } from '../components/Footer';
 import {
   Search, MapPin, Briefcase,
   Building2, TreePine, Upload, Star, Shield,
-  CheckCircle, Sparkles, Home as HomeIcon, ArrowRight, MessageCircle,
+  CheckCircle, Sparkles, Wrench, ArrowRight, MessageCircle,
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
 
 const CATEGORIES = [
   {
-    href: '/services/rentals',
-    image: 'https://images.unsplash.com/photo-1566073771259-6a8506099945?w=700&h=500&fit=crop&q=80',
-    icon: HomeIcon,
-    label: 'Rentals',
-    desc: 'Beach villas, cottages & apartments',
-    color: '#0ea5e9',
-    badge: 'Most Popular',
+    href: '/services/repair',
+    image: 'https://images.unsplash.com/photo-1581092921461-7031e3e24e29?w=700&h=500&fit=crop&q=80',
+    icon: Wrench,
+    label: 'Repair Services',
+    desc: 'Plumbing, electrical, AC & more',
+    color: '#f59e0b',
+    badge: 'New',
   },
   {
     href: '/services/lifestyle',
@@ -96,7 +96,7 @@ export default function Home() {
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
-    if (search.trim()) router.push(`/services/rentals?q=${encodeURIComponent(search.trim())}`);
+    if (search.trim()) router.push(`/services/repair?q=${encodeURIComponent(search.trim())}`);
   };
 
   return (
@@ -136,7 +136,7 @@ export default function Home() {
             className="text-white/70 text-lg mb-10 max-w-xl mx-auto"
             style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(20px)', transition: 'all 0.65s cubic-bezier(0.22,1,0.36,1) 0.2s' }}
           >
-            Rentals, lifestyle services, lands &amp; businesses all across Sri Lanka.
+            Repair services, lifestyle, lands &amp; businesses all across Sri Lanka.
           </p>
 
           <form
@@ -151,7 +151,7 @@ export default function Home() {
                   type="text"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search rentals, lifestyle, businesses..."
+                  placeholder="Search repair services, lifestyle, businesses..."
                   className="w-full py-3 bg-transparent focus:outline-none text-gray-800 text-base placeholder:text-gray-400"
                 />
               </div>
