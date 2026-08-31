@@ -14,7 +14,7 @@ import { useState, useEffect, useRef } from 'react';
 const CATEGORIES = [
   {
     href: '/services/repair',
-    image: 'https://images.unsplash.com/photo-1581092921461-7031e3e24e29?w=700&h=500&fit=crop&q=80',
+    image: '/repair-service-hero.jpg',
     icon: Wrench,
     label: 'Repair Services',
     desc: 'Plumbing, electrical, AC & more',

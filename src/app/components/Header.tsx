@@ -62,9 +62,9 @@ export function Header() {
                   <div className="px-3 py-2 mb-1">
                     <p className="text-xs text-emerald-600 uppercase tracking-wide" style={{ fontWeight: 600 }}>Explore local · Enjoy deals</p>
                   </div>
-                  <Link href="/services/rentals" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
-                    <div className="text-gray-900" style={{ fontWeight: 600 }}>Rentals</div>
-                    <div className="text-sm text-gray-500">Holiday stays & properties</div>
+                  <Link href="/services/repair" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
+                    <div className="text-gray-900" style={{ fontWeight: 600 }}>Repair Services</div>
+                    <div className="text-sm text-gray-500">Plumbing, electrical, AC &amp; more</div>
                   </Link>
                   <Link href="/services/lifestyle" className="block px-4 py-3 hover:bg-emerald-50 transition-colors rounded-xl mx-1" onClick={() => setServicesOpen(false)}>
                     <div className="text-gray-900" style={{ fontWeight: 600 }}>Lifestyle Services</div>
@@ -138,7 +138,7 @@ export function Header() {
                 <div className="mb-1 text-emerald-300 px-3 text-xs uppercase tracking-widest" style={{ fontWeight: 600 }}>Services</div>
                 <div className="space-y-1">
                   {[
-                    { href: '/services/rentals',   label: 'Rentals' },
+                    { href: '/services/repair',     label: 'Repair Services' },
                     { href: '/services/lifestyle',  label: 'Lifestyle Services' },
                   ].map((l) => (
                     <Link

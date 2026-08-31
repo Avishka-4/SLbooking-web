@@ -12,7 +12,7 @@ const serviceCategories = [
     title: 'Repair Services',
     description: 'Plumbing, electrical, AC, phone & more',
     icon: <Wrench className="h-8 w-8" />,
-    image: 'https://images.unsplash.com/photo-1581092921461-7031e3e24e29?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxyZXBhaXIlMjBzZXJ2aWNlJTIwdGVjaG5pY2lhbnxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
+    image: '/repair-service-hero.jpg',
     link: '/services/repair',
   },
   {
