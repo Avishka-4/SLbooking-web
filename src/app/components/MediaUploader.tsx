@@ -1,5 +1,6 @@
 import { X, Upload, Image as ImageIcon, Video, AlertCircle, CheckCircle, Loader2, FileVideo } from 'lucide-react';
 import { useState, useRef } from 'react';
+import { getListingMediaKind } from '../lib/listingMedia';
 
 interface MediaFile {
   id: string;
@@ -34,8 +35,9 @@ export function MediaUploader({
   const VIDEO_MAX_SIZE = 15 * 1024 * 1024; // 15MB
 
   const validateFile = (file: File): { isValid: boolean; error?: string } => {
-    const isImage = file.type.startsWith('image/');
-    const isVideo = file.type.startsWith('video/');
+    const mediaKind = getListingMediaKind(file);
+    const isImage = mediaKind === 'image';
+    const isVideo = mediaKind === 'video';
 
     if (!isImage && !isVideo) {
       return { isValid: false, error: 'Invalid file type. Only images and videos allowed.' };
@@ -48,9 +50,6 @@ export function MediaUploader({
     }
 
     if (isVideo) {
-      if (!file.type.includes('mp4') && !file.type.includes('quicktime') && !file.type.includes('webm')) {
-        return { isValid: false, error: 'Video must be .mp4, .mov, or .webm format' };
-      }
       if (file.size > VIDEO_MAX_SIZE) {
         return { isValid: false, error: `Video too large. Max size: 15MB (${(file.size / 1024 / 1024).toFixed(2)}MB)` };
       }
@@ -71,8 +70,9 @@ export function MediaUploader({
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
-      const isImage = file.type.startsWith('image/');
-      const isVideo = file.type.startsWith('video/');
+      const mediaKind = getListingMediaKind(file);
+      const isImage = mediaKind === 'image';
+      const isVideo = mediaKind === 'video';
       
       let validation = validateFile(file);
       if (validation.isValid && isImage) {
@@ -94,7 +94,7 @@ export function MediaUploader({
         id: `${Date.now()}-${i}`,
         file,
         url: URL.createObjectURL(file),
-        type: isImage ? 'image' : 'video',
+        type: isVideo ? 'video' : 'image',
         size: file.size,
         isValid: validation.isValid,
         error: validation.error,

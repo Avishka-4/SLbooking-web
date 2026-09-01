@@ -270,8 +270,9 @@ Get a pre-signed S3 URL for direct client upload.
 ```json
 {
   "filename": "photo.jpg",
-  "content_type": "image/jpeg",
-  "context": "listing"
+  "contentType": "image/jpeg",
+  "context": "listing",
+  "size": 245760
 }
 ```
 

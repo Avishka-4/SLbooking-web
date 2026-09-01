@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../lib/apiClient';
-import { isListingVideo } from '../lib/listingMedia';
+import { getListingMediaKind, isListingVideo, uploadListingMedia } from '../lib/listingMedia';
 
 /* ─── Constants ──────────────────────────────────────────────────────────── */
 const DISTRICTS = [
@@ -141,10 +141,9 @@ export default function EditListing() {
 
   /* ── Image upload ── */
   const uploadImage = useCallback(async (file: File) => {
-    const mime = file.type.toLowerCase();
-    const isImage = ['image/jpeg','image/jpg','image/png','image/webp'].includes(mime);
-    const isVideo = ['video/mp4','video/quicktime','video/webm'].includes(mime);
-    if (!isImage && !isVideo) {
+    const mediaKind = getListingMediaKind(file);
+    const isVideo = mediaKind === 'video';
+    if (!mediaKind) {
       toast.error('Only JPG, PNG, WebP, MP4, MOV and WebM files are allowed.'); return;
     }
     const maxBytes = isVideo ? 15 * 1024 * 1024 : 8 * 1024 * 1024;
@@ -156,12 +155,9 @@ export default function EditListing() {
 
     setUploadingImg(true);
     try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const res  = await fetch('/api/upload/listing-image', { method: 'POST', body: fd, credentials: 'include' });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error((json as any)?.error?.message ?? 'Upload failed');
-      setForm(previous => ({ ...previous, images: [...previous.images, (json as any).public_url] }));
+      const [publicUrl] = await uploadListingMedia([file]);
+      if (!publicUrl) throw new Error('Upload did not return a media URL.');
+      setForm(previous => ({ ...previous, images: [...previous.images, publicUrl] }));
       toast.success(`${isVideo ? 'Video' : 'Image'} uploaded.`);
     } catch (err: any) {
       toast.error(err?.message ?? 'Media upload failed.');
