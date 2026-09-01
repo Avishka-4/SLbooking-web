@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 
 import React from 'react';
 import Image from 'next/image';
@@ -19,6 +19,7 @@ import {
   ExternalLink,
   Eye,
   FileText,
+  Film,
   GraduationCap,
   Home,
   ImagePlus,
@@ -40,6 +41,7 @@ import {
   Trash2,
   User,
   Users,
+  Wrench,
   X,
   XCircle,
   ZoomIn,
@@ -60,17 +62,23 @@ import {
 } from 'recharts';
 import { useAdmin } from '@/app/contexts/AdminContext';
 import { api } from '@/app/lib/apiClient';
+import { isListingVideo } from '@/app/lib/listingMedia';
 import { toast } from 'sonner';
 import logoImage from '@/imports/Green_and_White_Circle_Modern_Organic_Shop_Logo_(1).svg';
 import AdminCreateListingModal from './AdminCreateListingModal';
+import UsersSection from './UsersSection';
 
 const CATEGORY_COLORS: Record<string, string> = {
+  rental: '#34d399',
   rentals: '#34d399',
+  vehicle: '#10b981',
   vehicles: '#10b981',
   tutoring: '#6ee7b7',
   lifestyle: '#a7f3d0',
   business: '#059669',
+  land: '#22c55e',
   lands: '#22c55e',
+  repair: '#f59e0b',
   other: '#9ca3af',
 };
 
@@ -1239,7 +1247,7 @@ function MonitoringSection() {
 function CatIcon({ cat, cls }: { cat: string; cls?: string }) {
   const map: Record<string, React.ComponentType<{ className?: string }>> = {
     rental: Home, vehicle: Car, tutoring: GraduationCap,
-    lifestyle: Star, business: Briefcase, land: MapPin,
+    repair: Wrench, lifestyle: Star, business: Briefcase, land: MapPin,
   };
   const Icon = map[cat] ?? Home;
   return <Icon className={cls} />;
@@ -1264,8 +1272,9 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   };
   type DisplayStatus = 'pending' | 'success' | 'failure' | 'active' | 'draft' | 'suspended' | 'expired';
   type CombinedRow = ListingRow & { payment: PaymentRow | null; displayStatus: DisplayStatus };
+  type OwnerResult = { id: string; name: string; email: string; role?: 'user' | 'admin'; avatar_url?: string | null };
 
-  const CATEGORIES = ['all', 'rental', 'lifestyle', 'business', 'land'] as const;
+  const CATEGORIES = ['all', 'rental', 'repair', 'lifestyle', 'business', 'land'] as const;
   type CategoryFilter = typeof CATEGORIES[number];
   const STATUSES = ['all', 'pending', 'success', 'failure', 'active', 'draft', 'suspended', 'expired'] as const;
   type StatusFilter = typeof STATUSES[number];
@@ -1291,6 +1300,10 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   const [selectedRow, setSelectedRow]     = useState<CombinedRow | null>(null);
   const [imgIndex, setImgIndex]           = useState(0);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [ownerSearch, setOwnerSearch]     = useState('');
+  const [ownerResults, setOwnerResults]   = useState<OwnerResult[]>([]);
+  const [ownerSearching, setOwnerSearching] = useState(false);
+  const [ownerSearchRan, setOwnerSearchRan] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -1373,14 +1386,20 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
   useEffect(() => {
     if (filtered.length > 0) {
       setSelectedRow(prev => {
-        if (prev && filtered.find(r => r.id === prev.id)) return prev;
-        return filtered[0];
+        const refreshed = prev ? filtered.find(r => r.id === prev.id) : undefined;
+        return refreshed ?? filtered[0];
       });
       setImgIndex(0);
     } else {
       setSelectedRow(null);
     }
   }, [filtered]);
+
+  useEffect(() => {
+    setOwnerSearch('');
+    setOwnerResults([]);
+    setOwnerSearchRan(false);
+  }, [selectedRow?.id]);
 
   const handlePaymentAction = async (paymentId: string, action: 'verify' | 'reject') => {
     setActionLoading(paymentId);
@@ -1414,9 +1433,48 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
     finally { setActionLoading(null); }
   };
 
+  const handleOwnerSearch = async () => {
+    const q = ownerSearch.trim();
+    if (q.length < 2) {
+      toast.error('Enter at least 2 characters of the host name or email.');
+      return;
+    }
+
+    setOwnerSearching(true);
+    setOwnerSearchRan(false);
+    try {
+      const result = await api.get<{ data: OwnerResult[] }>(`/api/admin/users?q=${encodeURIComponent(q)}&limit=8`);
+      setOwnerResults((result.data ?? []).filter(owner => owner.role !== 'admin'));
+      setOwnerSearchRan(true);
+    } catch {
+      setOwnerResults([]);
+      toast.error('Could not search user accounts.');
+    } finally {
+      setOwnerSearching(false);
+    }
+  };
+
+  const handleOwnershipTransfer = async (row: CombinedRow, owner: OwnerResult) => {
+    if (!window.confirm(`Transfer “${row.title}” to ${owner.name} (${owner.email})? It will appear in their Hosted by Me section and they will be able to edit or delete it.`)) return;
+
+    setActionLoading(row.id);
+    try {
+      await api.patch('/api/admin/listings', { ids: [row.id], owner_user_id: owner.id });
+      toast.success(`Ownership transferred to ${owner.name}.`);
+      setOwnerSearch('');
+      setOwnerResults([]);
+      setOwnerSearchRan(false);
+      await load();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to transfer listing ownership.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const getPublicUrl = (cat: string) => {
     const map: Record<string, string> = {
-      rental: '/services/rentals', lifestyle: '/services/lifestyle',
+      rental: '/services/rentals', repair: '/services/repair', lifestyle: '/services/lifestyle',
       business: '/market/businesses', land: '/market/lands',
     };
     return map[cat] ?? '/market';
@@ -1445,7 +1503,11 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
           <button onClick={() => setLightbox(null)} style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(255,255,255,0.15)', border: 'none', borderRadius: '50%', width: 40, height: 40, cursor: 'pointer', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
             <X style={{ width: 18, height: 18 }} />
           </button>
-          <img src={lightbox} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }} />
+          {isListingVideo(lightbox) ? (
+            <video src={lightbox} controls autoPlay onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', borderRadius: 12 }} />
+          ) : (
+            <img src={lightbox} alt="" onClick={e => e.stopPropagation()} style={{ maxWidth: '90vw', maxHeight: '90vh', objectFit: 'contain', borderRadius: 12 }} />
+          )}
         </div>
       )}
 
@@ -1521,7 +1583,9 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
             <div style={{ flex: 1, overflowY: 'auto' }}>
               {filtered.map((row, idx) => {
                 const st = SS[row.displayStatus] ?? SS.draft;
-                const thumb = Array.isArray(row.images) && row.images.length > 0 ? row.images[0] : null;
+                const media = Array.isArray(row.images) ? row.images.filter(Boolean) : [];
+                const thumb = media.find(url => !isListingVideo(url)) ?? null;
+                const hasVideoOnly = !thumb && media.some(isListingVideo);
                 const isSelected = selectedRow?.id === row.id;
                 const isSuspended = row.displayStatus === 'suspended';
                 return (
@@ -1537,7 +1601,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                         <img src={thumb} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover', border: isSuspended ? '2px solid #fca5a5' : '1px solid #e5e7eb', filter: isSuspended ? 'grayscale(0.5)' : 'none', opacity: isSuspended ? 0.8 : 1 }} />
                       ) : (
                         <div style={{ width: 44, height: 44, borderRadius: 10, background: isSuspended ? 'linear-gradient(135deg,#fee2e2,#fecaca)' : 'linear-gradient(135deg,#ecfdf5,#d1fae5)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: isSuspended ? '#dc2626' : '#059669' }}>
-                          <CatIcon cat={row.category} cls="h-4 w-4" />
+                          {hasVideoOnly ? <Film className="h-4 w-4" /> : <CatIcon cat={row.category} cls="h-4 w-4" />}
                         </div>
                       )}
                     </div>
@@ -1562,7 +1626,10 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
             const st = SS[row.displayStatus] ?? SS.draft;
             const acting = actionLoading === row.id || actionLoading === (row.payment?.id ?? '__');
             const images = Array.isArray(row.images) ? row.images.filter(Boolean) : [];
+            const currentMedia = images[imgIndex] ?? images[0];
+            const currentMediaIsVideo = !!currentMedia && isListingVideo(currentMedia);
             const isSuspended = row.displayStatus === 'suspended';
+            const isUnassignedAdminListing = row.created_by_admin && !row.user_id;
             const categoryDetails = Object.entries(row.category_data ?? {})
               .filter(([key, value]) => key !== 'listing_id' && value !== null && value !== undefined && value !== '');
             return (
@@ -1577,7 +1644,11 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                   {/* Image gallery */}
                   {images.length > 0 ? (
                     <div style={{ position: 'relative', background: '#0f172a', height: 220, flexShrink: 0, overflow: 'hidden' }}>
-                      <img src={images[imgIndex]} alt="" onClick={() => setLightbox(images[imgIndex])} style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in', opacity: isSuspended ? 0.65 : 1 }} />
+                      {currentMediaIsVideo ? (
+                        <video src={currentMedia} controls playsInline style={{ width: '100%', height: '100%', objectFit: 'contain', opacity: isSuspended ? 0.65 : 1 }} />
+                      ) : (
+                        <img src={currentMedia} alt="" onClick={() => setLightbox(currentMedia)} style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'zoom-in', opacity: isSuspended ? 0.65 : 1 }} />
+                      )}
                       {images.length > 1 && (
                         <>
                           <button onClick={() => setImgIndex(i => (i - 1 + images.length) % images.length)} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', background: 'rgba(0,0,0,0.55)', border: 'none', borderRadius: '50%', width: 30, height: 30, color: '#fff', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18, lineHeight: 1 }}>‹</button>
@@ -1588,8 +1659,8 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                           <span style={{ position: 'absolute', top: 10, right: 10, background: 'rgba(0,0,0,0.5)', color: '#fff', fontSize: 10, padding: '3px 8px', borderRadius: 20, fontWeight: 600 }}>{imgIndex + 1}/{images.length}</span>
                         </>
                       )}
-                      <button onClick={() => setLightbox(images[imgIndex])} style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: 8, padding: '4px 10px', color: '#fff', fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <Eye style={{ width: 12, height: 12 }} /> Zoom
+                      <button onClick={() => setLightbox(currentMedia)} style={{ position: 'absolute', top: 10, left: 10, background: 'rgba(0,0,0,0.4)', border: 'none', borderRadius: 8, padding: '4px 10px', color: '#fff', fontSize: 11, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 4 }}>
+                        <Eye style={{ width: 12, height: 12 }} /> {currentMediaIsVideo ? 'Open video' : 'Zoom'}
                       </button>
                     </div>
                   ) : (
@@ -1605,7 +1676,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 5, flexWrap: 'wrap' }}>
                           {row.is_featured && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#fef3c7', color: '#b45309', border: '1px solid #fde68a' }}>★ Featured</span>}
-                          {row.created_by_admin && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>Admin managed</span>}
+                          {row.created_by_admin && <span style={{ fontSize: 10, fontWeight: 700, padding: '2px 8px', borderRadius: 20, background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe' }}>{isUnassignedAdminListing ? 'Admin managed' : 'Admin-created · assigned'}</span>}
                           <span style={{ fontSize: 10, fontWeight: 600, padding: '2px 8px', borderRadius: 20, background: '#f0fdf4', color: '#059669', textTransform: 'capitalize' }}>{row.category}</span>
                         </div>
                         <h3 style={{ fontSize: 17, fontWeight: 700, color: isSuspended ? '#7f1d1d' : '#0f172a', margin: 0, lineHeight: 1.3 }}>{row.title}</h3>
@@ -1637,13 +1708,13 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
 
                     {/* Host info */}
                     <div style={{ background: 'linear-gradient(135deg,#f0fdf4,#dcfce7)', borderRadius: 14, padding: '14px 16px' }}>
-                      <p style={{ fontSize: 10, fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>{row.created_by_admin ? 'Phone Contact (Admin Managed)' : 'Host Information'}</p>
+                      <p style={{ fontSize: 10, fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 10px' }}>{isUnassignedAdminListing ? 'Phone Contact (No Account Assigned)' : 'Host Information'}</p>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                         <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#10b981', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#fff', fontWeight: 700, fontSize: 16, flexShrink: 0 }}>
-                          {(row.host_name ?? (row.created_by_admin ? 'P' : '?'))[0].toUpperCase()}
+                          {(row.host_name ?? (isUnassignedAdminListing ? 'P' : '?'))[0].toUpperCase()}
                         </div>
                         <div style={{ flex: 1, minWidth: 0 }}>
-                          <p style={{ fontWeight: 600, color: '#111827', margin: 0 }}>{row.host_name ?? (row.created_by_admin ? 'Customer without an account' : '—')}</p>
+                          <p style={{ fontWeight: 600, color: '#111827', margin: 0 }}>{row.host_name ?? (isUnassignedAdminListing ? 'Customer without an account' : '—')}</p>
                           {row.host_email && <p style={{ fontSize: 12, color: '#10b981', margin: '2px 0 0' }}>{row.host_email}</p>}
                           {row.host_phone && <a href={`tel:${row.host_phone}`} style={{ fontSize: 12, color: '#6b7280', display: 'flex', alignItems: 'center', gap: 3, marginTop: 2, textDecoration: 'none' }}><Phone style={{ width: 10, height: 10 }} /> {row.host_phone}</a>}
                         </div>
@@ -1654,6 +1725,58 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                         )}
                       </div>
                     </div>
+
+                    {/* Assign an account after an admin-created listing's host registers */}
+                    {isUnassignedAdminListing && (
+                      <div style={{ border: '1px solid #bfdbfe', background: '#eff6ff', borderRadius: 14, padding: '14px 16px' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                          <User style={{ width: 15, height: 15, color: '#2563eb' }} />
+                          <p style={{ fontSize: 11, fontWeight: 800, color: '#1d4ed8', textTransform: 'uppercase', letterSpacing: '0.06em', margin: 0 }}>Transfer to registered host</p>
+                        </div>
+                        <p style={{ fontSize: 12, color: '#475569', lineHeight: 1.5, margin: '0 0 10px' }}>Once this customer has an account, find it by name or email. The listing will then appear under their Hosted by Me section.</p>
+                        <div style={{ display: 'flex', gap: 8 }}>
+                          <input
+                            type="text"
+                            value={ownerSearch}
+                            onChange={event => { setOwnerSearch(event.target.value); setOwnerSearchRan(false); }}
+                            onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void handleOwnerSearch(); } }}
+                            placeholder="Host name or email"
+                            disabled={acting}
+                            style={{ flex: 1, minWidth: 0, padding: '8px 10px', border: '1px solid #bfdbfe', borderRadius: 10, background: '#fff', color: '#0f172a', fontSize: 12, outline: 'none' }}
+                          />
+                          <button
+                            type="button"
+                            onClick={() => void handleOwnerSearch()}
+                            disabled={ownerSearching || acting}
+                            style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '8px 13px', border: 'none', borderRadius: 10, background: '#2563eb', color: '#fff', fontSize: 12, fontWeight: 700, cursor: ownerSearching || acting ? 'not-allowed' : 'pointer', opacity: ownerSearching || acting ? 0.6 : 1 }}
+                          >
+                            {ownerSearching ? <Loader2 className="animate-spin" style={{ width: 12, height: 12 }} /> : <Search style={{ width: 12, height: 12 }} />}
+                            Find
+                          </button>
+                        </div>
+                        {ownerResults.length > 0 && (
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                            {ownerResults.map(owner => (
+                              <button
+                                key={owner.id}
+                                type="button"
+                                onClick={() => void handleOwnershipTransfer(row, owner)}
+                                disabled={acting}
+                                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '9px 10px', border: '1px solid #dbeafe', borderRadius: 10, background: '#fff', textAlign: 'left', cursor: acting ? 'not-allowed' : 'pointer', opacity: acting ? 0.6 : 1 }}
+                              >
+                                <div style={{ width: 30, height: 30, borderRadius: '50%', background: '#dbeafe', color: '#1d4ed8', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 800, flexShrink: 0 }}>{(owner.name || owner.email)[0]?.toUpperCase()}</div>
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <p style={{ fontSize: 12, fontWeight: 700, color: '#0f172a', margin: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{owner.name}</p>
+                                  <p style={{ fontSize: 11, color: '#64748b', margin: '1px 0 0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{owner.email}</p>
+                                </div>
+                                <span style={{ fontSize: 11, fontWeight: 700, color: '#2563eb', flexShrink: 0 }}>{acting ? 'Transferring…' : 'Transfer'}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        {ownerSearchRan && ownerResults.length === 0 && <p style={{ fontSize: 11, color: '#64748b', margin: '9px 0 0' }}>No matching registered account was found.</p>}
+                      </div>
+                    )}
 
                     {/* Payment receipt */}
                     <div>
@@ -1789,6 +1912,7 @@ function PaymentApprovalsSection() {
 
   const CATEGORY_META: Record<string, { label: string; color: string; bg: string; border: string }> = {
     rental:    { label: 'Rental',          color: '#1d4ed8', bg: '#eff6ff', border: '#bfdbfe' },
+    repair:    { label: 'Repair',          color: '#b45309', bg: '#fffbeb', border: '#fde68a' },
     business:  { label: 'Business',        color: '#c2410c', bg: '#fff7ed', border: '#fed7aa' },
     land:      { label: 'Land',            color: '#0f766e', bg: '#f0fdfa', border: '#99f6e4' },
     vehicle:   { label: 'Vehicle',         color: '#b91c1c', bg: '#fef2f2', border: '#fecaca' },
@@ -1798,6 +1922,7 @@ function PaymentApprovalsSection() {
 
   const CATEGORY_ICON: Record<string, React.ReactNode> = {
     rental:    <Home       className="h-4 w-4" />,
+    repair:    <Wrench     className="h-4 w-4" />,
     business:  <Briefcase  className="h-4 w-4" />,
     land:      <MapPin     className="h-4 w-4" />,
     vehicle:   <Car        className="h-4 w-4" />,
@@ -2730,11 +2855,12 @@ function AdsSection() {
   );
 }
 
-type Section = 'overview' | 'contact' | 'monitoring' | 'payments' | 'listings' | 'expiring' | 'ads';
+type Section = 'overview' | 'contact' | 'monitoring' | 'payments' | 'listings' | 'expiring' | 'ads' | 'users';
 
 const navItems = [
   { key: 'overview'   as Section, label: 'Overview',          icon: <LayoutDashboard className="h-5 w-5" /> },
   { key: 'listings'   as Section, label: 'Listings',          icon: <ListChecks className="h-5 w-5" /> },
+  { key: 'users'      as Section, label: 'Users',             icon: <Users className="h-5 w-5" /> },
   { key: 'ads'        as Section, label: 'Sponsored Ads',     icon: <Megaphone className="h-5 w-5" /> },
   { key: 'expiring'   as Section, label: 'Expiring Soon',     icon: <Clock className="h-5 w-5" /> },
   { key: 'payments'   as Section, label: 'Payment Approvals', icon: <CreditCard className="h-5 w-5" /> },
@@ -2959,6 +3085,7 @@ export default function AdminDashboard() {
 
         {/* Page Content */}
         <main className="flex-1 overflow-y-auto p-6 lg:p-8">
+          {activeSection === 'users'      && <UsersSection />}
           {activeSection === 'overview' && (
             <OverviewSection
               stats={stats}

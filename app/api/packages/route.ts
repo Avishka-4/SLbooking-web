@@ -7,7 +7,7 @@ export async function GET(_request: NextRequest) {
       .from('ad_packages')
       .select('id, name, category, duration_days, price_lkr, is_featured')
       .eq('is_active', true)
-      .in('category', ['rental', 'lifestyle', 'business', 'land', 'sponsored_image', 'sponsored_video'])
+      .in('category', ['rental', 'repair', 'lifestyle', 'business', 'land', 'sponsored_image', 'sponsored_video'])
       .order('price_lkr', { ascending: true });
     if (error) throw error;
     return NextResponse.json({ data: data ?? [] });

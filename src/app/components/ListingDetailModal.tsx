@@ -5,7 +5,7 @@ import {
   Building2, GraduationCap, Briefcase, LandPlot, Heart, Share2,
   MessageCircle, CheckCircle, Clock, Award, Phone, Mail, User,
   Navigation, ChevronLeft, ChevronRight, Play, Image as ImageIcon,
-  AlertCircle, ChevronDown, ChevronUp,
+  AlertCircle, ChevronDown, ChevronUp, Wrench,
 } from 'lucide-react';
 import { useState, useEffect } from 'react';
 import { useAuth } from '../contexts/AuthContext';
@@ -236,6 +236,7 @@ export function ListingDetailModal({
   const getCategoryIcon = () => {
     switch (listingType) {
       case 'rental':    return <Home className="h-3.5 w-3.5" />;
+      case 'repair':    return <Wrench className="h-3.5 w-3.5" />;
       case 'vehicle':   return <Car className="h-3.5 w-3.5" />;
       case 'tutoring':  return <GraduationCap className="h-3.5 w-3.5" />;
       case 'business':  return <Briefcase className="h-3.5 w-3.5" />;
@@ -247,6 +248,7 @@ export function ListingDetailModal({
   const getCategoryColor = () => {
     switch (listingType) {
       case 'rental':    return 'from-blue-500 to-cyan-500';
+      case 'repair':    return 'from-amber-500 to-orange-500';
       case 'vehicle':   return 'from-purple-500 to-pink-500';
       case 'tutoring':  return 'from-green-500 to-emerald-500';
       case 'business':  return 'from-orange-500 to-red-500';
@@ -1023,7 +1025,7 @@ export function ListingDetailModal({
                     </div>
                   </a>
                 )}
-                {!listing.created_by_admin && (
+                {(!listing.created_by_admin || !!listing.hostEmail) && (
                   <button
                     onClick={() => { onClose(); router.push('/messages'); }}
                     className="w-full flex items-center gap-3 p-3 bg-primary/5 hover:bg-primary/10 rounded-xl transition-colors group text-left"

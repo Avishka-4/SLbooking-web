@@ -16,11 +16,15 @@ import { api } from '../../lib/apiClient';
 const ITEMS_PER_PAGE = 10;
 
 function mapListing(item: any) {
+  const categoryData = item.category_data && typeof item.category_data === 'object'
+    ? item.category_data
+    : {};
   const price = item.price != null
     ? `Rs ${Number(item.price).toLocaleString()}${item.price_unit ? `/${item.price_unit}` : ''}`
     : 'Price on request';
   return {
     ...item,
+    ...categoryData,
     image: item.images?.[0] ?? '',
     location: item.address ?? item.district ?? '',
     price,

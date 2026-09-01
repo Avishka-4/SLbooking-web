@@ -1,6 +1,6 @@
 import { supabase } from '@/lib/supabase';
 
-const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
+const PUBLIC_LISTING_CATEGORIES = ['rental', 'repair', 'lifestyle', 'business', 'land'];
 
 export async function searchListings(
   q: string,

@@ -9,13 +9,29 @@ export interface AuthUser {
   role: 'user' | 'admin';
 }
 
+async function getCurrentAppUser(userId: string): Promise<AuthUser | null> {
+  if (!supabase) return null;
+  try {
+    const { data, error } = await (supabase.from('users') as any)
+      .select('role')
+      .eq('id', userId)
+      .maybeSingle();
+    if (error || !data) return null;
+    return { sub: userId, role: data.role === 'admin' ? 'admin' : 'user' };
+  } catch {
+    return null;
+  }
+}
+
 export async function getAuth(request: NextRequest): Promise<AuthUser | null> {
-  // 1. Try custom JWT (slb_access) — fast path, no DB call
+  // 1. Try the custom JWT (slb_access), then confirm its account is still active.
   const token = request.cookies.get('slb_access')?.value;
   if (token) {
     try {
       const payload = await verifyAccessToken(token);
-      return { sub: payload.sub, role: payload.role };
+      // A signed token is not enough: account deletion must revoke access
+      // immediately instead of waiting for this token to expire.
+      return await getCurrentAppUser(payload.sub);
     } catch {}
   }
 
@@ -24,19 +40,15 @@ export async function getAuth(request: NextRequest): Promise<AuthUser | null> {
   if (rawRefresh && supabase) {
     try {
       const hash = hashToken(rawRefresh);
-      const { data: rt } = await supabase
+      const { data: rtData } = await supabase
         .from('refresh_tokens')
         .select('user_id, expires_at')
         .eq('token_hash', hash)
         .maybeSingle();
+      const rt = rtData as { user_id: string; expires_at: string } | null;
 
       if (rt && new Date(rt.expires_at) > new Date()) {
-        const { data: usr } = await supabase
-          .from('users')
-          .select('role')
-          .eq('id', rt.user_id)
-          .maybeSingle();
-        return { sub: rt.user_id, role: (usr?.role as 'user' | 'admin') ?? 'user' };
+        return await getCurrentAppUser(rt.user_id);
       }
     } catch {}
   }
@@ -53,9 +65,11 @@ export async function getAuth(request: NextRequest): Promise<AuthUser | null> {
 
   try {
     const { client } = createRouteClient(request);
-    const { data: { session } } = await client.auth.getSession();
-    if (!session?.user) return null;
-    return { sub: session.user.id, role: 'user' };
+    // getUser verifies the token with Supabase Auth. getSession only decodes the
+    // cookie locally and could accept a session after its account was deleted.
+    const { data: { user }, error } = await client.auth.getUser();
+    if (error || !user) return null;
+    return await getCurrentAppUser(user.id);
   } catch {
     return null;
   }

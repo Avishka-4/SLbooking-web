@@ -1,4 +1,4 @@
-export type ListingPricingCategory = 'rental' | 'lifestyle' | 'business' | 'land';
+export type ListingPricingCategory = 'rental' | 'repair' | 'lifestyle' | 'business' | 'land';
 export type SponsoredAdType = 'image' | 'video';
 
 export interface PricingPlan {
@@ -10,6 +10,7 @@ export interface PricingPlan {
 
 export const LISTING_CATEGORY_LABELS: Record<ListingPricingCategory, string> = {
   rental: 'Rental Listing',
+  repair: 'Repair Service Listing',
   lifestyle: 'Lifestyle Service Listing',
   business: 'Business Listing',
   land: 'Land Listing',
@@ -17,6 +18,12 @@ export const LISTING_CATEGORY_LABELS: Record<ListingPricingCategory, string> = {
 
 export const LISTING_PRICING: Record<ListingPricingCategory, PricingPlan[]> = {
   rental: [
+    { durationDays: 30, durationLabel: '1 Month', priceLkr: 400 },
+    { durationDays: 60, durationLabel: '2 Months', priceLkr: 600 },
+    { durationDays: 180, durationLabel: '6 Months', priceLkr: 1000, popular: true },
+    { durationDays: 365, durationLabel: '12 Months', priceLkr: 1500 },
+  ],
+  repair: [
     { durationDays: 30, durationLabel: '1 Month', priceLkr: 400 },
     { durationDays: 60, durationLabel: '2 Months', priceLkr: 600 },
     { durationDays: 180, durationLabel: '6 Months', priceLkr: 1000, popular: true },
@@ -58,7 +65,7 @@ export const BANK_TRANSFER_DETAILS = [
 ] as const;
 
 export function isListingPricingCategory(value: string | null | undefined): value is ListingPricingCategory {
-  return value === 'rental' || value === 'lifestyle' || value === 'business' || value === 'land';
+  return value === 'rental' || value === 'repair' || value === 'lifestyle' || value === 'business' || value === 'land';
 }
 
 export function findListingPlan(

@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
 import { splitListingMedia } from '@/app/lib/listingMedia';
 
-const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as const;
+const PUBLIC_LISTING_CATEGORIES = ['rental', 'repair', 'lifestyle', 'business', 'land'] as const;
 
 export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -67,7 +67,7 @@ export async function POST(request: NextRequest) {
       property_type, bedrooms, bathrooms, area_sqft, furnished, parking,
       land_type, area_perches, road_access, deed_type,
       business_type, industry, employees, annual_revenue, established_year,
-      service_type, availability,
+      service_type, availability, tagline, contact_phone, contact_email,
     } = body as Record<string, unknown>;
 
     if (!category || !title || !district) {
@@ -78,7 +78,7 @@ export async function POST(request: NextRequest) {
     }
     if (!PUBLIC_LISTING_CATEGORIES.includes(category as any)) {
       return NextResponse.json(
-        { error: { message: 'category must be rental, lifestyle, business, or land', code: 'VALIDATION_ERROR' } },
+        { error: { message: 'category must be rental, repair, lifestyle, business, or land', code: 'VALIDATION_ERROR' } },
         { status: 400 },
       );
     }
@@ -88,7 +88,9 @@ export async function POST(request: NextRequest) {
       .insert({
         user_id: auth.sub, category, title, description: description ?? null,
         price: price ?? null, price_unit: price_unit ?? null,
-        district, province: province ?? '', address: address ?? null, status: 'active',
+        district, province: province ?? '', address: address ?? null,
+        contact_phone: contact_phone ?? null,
+        status: 'active',
       })
       .select()
       .single();
@@ -97,12 +99,13 @@ export async function POST(request: NextRequest) {
 
     const catInserts: Record<string, object> = {
       rental:    { listing_id: listing.id, property_type: property_type ?? null, bedrooms: bedrooms ?? null, bathrooms: bathrooms ?? null, area_sqft: area_sqft ?? null, furnished: furnished ?? null, parking: parking ?? null },
+      repair:    { listing_id: listing.id, service_type: service_type ?? null, tagline: tagline ?? null, contact_phone: contact_phone ?? null, contact_email: contact_email ?? null },
       land:      { listing_id: listing.id, land_type: land_type ?? null, area_perches: area_perches ?? null, road_access: road_access ?? null, deed_type: deed_type ?? null },
       business:  { listing_id: listing.id, business_type: business_type ?? null, industry: industry ?? null, employees: employees ?? null, annual_revenue: annual_revenue ?? null, established_year: established_year ?? null },
       lifestyle: { listing_id: listing.id, service_type: service_type ?? null, availability: availability ? JSON.stringify(availability) : null },
     };
     const catTable: Record<string, string> = {
-      rental: 'listing_rentals', land: 'listing_lands',
+      rental: 'listing_rentals', repair: 'listing_repairs', land: 'listing_lands',
       business: 'listing_businesses', lifestyle: 'listing_lifestyle',
     };
     if (catInserts[category as string]) {

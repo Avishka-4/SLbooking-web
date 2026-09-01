@@ -48,8 +48,8 @@ export function MediaUploader({
     }
 
     if (isVideo) {
-      if (!file.type.includes('mp4') && !file.type.includes('quicktime')) {
-        return { isValid: false, error: 'Video must be .mp4 or .mov format' };
+      if (!file.type.includes('mp4') && !file.type.includes('quicktime') && !file.type.includes('webm')) {
+        return { isValid: false, error: 'Video must be .mp4, .mov, or .webm format' };
       }
       if (file.size > VIDEO_MAX_SIZE) {
         return { isValid: false, error: `Video too large. Max size: 15MB (${(file.size / 1024 / 1024).toFixed(2)}MB)` };
@@ -64,13 +64,31 @@ export function MediaUploader({
 
     setIsProcessing(true);
     const newMediaFiles: MediaFile[] = [];
+    let nextImageCount = existingMedia.filter(media => media.type === 'image').length
+      + mediaFiles.filter(media => media.type === 'image' && media.isValid).length;
+    let nextVideoCount = existingMedia.filter(media => media.type === 'video').length
+      + mediaFiles.filter(media => media.type === 'video' && media.isValid).length;
 
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
       const isImage = file.type.startsWith('image/');
       const isVideo = file.type.startsWith('video/');
       
-      const validation = validateFile(file);
+      let validation = validateFile(file);
+      if (validation.isValid && isImage) {
+        if (nextImageCount >= maxImages) {
+          validation = { isValid: false, error: `Maximum ${maxImages} photos allowed` };
+        } else {
+          nextImageCount += 1;
+        }
+      }
+      if (validation.isValid && isVideo) {
+        if (nextVideoCount >= maxVideos) {
+          validation = { isValid: false, error: `Maximum ${maxVideos} videos allowed` };
+        } else {
+          nextVideoCount += 1;
+        }
+      }
       
       const mediaFile: MediaFile = {
         id: `${Date.now()}-${i}`,
@@ -121,8 +139,10 @@ export function MediaUploader({
     handleFiles(e.dataTransfer.files);
   };
 
-  const imageCount = mediaFiles.filter(f => f.type === 'image' && f.isValid).length;
-  const videoCount = mediaFiles.filter(f => f.type === 'video' && f.isValid).length;
+  const imageCount = existingMedia.filter(media => media.type === 'image').length
+    + mediaFiles.filter(f => f.type === 'image' && f.isValid).length;
+  const videoCount = existingMedia.filter(media => media.type === 'video').length
+    + mediaFiles.filter(f => f.type === 'video' && f.isValid).length;
 
   return (
     <div className="space-y-4">
@@ -149,6 +169,7 @@ export function MediaUploader({
           {/* Upload Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-3 mb-4">
             <button
+              type="button"
               onClick={handleImageSelect}
               disabled={imageCount >= maxImages}
               className="px-6 py-2.5 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
@@ -157,6 +178,7 @@ export function MediaUploader({
               Add Photos ({imageCount}/{maxImages})
             </button>
             <button
+              type="button"
               onClick={handleVideoSelect}
               disabled={videoCount >= maxVideos}
               className="px-6 py-2.5 bg-purple-500 hover:bg-purple-600 text-white rounded-lg font-semibold transition-all disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
@@ -187,7 +209,7 @@ export function MediaUploader({
                 </h4>
                 <ul className="space-y-1 text-gray-600">
                   <li>• Max size: <span className="font-semibold text-purple-600">15MB</span></li>
-                  <li>• Formats: .mp4, .mov</li>
+                  <li>• Formats: .mp4, .mov, .webm</li>
                   <li>• Aspect ratio: 16:9</li>
                   <li>• Quality: 720p or 1080p</li>
                   <li>• Max videos: {maxVideos}</li>
@@ -209,7 +231,7 @@ export function MediaUploader({
         <input
           ref={videoInputRef}
           type="file"
-          accept="video/mp4,video/quicktime"
+          accept="video/mp4,video/quicktime,video/webm"
           multiple
           onChange={(e) => handleFiles(e.target.files)}
           className="hidden"
@@ -267,6 +289,7 @@ export function MediaUploader({
                   {/* Overlay with remove button */}
                   <div className="absolute inset-0 bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
                     <button
+                      type="button"
                       onClick={() => handleRemove(media.id)}
                       className="p-2 bg-red-500 hover:bg-red-600 text-white rounded-full transition-all hover:scale-110"
                     >

@@ -2,14 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAdminAuth, unauthorized } from '@/lib/auth';
 
-const ADMIN_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'] as const;
+const ADMIN_LISTING_CATEGORIES = ['rental', 'repair', 'lifestyle', 'business', 'land'] as const;
 type AdminListingCategory = (typeof ADMIN_LISTING_CATEGORIES)[number];
 const db = supabase as any;
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const schemaNotReady = () => NextResponse.json(
   {
     error: {
-      message: 'Admin listing database setup is incomplete. Apply migration 014_admin_managed_listings.sql and try again.',
+      message: 'Admin listing database setup is incomplete. Apply migrations through 017_repair_listings.sql and try again.',
       code: 'ADMIN_LISTING_SCHEMA_NOT_READY',
     },
   },
@@ -20,9 +21,11 @@ function isAdminListingSchemaMissing(error: unknown) {
   const value = error as { code?: string; message?: string } | null;
   const message = value?.message?.toLowerCase() ?? '';
   return value?.code === '42703'
+    || value?.code === '42P01'
     || value?.code === 'PGRST204'
     || message.includes('contact_phone')
-    || message.includes('created_by_admin');
+    || message.includes('created_by_admin')
+    || message.includes('listing_repairs');
 }
 
 export async function GET(request: NextRequest) {
@@ -31,10 +34,11 @@ export async function GET(request: NextRequest) {
 
   const { searchParams } = new URL(request.url);
   if (searchParams.get('check') === 'create') {
-    const { error } = await db
-      .from('listings')
-      .select('id, contact_phone, created_by_admin')
-      .limit(1);
+    const [{ error: listingError }, { error: repairError }] = await Promise.all([
+      db.from('listings').select('id, contact_phone, created_by_admin').limit(1),
+      db.from('listing_repairs').select('listing_id').limit(1),
+    ]);
+    const error = listingError ?? repairError;
     if (isAdminListingSchemaMissing(error)) return schemaNotReady();
     if (error) {
       console.error('[GET /api/admin/listings?check=create]', error);
@@ -82,10 +86,13 @@ export async function POST(request: NextRequest) {
     const district = String(body.district ?? '').trim();
     const contactPhone = String(body.contact_phone ?? '').trim();
     const durationDays = Number(body.duration_days ?? 30);
+    const ownerUserId = typeof body.user_id === 'string' && body.user_id.trim()
+      ? body.user_id.trim()
+      : null;
 
     if (!ADMIN_LISTING_CATEGORIES.includes(category)) {
       return NextResponse.json(
-        { error: { message: 'category must be rental, lifestyle, business, or land', code: 'VALIDATION_ERROR' } },
+        { error: { message: 'category must be rental, repair, lifestyle, business, or land', code: 'VALIDATION_ERROR' } },
         { status: 400 },
       );
     }
@@ -107,12 +114,38 @@ export async function POST(request: NextRequest) {
         { status: 400 },
       );
     }
+    if (ownerUserId && !UUID_PATTERN.test(ownerUserId)) {
+      return NextResponse.json(
+        { error: { message: 'user_id must be a valid user account ID', code: 'VALIDATION_ERROR' } },
+        { status: 400 },
+      );
+    }
+    if (ownerUserId) {
+      const { data: owner, error: ownerError } = await db
+        .from('users')
+        .select('id, role')
+        .eq('id', ownerUserId)
+        .maybeSingle();
+      if (ownerError) throw ownerError;
+      if (!owner) {
+        return NextResponse.json(
+          { error: { message: 'The selected user account no longer exists', code: 'USER_NOT_FOUND' } },
+          { status: 404 },
+        );
+      }
+      if (owner.role === 'admin') {
+        return NextResponse.json(
+          { error: { message: 'Listings can only be assigned to a user account', code: 'TRANSFER_NOT_ALLOWED' } },
+          { status: 409 },
+        );
+      }
+    }
 
     const expiresAt = new Date(Date.now() + durationDays * 86_400_000).toISOString();
     const { data: listing, error: listingError } = await db
       .from('listings')
       .insert({
-        user_id: null,
+        user_id: ownerUserId,
         category,
         title,
         description,
@@ -141,6 +174,13 @@ export async function POST(request: NextRequest) {
         furnished: body.furnished ?? null,
         parking: body.parking ?? null,
       },
+      repair: {
+        listing_id: listing.id,
+        service_type: body.repair_service_type ?? body.service_type ?? null,
+        tagline: body.tagline ?? null,
+        contact_phone: body.contact_phone ?? null,
+        contact_email: body.contact_email ?? null,
+      },
       lifestyle: {
         listing_id: listing.id,
         service_type: body.service_type ?? null,
@@ -164,6 +204,7 @@ export async function POST(request: NextRequest) {
     };
     const categoryTables: Record<AdminListingCategory, string> = {
       rental: 'listing_rentals',
+      repair: 'listing_repairs',
       lifestyle: 'listing_lifestyle',
       business: 'listing_businesses',
       land: 'listing_lands',
@@ -201,8 +242,8 @@ export async function PATCH(request: NextRequest) {
   if (!auth) return unauthorized();
 
   try {
-    const { ids, status, is_featured } = await request.json() as {
-      ids?: string[]; status?: string; is_featured?: boolean;
+    const { ids, status, is_featured, owner_user_id } = await request.json() as {
+      ids?: string[]; status?: string; is_featured?: boolean; owner_user_id?: string;
     };
 
     if (!ids?.length) {
@@ -210,6 +251,97 @@ export async function PATCH(request: NextRequest) {
         { error: { message: 'ids array is required', code: 'VALIDATION_ERROR' } },
         { status: 400 },
       );
+    }
+
+    if (owner_user_id !== undefined) {
+      if (ids.length !== 1) {
+        return NextResponse.json(
+          { error: { message: 'Ownership can only be transferred for one listing at a time', code: 'VALIDATION_ERROR' } },
+          { status: 400 },
+        );
+      }
+      if (!UUID_PATTERN.test(ids[0])) {
+        return NextResponse.json(
+          { error: { message: 'Listing ID is invalid', code: 'VALIDATION_ERROR' } },
+          { status: 400 },
+        );
+      }
+      if (status !== undefined || is_featured !== undefined) {
+        return NextResponse.json(
+          { error: { message: 'Transfer ownership in a separate request', code: 'VALIDATION_ERROR' } },
+          { status: 400 },
+        );
+      }
+      if (typeof owner_user_id !== 'string') {
+        return NextResponse.json(
+          { error: { message: 'owner_user_id must be a user account ID', code: 'VALIDATION_ERROR' } },
+          { status: 400 },
+        );
+      }
+
+      const ownerUserId = owner_user_id.trim();
+      if (!UUID_PATTERN.test(ownerUserId)) {
+        return NextResponse.json(
+          { error: { message: 'owner_user_id must be a valid user account ID', code: 'VALIDATION_ERROR' } },
+          { status: 400 },
+        );
+      }
+
+      const [{ data: owner, error: ownerError }, { data: listing, error: listingError }] = await Promise.all([
+        db.from('users').select('id, role').eq('id', ownerUserId).maybeSingle(),
+        db.from('listings').select('id, user_id, created_by_admin').eq('id', ids[0]).maybeSingle(),
+      ]);
+      if (ownerError) throw ownerError;
+      if (listingError) throw listingError;
+      if (!owner) {
+        return NextResponse.json(
+          { error: { message: 'The selected user account no longer exists', code: 'USER_NOT_FOUND' } },
+          { status: 404 },
+        );
+      }
+      if (owner.role === 'admin') {
+        return NextResponse.json(
+          { error: { message: 'Listings can only be transferred to a user account', code: 'TRANSFER_NOT_ALLOWED' } },
+          { status: 409 },
+        );
+      }
+      if (!listing) {
+        return NextResponse.json(
+          { error: { message: 'Listing not found', code: 'LISTING_NOT_FOUND' } },
+          { status: 404 },
+        );
+      }
+      if (!listing.created_by_admin) {
+        return NextResponse.json(
+          { error: { message: 'Only admin-created listings can be transferred this way', code: 'TRANSFER_NOT_ALLOWED' } },
+          { status: 409 },
+        );
+      }
+      if (listing.user_id === ownerUserId) {
+        return NextResponse.json({ success: true, updated: 0, owner_user_id: ownerUserId });
+      }
+
+      let transferQuery = db
+        .from('listings')
+        .update({ user_id: ownerUserId })
+        .eq('id', ids[0])
+        .eq('created_by_admin', true);
+      transferQuery = listing.user_id === null
+        ? transferQuery.is('user_id', null)
+        : transferQuery.eq('user_id', listing.user_id);
+
+      const { data: transferred, error: transferError } = await transferQuery
+        .select('id')
+        .maybeSingle();
+      if (transferError) throw transferError;
+      if (!transferred) {
+        return NextResponse.json(
+          { error: { message: 'Listing ownership changed before the transfer completed', code: 'TRANSFER_CONFLICT' } },
+          { status: 409 },
+        );
+      }
+
+      return NextResponse.json({ success: true, updated: 1, owner_user_id: ownerUserId });
     }
 
     const update: Record<string, unknown> = {};

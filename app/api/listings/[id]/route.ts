@@ -3,7 +3,7 @@ import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized, forbidden } from '@/lib/auth';
 import { splitListingMedia } from '@/app/lib/listingMedia';
 
-const PUBLIC_LISTING_CATEGORIES = ['rental', 'lifestyle', 'business', 'land'];
+const PUBLIC_LISTING_CATEGORIES = ['rental', 'repair', 'lifestyle', 'business', 'land'];
 
 export async function GET(
   _request: NextRequest,
@@ -49,7 +49,8 @@ export async function PATCH(
       land_type, area_perches, road_access, deed_type,
       vehicle_type, make, model, year, mileage_km, fuel_type, transmission, condition,
       business_type, industry, employees, annual_revenue, established_year,
-      service_type, availability, subject, level, mode, languages,
+      service_type, availability, tagline, contact_phone, contact_email,
+      subject, level, mode, languages,
     } = body as Record<string, unknown>;
 
     const listingUpdate: Record<string, unknown> = {};
@@ -70,6 +71,7 @@ export async function PATCH(
     const cat = existing.category as string;
     const catUpdates: Record<string, Record<string, unknown>> = {
       rental:    { property_type, bedrooms, bathrooms, area_sqft, furnished, parking },
+      repair:    { service_type, tagline, contact_phone, contact_email },
       land:      { land_type, area_perches, road_access, deed_type },
       vehicle:   { vehicle_type, make, model, year, mileage_km, fuel_type, transmission, condition },
       business:  { business_type, industry, employees, annual_revenue, established_year },
@@ -77,7 +79,7 @@ export async function PATCH(
       tutoring:  { subject, level, mode, languages },
     };
     const catTable: Record<string, string> = {
-      rental: 'listing_rentals', land: 'listing_lands', vehicle: 'listing_vehicles',
+      rental: 'listing_rentals', repair: 'listing_repairs', land: 'listing_lands', vehicle: 'listing_vehicles',
       business: 'listing_businesses', lifestyle: 'listing_lifestyle', tutoring: 'listing_tutoring',
     };
     if (catUpdates[cat]) {

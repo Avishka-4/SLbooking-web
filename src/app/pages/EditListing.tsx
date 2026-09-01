@@ -147,8 +147,12 @@ export default function EditListing() {
     if (!isImage && !isVideo) {
       toast.error('Only JPG, PNG, WebP, MP4, MOV and WebM files are allowed.'); return;
     }
-    if (file.size > 8 * 1024 * 1024) { toast.error('Image too large — max 8 MB.'); return; }
-    if (form.images.length >= 8) { toast.error('Maximum 8 images allowed.'); return; }
+    const maxBytes = isVideo ? 15 * 1024 * 1024 : 8 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast.error(`${isVideo ? 'Video' : 'Image'} too large — max ${isVideo ? '15' : '8'} MB.`);
+      return;
+    }
+    if (form.images.length >= 8) { toast.error('Maximum 8 media files allowed.'); return; }
 
     setUploadingImg(true);
     try {
@@ -157,10 +161,10 @@ export default function EditListing() {
       const res  = await fetch('/api/upload/listing-image', { method: 'POST', body: fd, credentials: 'include' });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error((json as any)?.error?.message ?? 'Upload failed');
-      set('images', [...form.images, (json as any).public_url]);
-      toast.success('Image uploaded.');
+      setForm(previous => ({ ...previous, images: [...previous.images, (json as any).public_url] }));
+      toast.success(`${isVideo ? 'Video' : 'Image'} uploaded.`);
     } catch (err: any) {
-      toast.error(err?.message ?? 'Image upload failed.');
+      toast.error(err?.message ?? 'Media upload failed.');
     } finally {
       setUploadingImg(false);
     }
@@ -172,7 +176,7 @@ export default function EditListing() {
 
   const handleFiles = useCallback((files: FileList | File[]) => {
     const slots = 8 - form.images.length;
-    if (slots <= 0) { toast.error('Maximum 8 images reached.'); return; }
+    if (slots <= 0) { toast.error('Maximum 8 media files reached.'); return; }
     Array.from(files).slice(0, slots).forEach(f => uploadImage(f));
   }, [form.images.length, uploadImage]);
 
@@ -201,6 +205,7 @@ export default function EditListing() {
       if (type === 'tutoring')  { patch.subject  = form.subjects; patch.level = form.gradeLevel; }
       if (type === 'vehicle')   { patch.vehicle_type = form.vehicleType; patch.year = form.year; patch.mileage_km = form.mileage; }
       if (type === 'land')      { patch.area_perches = form.size; patch.land_type = form.landType; }
+      if (type === 'repair')    { patch.service_type = form.serviceType; }
       if (type === 'lifestyle') { patch.service_type = form.serviceType; }
       if (type === 'business')  { patch.business_type = form.businessType; patch.annual_revenue = form.revenue; }
 
@@ -208,7 +213,7 @@ export default function EditListing() {
       toast.success('Listing saved!');
 
       if (toPayment) {
-        const hasCategoryPricing = ['rental', 'lifestyle', 'business', 'land'].includes(type);
+        const hasCategoryPricing = ['rental', 'repair', 'lifestyle', 'business', 'land'].includes(type);
         sessionStorage.setItem('pricingPurpose', hasCategoryPricing ? 'listing' : 'sponsored_ad');
         if (hasCategoryPricing) sessionStorage.setItem('listingCategory', type);
         else sessionStorage.removeItem('listingCategory');
@@ -335,7 +340,7 @@ export default function EditListing() {
                 </div>
                 <p className="text-xs text-muted-foreground mt-1.5">
                   {type === 'rental' && 'Per night'} {type === 'vehicle' && 'Per day'}
-                  {type === 'tutoring' && 'Per month'} {type === 'lifestyle' && 'Per session'}
+                  {type === 'tutoring' && 'Per month'} {type === 'repair' && 'Per job'} {type === 'lifestyle' && 'Per session'}
                   {(type === 'business' || type === 'land') && 'Total price'}
                 </p>
               </div>
@@ -420,10 +425,12 @@ export default function EditListing() {
                 </div>
               )}
 
-              {type === 'lifestyle' && (
+              {(type === 'repair' || type === 'lifestyle') && (
                 <div>
-                  <label className="block text-sm font-semibold text-foreground mb-2">Service Type</label>
-                  <input name="serviceType" value={form.serviceType} onChange={handle} placeholder="e.g. Spa, Salon, Gym"
+                  <label className="block text-sm font-semibold text-foreground mb-2">
+                    {type === 'repair' ? 'Type of Service' : 'Service Type'}
+                  </label>
+                  <input name="serviceType" value={form.serviceType} onChange={handle} placeholder={type === 'repair' ? 'e.g. Plumbing, Electrical, AC Repair' : 'e.g. Spa, Salon, Gym'}
                     className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all" />
                 </div>
               )}
@@ -451,7 +458,7 @@ export default function EditListing() {
                   onClick={() => setStep(2)}
                   className="flex items-center gap-2 px-7 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-bold hover:shadow-lg hover:scale-105 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
-                  Next: Photos <ArrowRight className="h-4 w-4" />
+                  Next: Media <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
             </div>
@@ -461,7 +468,7 @@ export default function EditListing() {
           {step === 2 && (
             <div className="bg-white rounded-2xl border border-border shadow-sm p-8 space-y-6">
               <h2 className="text-lg font-bold text-foreground flex items-center gap-2">
-                <ImageIcon className="h-5 w-5 text-primary" /> Photos
+                <ImageIcon className="h-5 w-5 text-primary" /> Photos &amp; Videos
                 <span className="text-sm font-normal text-muted-foreground ml-1">({form.images.length}/8)</span>
               </h2>
 
@@ -486,7 +493,7 @@ export default function EditListing() {
                           <Trash2 className="h-4 w-4 text-white" />
                         </button>
                       </div>
-                      {i === 0 && (
+                      {i === 0 && !isListingVideo(url) && (
                         <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 py-1.5 text-white text-xs font-semibold text-center">
                           Cover photo
                         </div>
@@ -502,7 +509,7 @@ export default function EditListing() {
                       className="aspect-square rounded-xl border-2 border-dashed border-gray-200 hover:border-primary flex flex-col items-center justify-center gap-2 text-gray-400 hover:text-primary transition-all disabled:opacity-50"
                     >
                       {uploadingImg ? <Loader2 className="h-6 w-6 animate-spin" /> : <span className="text-2xl leading-none">+</span>}
-                      <span className="text-xs">{uploadingImg ? 'Uploading…' : 'Add photo'}</span>
+                      <span className="text-xs">{uploadingImg ? 'Uploading…' : 'Add media'}</span>
                     </button>
                   )}
                 </div>
@@ -525,9 +532,9 @@ export default function EditListing() {
                     </div>
                   )}
                   <p className="font-semibold text-gray-700 mb-1">
-                    {uploadingImg ? 'Uploading image…' : dragOver ? 'Drop to upload' : 'Drag photos here or click to browse'}
+                    {uploadingImg ? 'Uploading media…' : dragOver ? 'Drop to upload' : 'Drag photos or videos here, or click to browse'}
                   </p>
-                  <p className="text-sm text-gray-400">JPG, PNG, WebP · Max 8 MB each · Up to 8 photos</p>
+                  <p className="text-sm text-gray-400">JPG, PNG, WebP (8 MB) · MP4, MOV, WebM (15 MB) · Up to 8 files</p>
                 </div>
               )}
 
