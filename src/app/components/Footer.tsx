@@ -48,7 +48,7 @@ export function Footer() {
           <div>
             <h4 className="mb-4 text-gray-900" style={{ fontWeight: 700 }}>Categories</h4>
             <ul className="space-y-2 text-sm">
-              <li><Link href="/services/rentals" className="text-gray-700 hover:text-primary transition-colors">Rentals</Link></li>
+              <li><Link href="/services/repair" className="text-gray-700 hover:text-primary transition-colors">Repair</Link></li>
               <li><Link href="/services/lifestyle" className="text-gray-700 hover:text-primary transition-colors">Lifestyle Services</Link></li>
               <li><Link href="/market/businesses" className="text-gray-700 hover:text-primary transition-colors">Businesses</Link></li>
               <li><Link href="/market/lands" className="text-gray-700 hover:text-primary transition-colors">Lands</Link></li>
