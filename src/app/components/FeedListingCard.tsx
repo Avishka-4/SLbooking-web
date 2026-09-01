@@ -182,7 +182,7 @@ export function FeedListingCard({
           <div className={`hidden sm:block w-1 flex-shrink-0 bg-gradient-to-b ${t.accent}`} />
 
           {/* LEFT: Image */}
-          <div className="relative flex-shrink-0 w-full sm:w-52 md:w-64 lg:w-72 h-52 sm:h-auto overflow-hidden">
+          <div className="relative h-52 w-full flex-shrink-0 overflow-hidden sm:h-60 sm:w-52 md:w-64 lg:w-72">
             <img
               src={image || undefined}
               alt={title}

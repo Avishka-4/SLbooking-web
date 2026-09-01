@@ -66,17 +66,18 @@ export function AdCard({ ad, style }: AdCardProps) {
         <Sparkles style={{ width: 11, height: 11, color: '#fff' }} />
       </div>
 
-      {/* Image — full ratio, no corner fade */}
-      <div style={{ position: 'relative', aspectRatio: '4/3', overflow: 'hidden', background: '#1a1a2e' }}>
-        <img
-          src={ad.imageUrl}
-          alt={ad.headline}
-          style={{
-            width: '100%', height: '100%', objectFit: 'cover',
-            transform: hovered ? 'scale(1.18)' : 'scale(1)',
-            transition: 'transform 0.5s cubic-bezier(0.25,0.46,0.45,0.94)',
-          }}
-        />
+      {/* Keep sponsored media aligned with the regular listing thumbnails. */}
+      <div className="flex flex-col sm:flex-row">
+        <div className="relative h-52 w-full flex-shrink-0 overflow-hidden bg-[#1a1a2e] sm:h-60 sm:w-52 md:w-64 lg:w-72">
+          <img
+            src={ad.imageUrl}
+            alt={ad.headline}
+            style={{
+              width: '100%', height: '100%', objectFit: 'cover',
+              transform: hovered ? 'scale(1.18)' : 'scale(1)',
+              transition: 'transform 0.5s cubic-bezier(0.25,0.46,0.45,0.94)',
+            }}
+          />
 
         {/* Dark gradient overlay always visible */}
         <div style={{
@@ -118,16 +119,18 @@ export function AdCard({ ad, style }: AdCardProps) {
         </div>
       </div>
 
-      {/* Text content — amber-tinted background to stand out from listings */}
-      <div style={{
-        padding: '12px 14px 14px',
-        background: hovered
-          ? 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)'
-          : 'linear-gradient(180deg, #fffdf7 0%, #fffbeb 100%)',
-        transition: 'background 0.25s',
-        borderTop: '1px solid #fde68a',
-      }}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
+        {/* Text content — amber-tinted background to stand out from listings */}
+        <div
+          className="min-w-0 flex-1 border-t border-amber-200 sm:flex sm:flex-col sm:justify-center sm:border-l sm:border-t-0"
+          style={{
+            padding: '12px 14px 14px',
+            background: hovered
+              ? 'linear-gradient(180deg, #fffbeb 0%, #fef3c7 100%)'
+              : 'linear-gradient(180deg, #fffdf7 0%, #fffbeb 100%)',
+            transition: 'background 0.25s',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 8, marginBottom: 5 }}>
           <h3 style={{
             fontWeight: 800, fontSize: 14, color: '#0f172a',
             lineHeight: 1.3, flex: 1,
@@ -145,23 +148,24 @@ export function AdCard({ ad, style }: AdCardProps) {
             <TrendingUp style={{ width: 9, height: 9, color: '#b45309' }} />
             <span style={{ fontSize: 9, fontWeight: 900, color: '#b45309', letterSpacing: '0.07em' }}>AD</span>
           </div>
-        </div>
+          </div>
 
-        <p style={{
-          fontSize: 11, color: '#78716c', lineHeight: 1.5, marginBottom: 8,
-          display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
-        }}>
-          {ad.description}
-        </p>
+          <p style={{
+            fontSize: 11, color: '#78716c', lineHeight: 1.5, marginBottom: 8,
+            display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflow: 'hidden',
+          }}>
+            {ad.description}
+          </p>
 
-        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-          <span style={{ fontSize: 10, color: '#92400e', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
-            <Sparkles style={{ width: 9, height: 9, color: '#f59e0b' }} />
-            {ad.advertiserName}
-          </span>
-          {ad.link && (
-            <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>View offer →</span>
-          )}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <span style={{ fontSize: 10, color: '#92400e', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 4 }}>
+              <Sparkles style={{ width: 9, height: 9, color: '#f59e0b' }} />
+              {ad.advertiserName}
+            </span>
+            {ad.link && (
+              <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>View offer →</span>
+            )}
+          </div>
         </div>
       </div>
 
