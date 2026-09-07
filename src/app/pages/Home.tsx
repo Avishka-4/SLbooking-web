@@ -197,7 +197,7 @@ export default function Home() {
         <div className="mx-auto max-w-4xl text-center">
           <h2 className="mb-4 text-3xl font-black text-gray-900">What is SLbooking?</h2>
           <p className="mx-auto max-w-3xl text-base leading-7 text-gray-600">
-            <strong className="text-gray-900">SLbooking.lk</strong>, also known as SL Booking,
+            <strong className="text-gray-900">SLbooking.lk</strong>
             is a Sri Lankan marketplace that connects people with local service providers,
             hospitality businesses, event venues, clothing rentals, and land listings.
           </p>
