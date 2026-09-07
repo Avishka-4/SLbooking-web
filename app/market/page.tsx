@@ -1,16 +1,13 @@
 ﻿import type { Metadata } from 'next'
 import Market from '@/app/pages/Market'
+import { createPageMetadata } from '@/app/lib/seo'
 
-export const dynamic = 'force-dynamic'
-
-export const metadata: Metadata = {
-  title: 'Marketplace | Buy & Sell in Sri Lanka',
+export const metadata = createPageMetadata({
+  title: 'Hotels, Restaurants, Venues & Land in Sri Lanka',
   description:
-    'Browse Sri Lanka\'s online marketplace. Find businesses and lands across all districts. Post your listing and reach thousands of buyers on SLbooking.',
-  alternates: {
-    canonical: '/market',
-  },
-}
+    'Browse hotels, restaurants, banquet halls, and land listings across Sri Lanka. Search by category and district on SLbooking.',
+  path: '/market',
+});
 
 export default function Page() {
   return <Market />

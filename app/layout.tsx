@@ -1,31 +1,45 @@
-import type { Metadata } from 'next'
-import { Providers } from './providers'
-import '@/styles/index.css'
-
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://slbooking.lk'
+import type { Metadata } from 'next';
+import { JsonLd } from '@/app/components/JsonLd';
+import {
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_NAME_WITH_LOCATION,
+  SITE_URL,
+  SOCIAL_IMAGE_PATH,
+  absoluteUrl,
+} from '@/app/lib/seo';
+import { Providers } from './providers';
+import '@/styles/index.css';
 
 export const metadata: Metadata = {
-  metadataBase: new URL(BASE_URL),
+  metadataBase: new URL(SITE_URL),
+  applicationName: SITE_NAME,
   title: {
-    default: "SLbooking | Sri Lanka's Marketplace for Rentals, Sales & Services",
-    template: '%s | SLbooking',
+    default: 'SLbooking Sri Lanka | Local Services, Hotels, Venues & Land',
+    template: `%s | ${SITE_NAME}`,
   },
-  description:
-    "SLbooking is Sri Lanka's trusted online marketplace for rentals, lifestyle services, businesses, and lands across Sri Lanka.",
+  description: SITE_DESCRIPTION,
   keywords: [
-    'Sri Lanka marketplace',
-    'rent in Sri Lanka',
-    'buy property Sri Lanka',
-    'land for sale Sri Lanka',
-    'businesses for sale Sri Lanka',
-    'lifestyle services Sri Lanka',
-    'rentals Sri Lanka',
     'SLbooking',
-    'online marketplace LK',
+    'SL Booking Sri Lanka',
+    'Sri Lanka marketplace',
+    'repair services Sri Lanka',
+    'lifestyle services Sri Lanka',
+    'hotels and restaurants Sri Lanka',
+    'banquet halls Sri Lanka',
+    'land for sale Sri Lanka',
   ],
-  authors: [{ name: 'SLbooking', url: BASE_URL }],
-  creator: 'SLbooking',
-  publisher: 'SLbooking',
+  authors: [{ name: SITE_NAME, url: SITE_URL }],
+  creator: SITE_NAME,
+  publisher: SITE_NAME,
+  category: 'marketplace',
+  referrer: 'origin-when-cross-origin',
+  formatDetection: {
+    email: false,
+    address: false,
+    telephone: false,
+  },
+  alternates: { canonical: '/' },
   robots: {
     index: true,
     follow: true,
@@ -40,44 +54,45 @@ export const metadata: Metadata = {
   openGraph: {
     type: 'website',
     locale: 'en_LK',
-    url: BASE_URL,
-    siteName: 'SLbooking',
-    title: "SLbooking | Sri Lanka's Marketplace for Rentals, Sales & Services",
-    description:
-      "SLbooking is Sri Lanka's trusted online marketplace for rentals, lifestyle services, businesses, and lands.",
+    url: '/',
+    siteName: SITE_NAME_WITH_LOCATION,
+    title: 'SLbooking Sri Lanka | Local Services, Hotels, Venues & Land',
+    description: SITE_DESCRIPTION,
     images: [
       {
-        url: '/og-image.png',
+        url: SOCIAL_IMAGE_PATH,
         width: 1200,
         height: 630,
-        alt: "SLbooking - Sri Lanka's Online Marketplace",
+        alt: 'SLbooking Sri Lanka local marketplace',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: "SLbooking | Sri Lanka's Marketplace",
-    description:
-      'Discover rentals, lifestyle services, businesses, and lands across Sri Lanka.',
-    images: ['/og-image.png'],
+    title: 'SLbooking Sri Lanka | Local Services, Hotels, Venues & Land',
+    description: SITE_DESCRIPTION,
+    images: [SOCIAL_IMAGE_PATH],
   },
-  alternates: {
-    canonical: BASE_URL,
-  },
-}
+  verification: process.env.GOOGLE_SITE_VERIFICATION
+    ? { google: process.env.GOOGLE_SITE_VERIFICATION }
+    : undefined,
+};
 
-const jsonLd = {
+const websiteSchema = {
   '@context': 'https://schema.org',
   '@graph': [
     {
       '@type': 'Organization',
-      '@id': `${BASE_URL}/#organization`,
-      name: 'SLbooking',
-      url: BASE_URL,
+      '@id': `${SITE_URL}/#organization`,
+      name: SITE_NAME,
+      alternateName: ['SL Booking', 'SLbooking.lk'],
+      url: SITE_URL,
       logo: {
         '@type': 'ImageObject',
-        url: `${BASE_URL}/logo.png`,
+        url: absoluteUrl('/e33f22c8f57ac029d2b21b7b913303c58a34d5a4.png'),
       },
+      description: SITE_DESCRIPTION,
+      areaServed: { '@type': 'Country', name: 'Sri Lanka' },
       contactPoint: {
         '@type': 'ContactPoint',
         email: 'slbooking.lk@gmail.com',
@@ -93,41 +108,24 @@ const jsonLd = {
     },
     {
       '@type': 'WebSite',
-      '@id': `${BASE_URL}/#website`,
-      url: BASE_URL,
-      name: 'SLbooking',
-      description: "Sri Lanka's trusted online marketplace",
-      publisher: { '@id': `${BASE_URL}/#organization` },
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: {
-          '@type': 'EntryPoint',
-          urlTemplate: `${BASE_URL}/market?q={search_term_string}`,
-        },
-        'query-input': 'required name=search_term_string',
-      },
+      '@id': `${SITE_URL}/#website`,
+      url: SITE_URL,
+      name: SITE_NAME,
+      alternateName: 'SLbooking Sri Lanka',
+      description: SITE_DESCRIPTION,
+      inLanguage: 'en-LK',
+      publisher: { '@id': `${SITE_URL}/#organization` },
     },
   ],
-}
+};
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <head>
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
-        />
-      </head>
+    <html lang="en-LK">
       <body>
-        <Providers>
-          {children}
-        </Providers>
+        <JsonLd data={websiteSchema} />
+        <Providers>{children}</Providers>
       </body>
     </html>
-  )
+  );
 }

@@ -1,19 +1,31 @@
-﻿import type { Metadata } from 'next'
-import Lands from '@/app/pages/market/Lands'
+import { JsonLd } from '@/app/components/JsonLd';
+import { createCollectionSchema, createPageMetadata } from '@/app/lib/seo';
+import Lands from '@/app/pages/market/Lands';
 
-export const dynamic = 'force-dynamic'
+const description =
+  'Browse land for sale or rent across Sri Lanka. Search residential, agricultural, and commercial land listings by district, town, price, and area.';
 
-export const metadata: Metadata = {
-  title: 'Land for Sale in Sri Lanka',
-  description:
-    'Browse land for sale across all districts of Sri Lanka. Agricultural, residential, and commercial plots available. Find your ideal land on SLbooking.',
-  alternates: {
-    canonical: '/market/lands',
-  },
-}
+export const metadata = createPageMetadata({
+  title: 'Land for Sale or Rent in Sri Lanka',
+  description,
+  path: '/market/lands',
+  keywords: ['land for sale Sri Lanka', 'land for rent Sri Lanka', 'property Sri Lanka', 'agricultural land Sri Lanka'],
+});
+
+const schema = createCollectionSchema({
+  name: 'Land for Sale or Rent in Sri Lanka',
+  description,
+  path: '/market/lands',
+  parentName: 'Market',
+  parentPath: '/market',
+  about: ['Residential land', 'Agricultural land', 'Commercial land', 'Land for rent'],
+});
 
 export default function Page() {
-  return <Lands />
+  return (
+    <>
+      <JsonLd data={schema} />
+      <Lands />
+    </>
+  );
 }
-
-

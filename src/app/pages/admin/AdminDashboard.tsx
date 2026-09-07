@@ -1813,7 +1813,7 @@ function ListingsSection({ onContactUser }: { onContactUser?: (name: string, ema
                     {row.description && (
                       <div>
                         <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 6px' }}>Description</p>
-                        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.6, margin: 0 }}>{row.description}</p>
+                        <p style={{ fontSize: 13, color: '#374151', lineHeight: 1.6, margin: 0, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>{row.description}</p>
                       </div>
                     )}
 
@@ -2768,7 +2768,7 @@ function AdsSection() {
                     {ad.description && (
                       <div style={{ background: '#f8fafc', borderRadius: 12, padding: '12px 14px', border: '1px solid #e5e7eb' }}>
                         <p style={{ fontSize: 10, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.07em', margin: '0 0 6px' }}>Description</p>
-                        <p style={{ fontSize: 13, color: '#374151', margin: 0, lineHeight: 1.6 }}>{ad.description}</p>
+                        <p style={{ fontSize: 13, color: '#374151', margin: 0, lineHeight: 1.6, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>{ad.description}</p>
                       </div>
                     )}
 

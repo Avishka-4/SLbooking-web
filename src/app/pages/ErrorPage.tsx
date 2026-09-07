@@ -2,9 +2,7 @@
 
 import Link from 'next/link';
 
-export default function ErrorPage() {
-  const error = useRouteError() as any;
-
+export default function ErrorPage({ error }: { error?: { message?: string; statusText?: string } }) {
   return (
     <div className="min-h-screen bg-background flex items-center justify-center px-4">
       <div className="text-center max-w-md">
@@ -16,7 +14,7 @@ export default function ErrorPage() {
           </p>
         </div>
         <Link
-          to="/"
+          href="/"
           className="inline-block px-6 py-3 bg-primary text-white rounded-xl font-semibold hover:bg-accent transition-colors shadow-lg"
         >
           Go Back Home

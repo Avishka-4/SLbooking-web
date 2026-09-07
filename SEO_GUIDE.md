@@ -1,186 +1,96 @@
-# SLbooking SEO Optimization Guide
+# SLbooking SEO Launch Guide
 
-## What's Already Working ✅
-- Sitemap generated automatically
-- Robots.txt configured
-- Meta tags & Open Graph tags
-- JSON-LD schema
-- Mobile responsive design
+## What the website now provides
 
----
+- One canonical production origin: `https://slbooking.lk`
+- Unique titles, descriptions, Open Graph data, and self-canonical URLs
+- A clear `SLbooking`, `SL Booking`, and `SLbooking.lk` brand entity
+- Organization and WebSite structured data on every page
+- CollectionPage and BreadcrumbList structured data on the four main sections
+- Search-focused, visible content and internal links for:
+  - `/services/repair`
+  - `/services/lifestyle`
+  - `/market/businesses`
+  - `/market/lands`
+- A generated social sharing image at `/opengraph-image`
+- A generated XML sitemap at `/sitemap.xml`
+- A generated crawler policy at `/robots.txt`
 
-## Quick Setup (Do This First)
+The sitemap intentionally contains only public, canonical URLs that exist. It does
+not contain individual listing URLs because the current listing experience uses
+client-side modals and there is no public `/listings/[id]` page yet. Adding URLs
+that return 404 would harm sitemap quality.
 
-### 1. Google Search Console
-1. Go to https://search.google.com/search-console
-2. Add your domain: `slbooking.lk`
-3. Verify ownership via DNS TXT record
-4. Submit sitemap: `https://slbooking.lk/sitemap.xml`
+## Required production checks
 
-### 2. Google Analytics
-1. Create account: https://analytics.google.com
-2. Add tracking to your Next.js layout.tsx
-3. Monitor organic traffic
+SEO code cannot work until the production domain is publicly reachable.
 
-### 3. Check Your Sitemap
-- Visit: `https://slbooking.lk/sitemap.xml`
-- Should show all your pages + listings
+1. Deploy the current production build.
+2. Set `NEXT_PUBLIC_APP_URL=https://slbooking.lk` in the hosting environment.
+3. Make sure each of these returns HTTP 200 without authentication:
+   - `https://slbooking.lk/`
+   - `https://slbooking.lk/services/repair`
+   - `https://slbooking.lk/services/lifestyle`
+   - `https://slbooking.lk/market/businesses`
+   - `https://slbooking.lk/market/lands`
+   - `https://slbooking.lk/sitemap.xml`
+   - `https://slbooking.lk/robots.txt`
+4. Redirect HTTP and `www` traffic to `https://slbooking.lk` in one permanent hop.
+5. Confirm that the deployed HTML has `https://slbooking.lk` canonicals and no
+   `localhost` URLs.
 
----
+## Google setup
 
-## What Changed (3 Code Files)
+1. Add a Domain property for `slbooking.lk` in
+   [Google Search Console](https://search.google.com/search-console).
+2. Verify ownership with the DNS TXT record Google provides.
+3. Submit `https://slbooking.lk/sitemap.xml`.
+4. Use URL Inspection to request indexing for the home page and the four main
+   section URLs.
+5. Set the optional `GOOGLE_SITE_VERIFICATION` deployment variable if using an
+   HTML meta verification token, then rebuild.
+6. Review Page indexing, Core Web Vitals, HTTPS, and Manual actions reports.
 
-### 📄 sitemap.ts (UPDATED)
-**What it does:** Automatically generates XML sitemap
-**Changes:** Now includes all your listings dynamically
-**Why:** Helps Google find and index all 1000s of ads on your site
+Google treats sitemap submission and indexing requests as discovery hints, not a
+ranking guarantee:
+[Google sitemap guidance](https://developers.google.com/search/docs/crawling-indexing/sitemaps/build-sitemap)
+and
+[recrawl guidance](https://developers.google.com/search/docs/crawling-indexing/ask-google-to-recrawl).
 
-### 📄 robots.ts (UPDATED)
-**What it does:** Tells Google which pages to crawl
-**Changes:** Better rules + rate limiting for bots
-**Why:** Prevents crawling private pages (login, profile, etc.)
+## Bing and other search engines
 
-### 📄 LISTING_PAGE_EXAMPLE.tsx (NEW)
-**What it does:** Template for individual listing pages with SEO
-**Example:** When user clicks an ad, it shows `/listings/123` with unique title/description
-**Why:** Each listing needs its own meta tags for Google to index separately
-**Next step:** Copy this pattern to create your actual listing pages
+1. Add and verify `slbooking.lk` in
+   [Bing Webmaster Tools](https://www.bing.com/webmasters/).
+2. Import the verified Google Search Console property or verify it separately.
+3. Submit `https://slbooking.lk/sitemap.xml`.
+4. Monitor Bing's URL inspection, sitemap, and SEO reports.
 
----
+The sitemap line in `robots.txt` also lets standards-compliant crawlers discover
+the sitemap automatically.
 
-## Implementation Priority
+## Improving the “SLbooking” brand result
 
-### Week 1: Setup
-- Submit sitemap to Google Search Console
-- Verify domain ownership
-- Add Google Analytics tracking
+- Use the exact name `SLbooking` and domain `slbooking.lk` consistently on
+  official social profiles, directory listings, press mentions, and partner sites.
+- Link every official profile back to `https://slbooking.lk`.
+- Publish useful Sri Lanka-specific guides and link them to the relevant section.
+- Earn genuine mentions and links from reputable Sri Lankan businesses and media.
+- Keep contact details and brand spelling consistent everywhere.
 
-### Week 2-3: Create Listing Pages
-- Create `app/listings/[id]/page.tsx` (copy from LISTING_PAGE_EXAMPLE.tsx)
-- Test with one listing first
-- Verify metadata shows correctly
+No metadata change can guarantee immediate placement above Booking.com. A new
+domain must first be online, crawled, indexed, and supported by independent brand
+signals.
 
-### Week 4+: Content & Links
-- Write 2-3 blog posts about buying/selling/renting in Sri Lanka
-- Get mentioned on local websites
-- Build backlinks
+## Recommended listing SEO follow-up
 
----
+When individual ads should rank in search:
 
-## Expected Results Timeline
+1. Create a server-rendered `app/listings/[id]/page.tsx`.
+2. Return 404 for expired, draft, suspended, or missing listings.
+3. Generate a unique title, description, canonical URL, and truthful structured data.
+4. Replace modal-only card actions with crawlable links to the permanent page.
+5. Add only those active, public detail URLs to the sitemap, using their real
+   `updated_at` values.
 
-| Timeline | Organic Traffic | Indexed Pages | Keywords Ranking |
-|----------|-----------------|---------------|------------------|
-| Month 1 | 10-50 visitors | 30-40% | 20-50 keywords |
-| Month 3 | 100-300 visitors | 60-80% | 100-200 keywords |
-| Month 6 | 500+ visitors | 90%+ | 300+ keywords |
-
----
-
-## Common Issues & Fixes
-
-| Problem | Solution |
-|---------|----------|
-| Pages not indexed | Add manually in GSC, ensure 300+ words, add internal links |
-| Low search ranking | Improve title/description, add schema markup, build backlinks |
-| Slow page speed | Compress images, enable caching, use S3 CDN |
-| Mobile issues | Use responsive design, test in DevTools mobile view |
-
----
-
-## Monthly Checklist
-
-- [ ] Check Google Search Console for errors
-- [ ] Write 1-2 blog posts
-- [ ] Build 3-5 backlinks
-- [ ] Update outdated content
-- [ ] Monitor Core Web Vitals
-- [ ] Review analytics traffic
-
----
-
-## Content Ideas
-
-**For Blog:**
-- "How to Buy Property in Colombo"
-- "Best Time to Sell Your Vehicle"
-- "Finding Reliable Tutors in Sri Lanka"
-- "Rental Checklist for Landlords"
-
-**Keywords to Target:**
-- "Buy property Sri Lanka"
-- "Rent cars in Colombo"
-- "Tutoring services Sri Lanka"
-- "Land for sale Kandy"
-
----
-
-## Tools You'll Need (Free)
-
-- Google Search Console: https://search.google.com/search-console
-- Google Analytics: https://analytics.google.com
-- PageSpeed Insights: https://pagespeed.web.dev
-- Schema Validator: https://validator.schema.org
-- Lighthouse (in Chrome DevTools: F12 → Lighthouse)
-
----
-
-## Quick Reference Links
-
-| Tool | URL | Purpose |
-|------|-----|---------|
-| Sitemap | `https://slbooking.lk/sitemap.xml` | Submit to search engines |
-| Robots.txt | `https://slbooking.lk/robots.txt` | Tell bots what to crawl |
-| GSC | https://search.google.com/search-console | Monitor indexing |
-| Analytics | https://analytics.google.com | Track traffic |
-
----
-
-## Key Metrics to Watch
-
-1. **Impressions** - How many times you appear in search results
-2. **Click-Through Rate (CTR)** - % of people who click your link
-3. **Average Position** - Where you rank (position 1-10)
-4. **Core Web Vitals** - Page speed score
-5. **Organic Traffic** - Real visitors from Google
-
----
-
-## Next Action Items
-
-1. ✅ Submit sitemap to Google Search Console TODAY
-2. ✅ Verify domain ownership THIS WEEK
-3. ✅ Add Google Analytics NEXT WEEK
-4. ✅ Create listing detail pages (2-3 weeks)
-5. ✅ Write first blog post (by end of month)
-
----
-
-## Frequently Asked Questions
-
-**Q: How long until I see results?**
-A: 3-6 months. Google needs time to crawl, index, and rank your pages.
-
-**Q: Do I need paid tools like Ahrefs?**
-A: No. Free tools (GSC, Analytics, Lighthouse) are enough to start.
-
-**Q: Should I target many keywords or few?**
-A: Start with 5-10 main keywords. Add more as you grow.
-
-**Q: Can I buy backlinks?**
-A: No. Build natural links through content, partnerships, and media mentions.
-
-**Q: How often should I post content?**
-A: 1-2 posts per week is ideal. Consistency matters more than quantity.
-
----
-
-## Remember
-
-✅ Focus on **user value first** - Write for people, not bots
-✅ **Quality over quantity** - One great page beats 10 mediocre ones
-✅ **Patience** - SEO is marathon, not sprint
-✅ **Consistency** - Regular updates = better rankings
-✅ **Mobile first** - 60%+ traffic is mobile
-
-Good luck! 🚀
+Do not generate thin district or filter pages unless each URL has enough inventory
+and genuinely useful, unique content.

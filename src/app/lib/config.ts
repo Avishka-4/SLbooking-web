@@ -14,7 +14,7 @@ export const APP_URL =
 export const APP_NAME = 'SLbooking';
 export const APP_TAGLINE = 'Connect · Rent · Buy · Sell';
 export const APP_DESCRIPTION =
-  "Sri Lanka's premier booking & marketplace platform.";
+  'A local marketplace for services, hospitality, venues, and land across Sri Lanka.';
 
 // ─── Contact ─────────────────────────────────────────────────────────────────
 export const SUPPORT_EMAIL =

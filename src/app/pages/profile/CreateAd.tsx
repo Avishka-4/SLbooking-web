@@ -285,11 +285,14 @@ export default function CreateAd() {
                       maxLength={300}
                       rows={4}
                       placeholder="Describe your offer, target audience, or campaign goals…"
-                      style={{ width: '100%', padding: '12px 16px', border: '1.5px solid #e2e8f0', borderRadius: 12, fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'none', boxSizing: 'border-box', lineHeight: 1.6, transition: 'border-color 0.2s' }}
+                      style={{ width: '100%', minHeight: 110, padding: '12px 16px', border: '1.5px solid #e2e8f0', borderRadius: 12, fontSize: 14, outline: 'none', fontFamily: 'inherit', resize: 'vertical', boxSizing: 'border-box', lineHeight: 1.6, transition: 'border-color 0.2s' }}
                       onFocus={e => (e.currentTarget.style.borderColor = '#10b981')}
                       onBlur={e => (e.currentTarget.style.borderColor = '#e2e8f0')}
                     />
-                    <p style={{ fontSize: 11, color: '#94a3b8', marginTop: 5, textAlign: 'right' }}>{adDesc.length}/300</p>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 5 }}>
+                      <p style={{ fontSize: 11, color: '#94a3b8', margin: 0 }}>Line breaks and paragraphs will be preserved</p>
+                      <p style={{ fontSize: 11, color: '#94a3b8', margin: 0 }}>{adDesc.length}/300</p>
+                    </div>
                   </div>
 
                   {/* Redirect URL */}
@@ -390,7 +393,7 @@ export default function CreateAd() {
               {/* Type selector tabs */}
               <div style={{ display: 'flex', background: '#f1f5f9', borderRadius: 14, padding: 4, marginBottom: 24, gap: 0 }}>
                 {([
-                  { id: 'poster', label: 'Image Poster', icon: ImageIcon },
+                  { id: 'poster', label: 'Image Poster', icon: ImageIcon, badge: '' },
                   { id: 'video',  label: 'Video Ad',     icon: VideoIcon, badge: 'Premium' },
                 ] as const).map(({ id, label, icon: Icon, badge }) => {
                   const active = mediaType === id;

@@ -45,7 +45,7 @@ export default function NotFound() {
         {/* Action Buttons */}
         <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
           <Link
-            to="/"
+            href="/"
             className="group flex items-center gap-3 px-8 py-4 bg-gradient-to-r from-primary to-accent text-white rounded-xl hover:shadow-2xl hover:shadow-primary/50 transition-all duration-300 hover:scale-105 font-bold"
           >
             <Home className="h-5 w-5 group-hover:scale-110 transition-transform" />
@@ -53,7 +53,7 @@ export default function NotFound() {
           </Link>
           
           <Link
-            to="/services"
+            href="/services"
             className="flex items-center gap-3 px-8 py-4 bg-white/10 backdrop-blur-sm text-white border-2 border-white/30 rounded-xl hover:bg-white/20 hover:border-white/50 transition-all duration-300 hover:scale-105 font-bold"
           >
             <Search className="h-5 w-5" />
@@ -74,7 +74,7 @@ export default function NotFound() {
             ].map((link) => (
               <Link
                 key={link.path}
-                to={link.path}
+                href={link.path}
                 className="px-4 py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl border border-white/10 hover:border-primary/50 transition-all hover:scale-105 font-medium text-sm"
               >
                 {link.label}

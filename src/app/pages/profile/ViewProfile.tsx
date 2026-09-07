@@ -126,7 +126,7 @@ export default function ViewProfile() {
           )}
         </div>
       </div>
-      <p className="text-sm text-muted-foreground pl-12">{review.description}</p>
+      <p className="text-sm text-muted-foreground pl-12 whitespace-pre-line break-words">{review.description}</p>
       {review.paymentId && (
         <p className="text-xs text-muted-foreground pl-12 mt-1">
           Payment ID: {review.paymentId}
@@ -210,7 +210,7 @@ export default function ViewProfile() {
               </div>
 
               {user.bio && (
-                <p className="mt-4 text-sm text-muted-foreground leading-relaxed">{user.bio}</p>
+                <p className="mt-4 text-sm text-muted-foreground leading-relaxed whitespace-pre-line break-words">{user.bio}</p>
               )}
             </div>
           </div>

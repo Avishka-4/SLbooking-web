@@ -1,17 +1,31 @@
-import type { Metadata } from 'next'
-import Repair from '@/app/pages/services/Repair'
+import { JsonLd } from '@/app/components/JsonLd';
+import { createCollectionSchema, createPageMetadata } from '@/app/lib/seo';
+import Repair from '@/app/pages/services/Repair';
 
-export const dynamic = 'force-dynamic'
+const description =
+  'Find repair services across Sri Lanka for plumbing, electrical work, ACs, appliances, phones, vehicles, roofing, painting, furniture, and welding.';
 
-export const metadata: Metadata = {
-  title: 'Repair Services in Sri Lanka | SLbooking',
-  description:
-    'Find trusted repair professionals across Sri Lanka. Plumbing, electrical, AC, phone, vehicle repair and more. Compare prices, read reviews and book on SLbooking.',
-  alternates: {
-    canonical: '/services/repair',
-  },
-}
+export const metadata = createPageMetadata({
+  title: 'Repair Services in Sri Lanka',
+  description,
+  path: '/services/repair',
+  keywords: ['repair services Sri Lanka', 'electrician Sri Lanka', 'plumber Sri Lanka', 'AC repair Sri Lanka'],
+});
+
+const schema = createCollectionSchema({
+  name: 'Repair Services in Sri Lanka',
+  description,
+  path: '/services/repair',
+  parentName: 'Services',
+  parentPath: '/services',
+  about: ['Plumbing', 'Electrical repairs', 'AC repair', 'Appliance repair', 'Vehicle repair'],
+});
 
 export default function Page() {
-  return <Repair />
+  return (
+    <>
+      <JsonLd data={schema} />
+      <Repair />
+    </>
+  );
 }

@@ -75,10 +75,37 @@ export default function AddStoryModal({ onClose, onSuccess }: Props) {
   }, []);
 
   const execFormat = (cmd: string) => {
-    editorRef.current?.focus();
+    const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+    const isInside = sel && sel.anchorNode && editorRef.current?.contains(sel.anchorNode);
+    if (!isInside) {
+      editorRef.current?.focus();
+    }
     document.execCommand(cmd, false);
     setBoldActive(document.queryCommandState('bold'));
     setItalicActive(document.queryCommandState('italic'));
+  };
+
+  const handlePaste = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    const text = e.clipboardData.getData('text/plain');
+    if (!text) return;
+    if (document.queryCommandSupported && document.queryCommandSupported('insertText')) {
+      document.execCommand('insertText', false, text);
+    } else {
+      const sel = window.getSelection();
+      if (!sel || !sel.rangeCount) return;
+      sel.deleteFromDocument();
+      const node = document.createTextNode(text);
+      sel.getRangeAt(0).insertNode(node);
+      sel.collapseToEnd();
+    }
+    const txt = editorRef.current?.textContent?.trim() ?? '';
+    setEditorEmpty(txt === '');
+  };
+
+  const checkEmpty = () => {
+    const txt = editorRef.current?.textContent?.trim() ?? '';
+    setEditorEmpty(txt === '');
   };
 
   /* ── Media upload ──────────────────────────────────────────────────── */
@@ -298,7 +325,7 @@ export default function AddStoryModal({ onClose, onSuccess }: Props) {
             </div>
 
             {/* ContentEditable editor */}
-            <div style={{ position: 'relative' }}>
+            <div style={{ position: 'relative' }} onClick={() => editorRef.current?.focus()}>
               {editorEmpty && (
                 <p style={{ position: 'absolute', top: 14, left: 16, right: 16, color: '#9ca3af', fontSize: 15, lineHeight: 1.7, pointerEvents: 'none', margin: 0, userSelect: 'none' }}>
                   Share your experience, tips, or story with the SLbooking community…
@@ -309,10 +336,10 @@ export default function AddStoryModal({ onClose, onSuccess }: Props) {
                 contentEditable
                 suppressContentEditableWarning
                 spellCheck
-                onInput={e => {
-                  const txt = e.currentTarget.textContent?.trim() ?? '';
-                  setEditorEmpty(txt === '');
-                }}
+                onInput={checkEmpty}
+                onKeyUp={checkEmpty}
+                onBlur={checkEmpty}
+                onPaste={handlePaste}
                 style={{
                   minHeight: 160, padding: '14px 16px',
                   border: '1.5px solid #e5e7eb', borderRadius: 14,
@@ -321,7 +348,7 @@ export default function AddStoryModal({ onClose, onSuccess }: Props) {
                   transition: 'border-color 0.2s',
                 }}
                 onFocus={e => (e.currentTarget.style.borderColor = '#10b981')}
-                onBlur={e => (e.currentTarget.style.borderColor = '#e5e7eb')}
+                onBlurCapture={e => (e.currentTarget.style.borderColor = '#e5e7eb')}
               />
             </div>
           </div>

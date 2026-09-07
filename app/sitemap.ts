@@ -1,100 +1,59 @@
 import { MetadataRoute } from 'next'
+import { SITE_URL } from '@/app/lib/seo'
 
-const BASE_URL = process.env.NEXT_PUBLIC_APP_URL || 'https://slbooking.lk'
+const BASE_URL = SITE_URL
 
-// Fetch listings from database for dynamic sitemap entries
-async function getListings(): Promise<Array<{ id: string; updatedAt: string }>> {
-  try {
-    const response = await fetch(`${BASE_URL}/api/listings?limit=50000`, {
-      next: { revalidate: 3600 }, // Cache for 1 hour
-    })
-    if (!response.ok) return []
-    const data = await response.json()
-    return data.listings || []
-  } catch {
-    return []
-  }
-}
-
-export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const now = new Date()
-  const listings = await getListings()
-
-  const staticPages: MetadataRoute.Sitemap = [
+export default function sitemap(): MetadataRoute.Sitemap {
+  return [
     {
       url: BASE_URL,
-      lastModified: now,
       changeFrequency: 'daily',
       priority: 1.0,
     },
     {
       url: `${BASE_URL}/market`,
-      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    {
+      url: `${BASE_URL}/market/businesses`,
       changeFrequency: 'daily',
       priority: 0.9,
     },
     {
-      url: `${BASE_URL}/market/businesses`,
-      lastModified: now,
-      changeFrequency: 'hourly',
-      priority: 0.9,
-    },
-    {
       url: `${BASE_URL}/market/lands`,
-      lastModified: now,
-      changeFrequency: 'hourly',
+      changeFrequency: 'daily',
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/services`,
-      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.8,
+    },
+    {
+      url: `${BASE_URL}/services/repair`,
       changeFrequency: 'daily',
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/services/lifestyle`,
-      lastModified: now,
       changeFrequency: 'daily',
-      priority: 0.8,
-    },
-    {
-      url: `${BASE_URL}/services/rentals`,
-      lastModified: now,
-      changeFrequency: 'daily',
-      priority: 0.8,
+      priority: 0.9,
     },
     {
       url: `${BASE_URL}/blogs`,
-      lastModified: now,
       changeFrequency: 'weekly',
-      priority: 0.7,
+      priority: 0.6,
     },
     {
       url: `${BASE_URL}/faqs`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.6,
-    },
-    {
-      url: `${BASE_URL}/support`,
-      lastModified: now,
-      changeFrequency: 'monthly',
-      priority: 0.6,
-    },
-    {
-      url: `${BASE_URL}/ad-pricing`,
-      lastModified: now,
       changeFrequency: 'monthly',
       priority: 0.5,
     },
+    {
+      url: `${BASE_URL}/support`,
+      changeFrequency: 'monthly',
+      priority: 0.4,
+    },
   ]
-
-  const dynamicPages: MetadataRoute.Sitemap = listings.map((listing) => ({
-    url: `${BASE_URL}/listings/${listing.id}`,
-    lastModified: new Date(listing.updatedAt),
-    changeFrequency: 'weekly' as const,
-    priority: 0.7,
-  }))
-
-  return [...staticPages, ...dynamicPages]
 }

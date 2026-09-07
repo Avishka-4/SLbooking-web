@@ -26,7 +26,7 @@ const CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1540555700478-4be289fbecef?w=700&h=500&fit=crop&q=80',
     icon: Sparkles,
     label: 'Lifestyle',
-    desc: 'Spas, salons & personal care',
+    desc: 'Clothing rentals, salons & spas',
     color: '#a855f7',
     badge: 'Trending',
   },
@@ -35,7 +35,7 @@ const CATEGORIES = [
     image: 'https://images.unsplash.com/photo-1559136555-9303baea8ebd?w=700&h=500&fit=crop&q=80',
     icon: Briefcase,
     label: 'Businesses',
-    desc: 'Restaurants, shops & hotels',
+    desc: 'Hotels, restaurants & banquet halls',
     color: '#f97316',
     badge: null,
   },
@@ -84,15 +84,10 @@ function useScrollReveal() {
 export default function Home() {
   const [search, setSearch] = useState('');
   const router = useRouter();
-  const [heroLoaded, setHeroLoaded] = useState(false);
+  const heroLoaded = true;
   const categoriesReveal = useScrollReveal();
   const howItWorksReveal = useScrollReveal();
   const ctaReveal = useScrollReveal();
-
-  useEffect(() => {
-    const t = setTimeout(() => setHeroLoaded(true), 80);
-    return () => clearTimeout(t);
-  }, []);
 
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
@@ -107,7 +102,7 @@ export default function Home() {
       <section className="relative overflow-hidden" style={{ minHeight: 560 }}>
         <img
           src="https://images.unsplash.com/photo-1568918223182-5ab2f1d87ec5?w=1600&h=700&fit=crop&q=80"
-          alt="Sri Lanka"
+          alt="Explore local services, venues, and land on SLbooking Sri Lanka"
           className="absolute inset-0 w-full h-full object-cover"
           style={{ transform: heroLoaded ? 'scale(1)' : 'scale(1.06)', transition: 'transform 7s ease-out' }}
         />
@@ -121,22 +116,23 @@ export default function Home() {
             style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(16px)', transition: 'all 0.6s cubic-bezier(0.22,1,0.36,1)' }}
           >
             <span className="w-2 h-2 bg-emerald-400 rounded-full animate-pulse" />
-            Sri Lanka #1 Booking Platform
+            Sri Lanka's Local Marketplace
           </div>
 
           <h1
             className="text-4xl sm:text-6xl font-black text-white mb-5 leading-tight"
             style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(28px)', transition: 'all 0.65s cubic-bezier(0.22,1,0.36,1) 0.1s' }}
           >
-            Find anything.<br />
-            <span className="text-emerald-400" style={{ textShadow: '0 0 40px rgba(52,211,153,0.45)' }}>Book with trust.</span>
+            SLbooking Sri Lanka<br />
+            <span className="text-emerald-400" style={{ textShadow: '0 0 40px rgba(52,211,153,0.45)' }}>Find what you need locally.</span>
           </h1>
 
           <p
             className="text-white/70 text-lg mb-10 max-w-xl mx-auto"
             style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(20px)', transition: 'all 0.65s cubic-bezier(0.22,1,0.36,1) 0.2s' }}
           >
-            Repair services, lifestyle, lands &amp; businesses all across Sri Lanka.
+            Explore repair services, clothing rentals, salons, spas, hotels, restaurants,
+            banquet halls, and land listings across Sri Lanka.
           </p>
 
           <form
@@ -172,7 +168,7 @@ export default function Home() {
             style={{ opacity: heroLoaded ? 1 : 0, transition: 'opacity 0.7s ease 0.5s' }}
           >
             <span className="text-white/40 text-xs">Popular:</span>
-            {['Beachfront Villas', 'Spa Packages', 'Commercial Land', 'Hotel Venues'].map((tag) => (
+            {['AC Repair', 'Saree Rentals', 'Banquet Halls', 'Land for Sale'].map((tag) => (
               <button
                 key={tag}
                 onClick={() => setSearch(tag)}
@@ -196,6 +192,21 @@ export default function Home() {
           ))}
         </div>
       </div>
+
+      <section className="border-b border-gray-100 bg-white px-6 py-14">
+        <div className="mx-auto max-w-4xl text-center">
+          <h2 className="mb-4 text-3xl font-black text-gray-900">What is SLbooking?</h2>
+          <p className="mx-auto max-w-3xl text-base leading-7 text-gray-600">
+            <strong className="text-gray-900">SLbooking.lk</strong>, also known as SL Booking,
+            is a Sri Lankan marketplace that connects people with local service providers,
+            hospitality businesses, event venues, clothing rentals, and land listings.
+          </p>
+          <p className="mx-auto mt-3 max-w-3xl text-base leading-7 text-gray-600">
+            Browse the four main sections, filter listings by location and category, review
+            the available details, and contact the advertiser directly through the platform.
+          </p>
+        </div>
+      </section>
 
 
       {/* Categories */}
@@ -301,7 +312,7 @@ export default function Home() {
       <section className="border-y border-gray-100 py-8 px-6 bg-white">
         <div className="max-w-4xl mx-auto flex flex-wrap justify-center gap-8">
           {[
-            { icon: Shield, label: 'Verified Listings' },
+            { icon: Shield, label: 'Local Listings' },
             { icon: MapPin, label: 'Island-wide Coverage' },
             { icon: MessageCircle, label: 'Direct Messaging' },
             { icon: Building2, label: 'All Categories' },
@@ -335,7 +346,7 @@ export default function Home() {
               <Upload className="h-8 w-8 text-emerald-400 float-y" />
             </div>
             <h2 className="text-3xl font-black text-white mb-3">Have something to offer?</h2>
-            <p className="text-white/60 mb-8 text-base">List your property, service, or product and reach thousands of people across Sri Lanka.</p>
+            <p className="text-white/60 mb-8 text-base">List your property, service, or venue and reach people across Sri Lanka.</p>
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               <Link
                 href="/profile/create-listing"

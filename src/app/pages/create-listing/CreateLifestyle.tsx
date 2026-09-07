@@ -25,6 +25,8 @@ export default function CreateLifestyle() {
     district: '',
     price: '',
     duration: '',
+    contactNumber: '',
+    socialMedia: '',
     images: [] as File[],
   });
 
@@ -120,15 +122,22 @@ export default function CreateLifestyle() {
               </div>
 
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-2">Description *</label>
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-semibold text-foreground">Description *</label>
+                  <span className="text-xs text-muted-foreground">{formData.description.length} characters</span>
+                </div>
                 <textarea
                   required
                   value={formData.description}
                   onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                  placeholder="Describe your service..."
-                  rows={5}
-                  className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+                  placeholder="Describe your service in detail... (Line breaks, paragraphs, and specialty lists will be preserved)"
+                  rows={6}
+                  className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary resize-y min-h-[140px] leading-relaxed"
                 />
+                <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1.5">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Line breaks and paragraphs will be preserved on your listing.
+                </p>
               </div>
             </div>
           </div>

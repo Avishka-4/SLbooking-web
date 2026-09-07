@@ -187,15 +187,22 @@ export default function CreateRepair() {
 
           {/* ── Section 2: Description ── */}
           <div>
-            <h3 className="text-xl font-bold text-foreground mb-4">Description</h3>
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-xl font-bold text-foreground">Description</h3>
+              <span className="text-xs text-muted-foreground">{formData.description.length} characters</span>
+            </div>
             <textarea
               required
               value={formData.description}
               onChange={(e) => setFormData({ ...formData, description: e.target.value })}
               placeholder="Describe your repair service — what you fix, your experience, certifications, turnaround time, warranty..."
               rows={6}
-              className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary resize-none"
+              className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary resize-y min-h-[140px] leading-relaxed"
             />
+            <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1.5">
+              <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+              Line breaks and paragraphs will be preserved on your listing.
+            </p>
           </div>
 
           {/* ── Section 3: Location ── */}

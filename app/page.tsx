@@ -1,19 +1,15 @@
-﻿import type { Metadata } from 'next'
-import Home from '@/app/pages/Home'
+import Home from '@/app/pages/Home';
+import { createPageMetadata } from '@/app/lib/seo';
 
-export const dynamic = 'force-dynamic'
-
-export const metadata: Metadata = {
-  title: "SLbooking | Sri Lanka's #1 Marketplace for Rentals, Sales & Services",
+export const metadata = createPageMetadata({
+  title: 'SLbooking Sri Lanka | Repair, Lifestyle, Hotels, Venues & Land',
   description:
-    "Discover rentals, lifestyle services, businesses, and lands across Sri Lanka — all on SLbooking.",
-  alternates: {
-    canonical: '/',
-  },
-}
+    'SLbooking.lk is a Sri Lankan marketplace for repair services, lifestyle services and clothing rentals, hotels, restaurants, banquet halls, and land.',
+  path: '/',
+  absoluteTitle: true,
+  keywords: ['SLbooking', 'SLbooking Sri Lanka', 'SL Booking', 'Sri Lanka marketplace'],
+});
 
 export default function Page() {
-  return <Home />
+  return <Home />;
 }
-
-

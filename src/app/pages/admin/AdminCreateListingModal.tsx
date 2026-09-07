@@ -225,8 +225,22 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
             </div>
             {/* Description */}
             <div className="md:col-span-2">
-              <label className={labelClass}>Description *</label>
-              <textarea required rows={4} value={form.description} onChange={event => update({ description: event.target.value })} className={inputClass} placeholder="Describe the listing in full" />
+              <div className="flex items-center justify-between mb-2">
+                <label className={labelClass}>Description *</label>
+                <span className="text-xs text-muted-foreground">{form.description.length} characters</span>
+              </div>
+              <textarea
+                required
+                rows={5}
+                value={form.description}
+                onChange={event => update({ description: event.target.value })}
+                className={`${inputClass} resize-y min-h-[120px] leading-relaxed`}
+                placeholder="Describe the listing in full (Line breaks and paragraphs will be preserved)"
+              />
+              <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1.5">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Line breaks and paragraphs will be preserved on the public listing.
+              </p>
             </div>
 
             {/* Phone */}

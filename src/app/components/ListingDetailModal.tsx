@@ -404,7 +404,7 @@ export function ListingDetailModal({
                     <Building2 className="h-4 w-4 text-blue-500" />
                     About
                   </h3>
-                  <p className="text-sm text-gray-600 leading-relaxed">{listing.description}</p>
+                  <p className="text-sm text-gray-600 leading-relaxed whitespace-pre-line break-words">{listing.description}</p>
                 </div>
               )}
 

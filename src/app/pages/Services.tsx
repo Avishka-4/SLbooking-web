@@ -16,8 +16,8 @@ const serviceCategories = [
     link: '/services/repair',
   },
   {
-    title: 'Lifestyle & Suits',
-    description: 'Spa, salon & personal care',
+    title: 'Lifestyle & Clothing Rentals',
+    description: 'Occasion wear, salons, massage & spas',
     icon: <Briefcase className="h-8 w-8" />,
     image: 'https://images.unsplash.com/photo-1737352777897-e22953991a32?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzcGElMjBtYXNzYWdlJTIwdGhlcmFweXxlbnwxfHx8fDE3NzM5NDYyNDl8MA&ixlib=rb-4.1.0&q=80&w=1080',
     link: '/services/lifestyle',
@@ -39,10 +39,10 @@ export default function Services() {
             Services Hub
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold text-white mb-4 leading-tight">
-            Discover <span className="text-primary">Premium Services</span>
+            Repair &amp; <span className="text-primary">Lifestyle Services in Sri Lanka</span>
           </h1>
           <p className="text-xl text-white/80 mb-12 max-w-2xl mx-auto">
-            Find the best service providers across Sri Lanka
+            Explore local repair specialists, clothing rentals, salons, massage centres, and spas
           </p>
           
           {/* Enhanced Search Bar */}
@@ -148,6 +148,18 @@ export default function Services() {
         </div>
       </div>
 
+      <section className="border-t border-gray-100 bg-gray-50 px-6 py-12">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="mb-3 text-2xl font-bold text-gray-900">Local services on SLbooking</h2>
+          <p className="leading-7 text-gray-600">
+            Use the Repair section to find plumbing, electrical, AC, appliance, phone, vehicle,
+            roofing, painting, and workshop services. Visit Lifestyle for coat, saree, and
+            wedding-dress rentals, together with hair salons, massage centres, spas, and wellness
+            providers. Browse by category and district, then check the listing information and
+            contact the provider to confirm current prices and availability.
+          </p>
+        </div>
+      </section>
       <Footer />
     </div>
   );

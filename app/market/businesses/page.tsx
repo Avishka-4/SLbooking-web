@@ -1,19 +1,31 @@
-﻿import type { Metadata } from 'next'
-import Businesses from '@/app/pages/market/Businesses'
+import { JsonLd } from '@/app/components/JsonLd';
+import { createCollectionSchema, createPageMetadata } from '@/app/lib/seo';
+import Businesses from '@/app/pages/market/Businesses';
 
-export const dynamic = 'force-dynamic'
+const description =
+  'Discover hotels, restaurants, and banquet halls across Sri Lanka. Compare locations, capacity, amenities, cuisine, and advertised prices on SLbooking.';
 
-export const metadata: Metadata = {
-  title: 'Businesses for Sale in Sri Lanka',
-  description:
-    'Find businesses for sale across Sri Lanka on SLbooking. Browse verified business listings by district, industry, and price. Buy or sell a business with ease.',
-  alternates: {
-    canonical: '/market/businesses',
-  },
-}
+export const metadata = createPageMetadata({
+  title: 'Hotels, Restaurants & Banquet Halls in Sri Lanka',
+  description,
+  path: '/market/businesses',
+  keywords: ['hotels Sri Lanka', 'restaurants Sri Lanka', 'banquet halls Sri Lanka', 'event venues Sri Lanka'],
+});
+
+const schema = createCollectionSchema({
+  name: 'Hotels, Restaurants and Banquet Halls in Sri Lanka',
+  description,
+  path: '/market/businesses',
+  parentName: 'Market',
+  parentPath: '/market',
+  about: ['Hotels', 'Restaurants', 'Banquet halls', 'Event venues'],
+});
 
 export default function Page() {
-  return <Businesses />
+  return (
+    <>
+      <JsonLd data={schema} />
+      <Businesses />
+    </>
+  );
 }
-
-

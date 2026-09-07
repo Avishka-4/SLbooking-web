@@ -1,14 +1,13 @@
 ﻿import type { Metadata } from 'next'
 import Blogs from '@/app/pages/Blogs'
+import { createPageMetadata } from '@/app/lib/seo'
 
-export const metadata: Metadata = {
-  title: 'Blog | Tips, News & Guides from SLbooking',
+export const metadata = createPageMetadata({
+  title: 'Sri Lanka Marketplace Blog, Stories & Guides',
   description:
     'Read the latest tips, news, and guides from SLbooking. Discover buying and selling advice, service guides, and market updates for Sri Lanka.',
-  alternates: {
-    canonical: '/blogs',
-  },
-}
+  path: '/blogs',
+});
 
 export default function Page() {
   return <Blogs />

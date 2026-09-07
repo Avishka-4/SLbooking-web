@@ -132,8 +132,22 @@ export default function CreateBusiness() {
               </div>
             )}
             <div>
-              <label className="block text-sm font-semibold mb-2">Description *</label>
-              <textarea required value={formData.description} onChange={(e) => setFormData({ ...formData, description: e.target.value })} rows={4} className="w-full px-4 py-3 border border-border rounded-xl resize-none" />
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-sm font-semibold">Description *</label>
+                <span className="text-xs text-muted-foreground">{formData.description.length} characters</span>
+              </div>
+              <textarea
+                required
+                value={formData.description}
+                onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                placeholder="Describe the business, assets included, revenue, staff, and reason for sale... (Line breaks will be preserved)"
+                rows={6}
+                className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary resize-y min-h-[140px] leading-relaxed"
+              />
+              <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1.5">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                Line breaks and paragraphs will be preserved on your listing.
+              </p>
             </div>
             <div>
               <h3 className="text-xl font-bold text-foreground mb-4 flex items-center gap-2">

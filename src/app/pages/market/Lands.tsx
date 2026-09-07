@@ -2,6 +2,7 @@
 
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
+import { CategorySeoContent } from '../../components/CategorySeoContent';
 import { FeedListingCard } from '../../components/FeedListingCard';
 import { LandsFilter, LandsFilters } from '../../components/LandsFilter';
 import { PostAdSection } from '../../components/PostAdSection';
@@ -106,8 +107,8 @@ export default function Lands() {
       {/* Page Header */}
       <div className="bg-gradient-to-r from-primary/10 via-white to-accent/5 border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <h1 className="text-4xl font-bold text-foreground mb-1">Lands</h1>
-          <p className="text-muted-foreground">Find agricultural, residential, and commercial land</p>
+          <h1 className="text-4xl font-bold text-foreground mb-1">Land for Sale or Rent in Sri Lanka</h1>
+          <p className="text-muted-foreground">Search land listings by district, town, price, and area</p>
         </div>
       </div>
 
@@ -204,6 +205,7 @@ export default function Lands() {
         listingType="land"
       />
 
+      <CategorySeoContent category="land" />
       <Footer />
     </div>
   );

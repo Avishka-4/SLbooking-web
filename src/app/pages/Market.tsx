@@ -39,10 +39,10 @@ export default function Market() {
             Marketplace
           </div>
           <h1 className="text-5xl sm:text-6xl font-bold text-white mb-4 leading-tight">
-            Explore the <span className="text-primary">Market</span>
+            Hotels, Venues &amp; <span className="text-primary">Land in Sri Lanka</span>
           </h1>
           <p className="text-xl text-white/80 mb-12 max-w-2xl mx-auto">
-            Find the best businesses and properties across Sri Lanka
+            Browse hotels, restaurants, banquet halls, and land listings across Sri Lanka
           </p>
           
           {/* Enhanced Search Bar */}
@@ -149,6 +149,18 @@ export default function Market() {
         </div>
       </div>
 
+      <section className="border-t border-gray-100 bg-gray-50 px-6 py-12">
+        <div className="mx-auto max-w-4xl">
+          <h2 className="mb-3 text-2xl font-bold text-gray-900">Explore hospitality, venues, and land</h2>
+          <p className="leading-7 text-gray-600">
+            The SLbooking Market brings together hotels, restaurants, banquet halls, and land
+            listings from districts around Sri Lanka. Compare venue locations, amenities,
+            capacity, cuisine, and advertised pricing, or search land by town, total price, and
+            area. Contact the advertiser to confirm availability and complete your own checks
+            before making a booking, deposit, or property decision.
+          </p>
+        </div>
+      </section>
       <Footer />
     </div>
   );

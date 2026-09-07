@@ -7,7 +7,7 @@ import { Footer } from '../components/Footer';
 import {
   ArrowLeft, ArrowRight, Check, ImageIcon, MapPin, DollarSign,
   Loader2, X, Upload, CreditCard, ClipboardList, RotateCcw, Trash2,
-  FileCheck, ZoomIn, Play,
+  FileCheck, ZoomIn, Play, Save,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '../lib/apiClient';
@@ -85,6 +85,7 @@ export default function EditListing() {
   const [uploadingImg, setUploadingImg] = useState(false);
   const [dragOver, setDragOver]   = useState(false);
   const [lightbox, setLightbox]   = useState<string | null>(null);
+  const [originalStatus, setOriginalStatus] = useState<string>('active');
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<any>({
@@ -104,6 +105,7 @@ export default function EditListing() {
     api.get<any>(`/api/listings/${id}`)
       .then(data => {
         const cat = data?.category_data ?? {};
+        setOriginalStatus(data?.status ?? 'active');
         setForm({
           title:        data?.title ?? '',
           description:  data?.description ?? '',
@@ -183,9 +185,13 @@ export default function EditListing() {
 
   /* ── Final submit ── */
   const handleSave = async (toPayment: boolean) => {
-    if (!step1Valid) { toast.error('Please fill in all required details.'); return; }
+    if (!step1Valid) { toast.error('Please fill in all required details (Title, Description, District).'); return; }
     setIsSaving(true);
     try {
+      const finalStatus = toPayment
+        ? 'draft'
+        : (originalStatus === 'active' || originalStatus === 'pending' || originalStatus === 'approved' ? originalStatus : 'draft');
+
       const patch: any = {
         title:       form.title.trim(),
         description: form.description.trim(),
@@ -193,7 +199,7 @@ export default function EditListing() {
         district:    form.district,
         price:       Number(String(form.price).replace(/,/g, '')) || undefined,
         images:      form.images,
-        status:      'draft',
+        status:      finalStatus,
       };
 
       /* Category-specific fields */
@@ -206,7 +212,7 @@ export default function EditListing() {
       if (type === 'business')  { patch.business_type = form.businessType; patch.annual_revenue = form.revenue; }
 
       await api.patch(`/api/listings/${id}`, patch);
-      toast.success('Listing saved!');
+      toast.success('Listing saved successfully!');
 
       if (toPayment) {
         const hasCategoryPricing = ['rental', 'repair', 'lifestyle', 'business', 'land'].includes(type);
@@ -299,10 +305,25 @@ export default function EditListing() {
 
               {/* Description */}
               <div>
-                <label className="block text-sm font-semibold text-foreground mb-2">Description <span className="text-red-500">*</span></label>
-                <textarea name="description" value={form.description} onChange={handle} rows={5}
-                  placeholder="Describe your listing in detail…"
-                  className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all resize-none" required />
+                <div className="flex items-center justify-between mb-2">
+                  <label className="block text-sm font-semibold text-foreground">
+                    Description <span className="text-red-500">*</span>
+                  </label>
+                  <span className="text-xs text-muted-foreground">{form.description.length} characters</span>
+                </div>
+                <textarea
+                  name="description"
+                  value={form.description}
+                  onChange={handle}
+                  rows={6}
+                  placeholder="Describe your listing in detail… (Line breaks and paragraphs will be preserved)"
+                  className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary/30 transition-all resize-y min-h-[140px] leading-relaxed"
+                  required
+                />
+                <p className="text-xs text-muted-foreground mt-1.5 flex items-center gap-1.5">
+                  <span className="inline-block w-1.5 h-1.5 rounded-full bg-emerald-500" />
+                  Line breaks, paragraphs, and list layouts will be displayed exactly as written.
+                </p>
               </div>
 
               {/* Location + District */}
@@ -446,13 +467,23 @@ export default function EditListing() {
                 </div>
               )}
 
-              {/* Next button */}
-              <div className="flex justify-end pt-2">
+              {/* Action buttons */}
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-gray-100">
+                <button
+                  type="button"
+                  disabled={!step1Valid || isSaving}
+                  onClick={() => handleSave(false)}
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold shadow-md hover:shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                >
+                  {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Save Changes
+                </button>
+
                 <button
                   type="button"
                   disabled={!step1Valid}
                   onClick={() => setStep(2)}
-                  className="flex items-center gap-2 px-7 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-bold hover:shadow-lg hover:scale-105 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-7 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-bold hover:shadow-lg hover:scale-105 transition-all disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
                   Next: Media <ArrowRight className="h-4 w-4" />
                 </button>
@@ -548,15 +579,26 @@ export default function EditListing() {
               </p>
 
               {/* Navigation */}
-              <div className="flex justify-between pt-2">
+              <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-3 border-t border-gray-100">
                 <button type="button" onClick={() => setStep(1)}
-                  className="flex items-center gap-2 px-6 py-3 border-2 border-border rounded-xl font-semibold text-sm hover:bg-gray-50 transition-all">
+                  className="w-full sm:w-auto flex items-center justify-center gap-2 px-6 py-3 border-2 border-border rounded-xl font-semibold text-sm hover:bg-gray-50 transition-all">
                   <ArrowLeft className="h-4 w-4" /> Back
                 </button>
-                <button type="button" onClick={() => setStep(3)}
-                  className="flex items-center gap-2 px-7 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-bold hover:shadow-lg hover:scale-105 transition-all">
-                  Next: Review <ArrowRight className="h-4 w-4" />
-                </button>
+                <div className="flex items-center gap-3 w-full sm:w-auto">
+                  <button
+                    type="button"
+                    disabled={!step1Valid || isSaving}
+                    onClick={() => handleSave(false)}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-md hover:shadow-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    Save Changes
+                  </button>
+                  <button type="button" onClick={() => setStep(3)}
+                    className="flex-1 sm:flex-none flex items-center justify-center gap-2 px-7 py-3 bg-gradient-to-r from-primary to-accent text-white rounded-xl font-bold hover:shadow-lg hover:scale-105 transition-all">
+                    Next: Review <ArrowRight className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
             </div>
           )}
@@ -614,22 +656,28 @@ export default function EditListing() {
 
               {/* Action cards */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Save as draft */}
+                {/* Save changes / draft */}
                 <div className="bg-white rounded-2xl border-2 border-border p-6 flex flex-col gap-3">
                   <div className="w-10 h-10 bg-gray-100 rounded-xl flex items-center justify-center">
                     <ClipboardList className="h-5 w-5 text-gray-500" />
                   </div>
                   <div>
-                    <p className="font-bold text-foreground mb-1">Save as Draft</p>
-                    <p className="text-sm text-muted-foreground">Save your changes without submitting for review. Listing stays as draft.</p>
+                    <p className="font-bold text-foreground mb-1">
+                      {originalStatus === 'active' ? 'Save Changes' : 'Save as Draft'}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {originalStatus === 'active'
+                        ? 'Save your changes and keep your listing active on the site.'
+                        : 'Save your changes without submitting for review. Listing stays as draft.'}
+                    </p>
                   </div>
                   <button
                     onClick={() => handleSave(false)}
                     disabled={isSaving}
-                    className="mt-auto flex items-center justify-center gap-2 px-5 py-2.5 border-2 border-border rounded-xl text-sm font-semibold hover:bg-gray-50 transition-all disabled:opacity-50"
+                    className="mt-auto flex items-center justify-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-md hover:shadow-lg transition-all disabled:opacity-50"
                   >
-                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-                    Save Draft
+                    {isSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                    {originalStatus === 'active' ? 'Save Changes' : 'Save Draft'}
                   </button>
                 </div>
 

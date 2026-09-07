@@ -2,6 +2,7 @@
 
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
+import { CategorySeoContent } from '../../components/CategorySeoContent';
 import { FeedListingCard } from '../../components/FeedListingCard';
 import { RepairFilter, RepairFilters } from '../../components/RepairFilter';
 import { PostAdSection } from '../../components/PostAdSection';
@@ -109,8 +110,8 @@ export default function Repair() {
       {/* Page Header */}
       <div className="bg-gradient-to-r from-primary/10 via-white to-accent/5 border-b border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-          <h1 className="text-4xl font-bold text-foreground mb-1">Repair Services</h1>
-          <p className="text-muted-foreground">Find trusted repair professionals across Sri Lanka</p>
+          <h1 className="text-4xl font-bold text-foreground mb-1">Repair Services in Sri Lanka</h1>
+          <p className="text-muted-foreground">Browse local repair listings by service type and district</p>
         </div>
       </div>
 
@@ -209,6 +210,7 @@ export default function Repair() {
         listingType="repair"
       />
 
+      <CategorySeoContent category="repair" />
       <Footer />
     </div>
   );

@@ -1,19 +1,13 @@
-﻿import type { Metadata } from 'next'
-import Services from '@/app/pages/Services'
+import Services from '@/app/pages/Services';
+import { createPageMetadata } from '@/app/lib/seo';
 
-export const dynamic = 'force-dynamic'
-
-export const metadata: Metadata = {
-  title: 'Services in Sri Lanka | Rentals & Lifestyle',
+export const metadata = createPageMetadata({
+  title: 'Repair & Lifestyle Services in Sri Lanka',
   description:
-    'Explore rentals and lifestyle services in Sri Lanka on SLbooking. Find trusted local providers near you.',
-  alternates: {
-    canonical: '/services',
-  },
-}
+    'Explore repair services, clothing rentals, salons, massage centres, spas, and wellness providers across Sri Lanka on SLbooking.',
+  path: '/services',
+});
 
 export default function Page() {
-  return <Services />
+  return <Services />;
 }
-
-

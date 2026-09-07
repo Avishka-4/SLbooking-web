@@ -12,7 +12,7 @@ const faqCategories = [
     faqs: [
       {
         q: 'What is SLbooking?',
-        a: 'SLbooking is Sri Lanka\'s premier booking and marketplace platform. We connect people with rentals, lifestyle services, businesses, and lands all in one place.',
+        a: 'SLbooking is a Sri Lankan online marketplace for repair services, lifestyle services and clothing rentals, hotels, restaurants, banquet halls, and land listings.',
       },
       {
         q: 'Do I need an account to browse listings?',
