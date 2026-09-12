@@ -50,6 +50,8 @@ Sri Lanka's premier booking and marketplace platform — rentals, land, vehicles
 
 ### Auth & Email
 
+For the `contact@slbooking.lk` sender, SES/Supabase SMTP settings, and the required Google Maps pin migration, see [listing location and email setup](docs/listing-location-and-email-setup.md).
+
 | Technology | Purpose |
 |-----------|---------|
 | **Custom JWT** | httpOnly cookies (web) + Bearer header (mobile); short-lived access token + rotating refresh token |

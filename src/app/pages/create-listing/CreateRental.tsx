@@ -1,5 +1,7 @@
 'use client'
 
+import { GoogleMapsLinkField } from '../../components/GoogleMapsLinkField';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '../../lib/googleMaps';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
@@ -32,6 +34,7 @@ export default function CreateRental() {
   const [newBlockedTo, setNewBlockedTo] = useState('');
   const [formData, setFormData] = useState({
     title: '',
+    googleMapsUrl: '',
     description: '',
     propertyType: 'apartment',
     location: '',
@@ -78,12 +81,15 @@ export default function CreateRental() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const googleMapsUrl = normalizeGoogleMapsUrl(formData.googleMapsUrl);
+    if (!googleMapsUrl) { toast.error(GOOGLE_MAPS_LINK_ERROR); return; }
     if (!formData.district) { toast.error('Please select a district'); return; }
     if (!formData.images.some(file => file.type.startsWith('image/'))) { toast.error('Please upload at least one image before proceeding to payment.'); return; }
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadListingMedia(formData.images) : [];
       const listing = await api.post<{ id: string }>('/api/listings', {
+        google_maps_url: googleMapsUrl,
         category: 'rental',
         title: formData.title,
         description: formData.description,
@@ -228,6 +234,7 @@ export default function CreateRental() {
                 />
               </div>
             </div>
+            <GoogleMapsLinkField value={formData.googleMapsUrl} onChange={googleMapsUrl => setFormData({ ...formData, googleMapsUrl })} />
           </div>
 
           {/* Property Details */}

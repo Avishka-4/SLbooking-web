@@ -23,6 +23,7 @@ function mapListing(item: any) {
     ...item,
     image: item.images?.[0] ?? '',
     location: item.address ?? item.district ?? '',
+    googleMapsUrl: item.google_maps_url ?? null,
     price,
     rating: Number(item.avg_rating ?? 0),
     reviews: Number(item.review_count ?? 0),

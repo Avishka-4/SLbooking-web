@@ -18,7 +18,7 @@ export const APP_DESCRIPTION =
 
 // ─── Contact ─────────────────────────────────────────────────────────────────
 export const SUPPORT_EMAIL =
-  process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'slbooking.lk@gmail.com';
+  process.env.NEXT_PUBLIC_SUPPORT_EMAIL ?? 'contact@slbooking.lk';
 
 export const SUPPORT_PHONE =
   process.env.NEXT_PUBLIC_SUPPORT_PHONE ?? '077 8273 163';

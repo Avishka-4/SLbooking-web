@@ -12,7 +12,7 @@ import {
   SOCIAL_LINKEDIN,
 } from '../lib/config';
 
-const FOOTER_EMAIL = 'slbooking.lk@gmail.com';
+const FOOTER_EMAIL = 'contact@slbooking.lk';
 
 export function Footer() {
   return (

@@ -95,7 +95,7 @@ const websiteSchema = {
       areaServed: { '@type': 'Country', name: 'Sri Lanka' },
       contactPoint: {
         '@type': 'ContactPoint',
-        email: 'slbooking.lk@gmail.com',
+        email: 'contact@slbooking.lk',
         contactType: 'customer support',
         areaServed: 'LK',
         availableLanguage: ['English', 'Sinhala', 'Tamil'],

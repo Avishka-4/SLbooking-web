@@ -1,5 +1,7 @@
 'use client'
 
+import { GoogleMapsLinkField } from '../../components/GoogleMapsLinkField';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '../../lib/googleMaps';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
@@ -19,6 +21,7 @@ export default function CreateTutoring() {
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
+    googleMapsUrl: '',
     description: '',
     level: 'ol',
     subject: '',
@@ -36,12 +39,15 @@ export default function CreateTutoring() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const googleMapsUrl = normalizeGoogleMapsUrl(formData.googleMapsUrl);
+    if (!googleMapsUrl) { toast.error(GOOGLE_MAPS_LINK_ERROR); return; }
     if (!formData.district) { toast.error('Please select a district'); return; }
     if (!formData.images.some(file => file.type.startsWith('image/'))) { toast.error('Please upload at least one image before proceeding to payment.'); return; }
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadListingMedia(formData.images) : [];
       const listing = await api.post<{ id: string }>('/api/listings', {
+        google_maps_url: googleMapsUrl,
         category: 'tutoring', title: formData.title, description: formData.description,
         price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per month',
         district: formData.district, province: '', address: formData.location,
@@ -118,6 +124,7 @@ export default function CreateTutoring() {
                   {DISTRICTS.map((d) => <option key={d} value={d}>{d}</option>)}
                 </select>
               </div>
+            <GoogleMapsLinkField value={formData.googleMapsUrl} onChange={googleMapsUrl => setFormData({ ...formData, googleMapsUrl })} />
               <div>
                 <label className="block text-sm font-semibold mb-2">Contact Number *</label>
                 <input type="tel" required value={formData.contactNumber} onChange={(e) => setFormData({ ...formData, contactNumber: e.target.value })} placeholder="+94 77 123 4567" className="w-full px-4 py-3 border border-border rounded-xl focus:outline-none focus:ring-2 focus:ring-primary" />

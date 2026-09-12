@@ -2,6 +2,8 @@
 
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState, useRef, useCallback } from 'react';
+import { GoogleMapsLinkField } from '../components/GoogleMapsLinkField';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '../lib/googleMaps';
 import { Header } from '../components/Header';
 import { Footer } from '../components/Footer';
 import {
@@ -89,7 +91,7 @@ export default function EditListing() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [form, setForm] = useState<any>({
-    title: '', description: '', location: '', district: '', price: '',
+    title: '', description: '', location: '', googleMapsUrl: '', district: '', price: '',
     bedrooms: '', bathrooms: '',
     subjects: '', gradeLevel: '',
     vehicleType: '', year: '', mileage: '',
@@ -110,6 +112,7 @@ export default function EditListing() {
           title:        data?.title ?? '',
           description:  data?.description ?? '',
           location:     data?.address ?? data?.district ?? '',
+          googleMapsUrl: data?.google_maps_url ?? '',
           district:     data?.district ?? '',
           price:        data?.price ?? '',
           bedrooms:     cat.bedrooms ?? '',
@@ -139,7 +142,7 @@ export default function EditListing() {
     set(e.target.name, e.target.value);
 
   /* ── Step 1 validation ── */
-  const step1Valid = form.title.trim() && form.description.trim() && form.district;
+  const step1Valid = form.title.trim() && form.description.trim() && form.district && normalizeGoogleMapsUrl(form.googleMapsUrl);
 
   /* ── Image upload ── */
   const uploadImage = useCallback(async (file: File) => {
@@ -185,6 +188,7 @@ export default function EditListing() {
 
   /* ── Final submit ── */
   const handleSave = async (toPayment: boolean) => {
+    if (!normalizeGoogleMapsUrl(form.googleMapsUrl)) { toast.error(GOOGLE_MAPS_LINK_ERROR); return; }
     if (!step1Valid) { toast.error('Please fill in all required details (Title, Description, District).'); return; }
     setIsSaving(true);
     try {
@@ -196,6 +200,7 @@ export default function EditListing() {
         title:       form.title.trim(),
         description: form.description.trim(),
         address:     form.location.trim(),
+        google_maps_url: normalizeGoogleMapsUrl(form.googleMapsUrl),
         district:    form.district,
         price:       Number(String(form.price).replace(/,/g, '')) || undefined,
         images:      form.images,
@@ -344,6 +349,8 @@ export default function EditListing() {
                   </select>
                 </div>
               </div>
+
+              <GoogleMapsLinkField value={form.googleMapsUrl} onChange={value => set('googleMapsUrl', value)} />
 
               {/* Price */}
               <div>

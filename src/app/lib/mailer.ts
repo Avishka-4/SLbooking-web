@@ -2,16 +2,20 @@ import nodemailer, { type Transporter } from 'nodemailer';
 import { APP_URL, APP_NAME, SUPPORT_EMAIL } from './config';
 
 const FROM_NAME = APP_NAME;
-const FROM_EMAIL = process.env.SMTP_FROM ?? process.env.SMTP_USER ?? SUPPORT_EMAIL;
+const FROM_EMAIL = process.env.SMTP_FROM?.trim() || 'contact@slbooking.lk';
 
 let _transport: Transporter | null = null;
 
 function getTransport(): Transporter {
   if (_transport) return _transport;
+  if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
+    throw new Error('Email is not configured. Set SMTP_HOST, SMTP_USER and SMTP_PASS using your Amazon SES SMTP settings.');
+  }
   _transport = nodemailer.createTransport({
-    host: process.env.SMTP_HOST ?? 'smtp.gmail.com',
+    host: process.env.SMTP_HOST,
     port: Number(process.env.SMTP_PORT ?? 587),
     secure: process.env.SMTP_PORT === '465',
+    requireTLS: process.env.SMTP_PORT !== '465',
     auth: {
       user: process.env.SMTP_USER,
       pass: process.env.SMTP_PASS,
@@ -191,7 +195,8 @@ export async function sendVerificationEmail(to: string, name: string, otp: strin
   `;
 
   await getTransport().sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    from: { name: FROM_NAME, address: FROM_EMAIL },
+    replyTo: SUPPORT_EMAIL,
     to,
     subject: `${otp} is your ${APP_NAME} verification code`,
     html: baseTemplate('&#128231;', body, `Your ${APP_NAME} verification code is ${otp}. Enter it to activate your account.`),
@@ -227,7 +232,8 @@ export async function sendPasswordResetEmail(to: string, resetToken: string): Pr
   `;
 
   await getTransport().sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    from: { name: FROM_NAME, address: FROM_EMAIL },
+    replyTo: SUPPORT_EMAIL,
     to,
     subject: `Reset your ${APP_NAME} password`,
     html: baseTemplate('&#128274;', body, 'Someone requested a password reset for your SLbooking account. Open to reset it.'),
@@ -294,7 +300,8 @@ export async function sendPaymentApprovedEmail(
   `;
 
   await getTransport().sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    from: { name: FROM_NAME, address: FROM_EMAIL },
+    replyTo: SUPPORT_EMAIL,
     to,
     subject,
     html: baseTemplate('&#10003;', body, `Your payment of Rs ${details.amount.toLocaleString()} has been approved and your listing is now live.`),
@@ -367,7 +374,8 @@ export async function sendPaymentRejectedEmail(
   `;
 
   await getTransport().sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    from: { name: FROM_NAME, address: FROM_EMAIL },
+    replyTo: SUPPORT_EMAIL,
     to,
     subject,
     html: baseTemplate('&#10007;', body, `Your payment could not be verified. Please resubmit with a clear receipt.`),
@@ -457,7 +465,8 @@ export async function sendListingExpiryReminderEmail(
   `;
 
   await getTransport().sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    from: { name: FROM_NAME, address: FROM_EMAIL },
+    replyTo: SUPPORT_EMAIL,
     to,
     subject,
     html: baseTemplate(u.emoji, body, `Your listing "${listingTitle}" expires in ${u.label}. Renew now to stay visible.`),
@@ -513,7 +522,8 @@ export async function sendWelcomeEmail(to: string, name: string): Promise<void> 
   `;
 
   await getTransport().sendMail({
-    from: `"${FROM_NAME}" <${FROM_EMAIL}>`,
+    from: { name: FROM_NAME, address: FROM_EMAIL },
+    replyTo: SUPPORT_EMAIL,
     to,
     subject: `Welcome to ${APP_NAME}, ${firstName}!`,
     html: baseTemplate('&#127968;', body, `Your account is live! Start exploring SLbooking — Sri Lanka's trusted marketplace.`),

@@ -1,3 +1,4 @@
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '@/app/lib/googleMaps';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized } from '@/lib/auth';
@@ -61,6 +62,10 @@ export async function POST(request: NextRequest) {
   let listingId: string | null = null;
   try {
     const body = await request.json() as Record<string, unknown>;
+    const googleMapsUrl = normalizeGoogleMapsUrl(body.google_maps_url);
+    if (!googleMapsUrl) {
+      return NextResponse.json({ error: { message: GOOGLE_MAPS_LINK_ERROR, code: 'VALIDATION_ERROR' } }, { status: 400 });
+    }
     const {
       category, title, description, price, price_unit,
       district, province, address, images = [],
@@ -89,6 +94,7 @@ export async function POST(request: NextRequest) {
         user_id: auth.sub, category, title, description: description ?? null,
         price: price ?? null, price_unit: price_unit ?? null,
         district, province: province ?? '', address: address ?? null,
+        google_maps_url: googleMapsUrl,
         contact_phone: contact_phone ?? null,
         status: 'active',
       })

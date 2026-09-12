@@ -2,6 +2,8 @@
 
 import { useEffect, useMemo, useState, useRef } from 'react';
 import { Film, ImagePlus, Loader2, Phone, Search, UserCheck, X } from 'lucide-react';
+import { GoogleMapsLinkField } from '../../components/GoogleMapsLinkField';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '../../lib/googleMaps';
 import { api } from '@/app/lib/apiClient';
 import { uploadListingMedia } from '@/app/lib/listingMedia';
 import { toast } from 'sonner';
@@ -50,7 +52,7 @@ const DURATION_OPTIONS: Record<Category, Array<{ days: number; label: string }>>
 const initialForm = {
   category: 'repair' as Category,
   title: '', description: '', tagline: '', contactPhone: '', contactEmail: '', price: '', priceUnit: 'per job',
-  district: '', province: '', address: '', durationDays: 30,
+  district: '', province: '', address: '', googleMapsUrl: '', durationDays: 30,
   repairServiceType: 'plumbing',
   serviceType: 'salon', availability: '',
   businessType: 'hotel', industry: '', employees: '', annualRevenue: '', establishedYear: '',
@@ -133,6 +135,8 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
   // ── Upload all media ──
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    const googleMapsUrl = normalizeGoogleMapsUrl(form.googleMapsUrl);
+    if (!googleMapsUrl) { toast.error(GOOGLE_MAPS_LINK_ERROR); return; }
     if (!form.contactPhone.trim()) { toast.error('A customer phone number is required.'); return; }
     if (form.contactPhone.trim().length > 20) { toast.error('Phone number must be 20 characters or fewer.'); return; }
     if (!images.length && !videos.length) { toast.error('Please add at least one image or video.'); return; }
@@ -156,6 +160,7 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
         district: form.district,
         province: form.province.trim(),
         address: form.address.trim() || null,
+        google_maps_url: googleMapsUrl,
         duration_days: form.durationDays,
         images: mediaUrls,
         // Owner transfer (optional)
@@ -267,6 +272,8 @@ export default function AdminCreateListingModal({ open, onClose, onCreated }: Pr
               <label className={labelClass}>Town / address</label>
               <input value={form.address} onChange={event => update({ address: event.target.value })} className={inputClass} placeholder="Town or full address" />
             </div>
+
+            <GoogleMapsLinkField value={form.googleMapsUrl} onChange={googleMapsUrl => update({ googleMapsUrl })} />
 
             {/* Province */}
             <div>

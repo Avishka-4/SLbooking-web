@@ -1,17 +1,19 @@
 'use client'
 
 import { MapPin, ExternalLink } from 'lucide-react';
+import { getListingMapUrl } from '../lib/googleMaps';
 
 interface MapEmbedProps {
   location: string;
+  googleMapsUrl?: string | null;
   district?: string;
   className?: string;
   height?: number;
 }
 
-export function MapEmbed({ location, district, className = '', height = 280 }: MapEmbedProps) {
+export function MapEmbed({ location, district, googleMapsUrl, className = '', height = 280 }: MapEmbedProps) {
   const query = [location, district, 'Sri Lanka'].filter(Boolean).join(', ');
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+  const mapsUrl = getListingMapUrl(googleMapsUrl, location, district);
 
   return (
     <div

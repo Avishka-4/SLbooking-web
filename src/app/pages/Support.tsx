@@ -142,7 +142,7 @@ export default function Support() {
 
             <div>
               <h3 className="text-xl font-bold text-foreground mb-3">5. Your Rights</h3>
-              <p>You have the right to access, update, or delete your personal information at any time. You can do this through your account settings or by contacting our support team at slbooking.lk@gmail.com.</p>
+              <p>You have the right to access, update, or delete your personal information at any time. You can do this through your account settings or by contacting our support team at contact@slbooking.lk.</p>
             </div>
 
             <div>
@@ -208,7 +208,7 @@ export default function Support() {
 
             <div>
               <h3 className="text-xl font-bold text-foreground mb-3">9. Contact Information</h3>
-              <p>For any questions about these Terms of Service, please contact us at slbooking.lk@gmail.com or 077 8273 163.</p>
+              <p>For any questions about these Terms of Service, please contact us at contact@slbooking.lk or 077 8273 163.</p>
             </div>
           </div>
         </section>

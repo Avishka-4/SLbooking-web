@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useLikedPosts } from '../contexts/LikedPostsContext';
 import { useRouter } from 'next/navigation';
 import { MapEmbed } from './MapEmbed';
+import { getListingMapUrl } from '../lib/googleMaps';
 import { AddReviewDialog } from './AddReviewDialog';
 import { isListingVideo } from '../lib/listingMedia';
 import { api } from '../lib/apiClient';
@@ -32,6 +33,7 @@ interface ListingDetail {
   videos?: string[];
   title: string;
   location: string;
+  googleMapsUrl?: string | null;
   district?: string;
   price: string;
   rating?: number;
@@ -375,7 +377,7 @@ export function ListingDetailModal({
                 <h2 className="text-xl font-bold text-gray-900 mb-2">{listing.title}</h2>
                 <div className="flex flex-wrap items-center gap-3">
                   <button
-                    onClick={() => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(listing.location)}`, '_blank')}
+                    onClick={() => window.open(getListingMapUrl(listing.googleMapsUrl, listing.location, listing.district), '_blank', 'noopener,noreferrer')}
                     className="flex items-center gap-1.5 text-sm text-gray-600 hover:text-primary transition-colors group"
                   >
                     <MapPin className="h-4 w-4 flex-shrink-0" />
@@ -888,7 +890,7 @@ export function ListingDetailModal({
                       {listing.location}{listing.district ? ` · ${listing.district} District` : ''}
                     </p>
                   )}
-                  <MapEmbed location={listing.location} district={listing.district} height={220} />
+                  <MapEmbed location={listing.location} district={listing.district} googleMapsUrl={listing.googleMapsUrl} height={220} />
                 </div>
               )}
 

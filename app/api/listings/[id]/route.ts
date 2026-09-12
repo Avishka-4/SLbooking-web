@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAuth, unauthorized, forbidden } from '@/lib/auth';
 import { splitListingMedia } from '@/app/lib/listingMedia';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '@/app/lib/googleMaps';
 
 const PUBLIC_LISTING_CATEGORIES = ['rental', 'repair', 'lifestyle', 'business', 'land'];
 
@@ -38,11 +39,18 @@ export async function PATCH(
 
   try {
     const { data: existing } = await supabase
-      .from('listings').select('id, user_id, category').eq('id', params.id).maybeSingle();
+      .from('listings').select('id, user_id, category, google_maps_url').eq('id', params.id).maybeSingle();
     if (!existing) return NextResponse.json({ error: { message: 'Not found' } }, { status: 404 });
     if (existing.user_id !== auth.sub && auth.role !== 'admin') return forbidden();
 
     const body = await request.json() as Record<string, unknown>;
+    const savedPin = (existing as { google_maps_url?: string | null }).google_maps_url;
+    const googleMapsUrl = normalizeGoogleMapsUrl(body.google_maps_url ?? savedPin);
+    // Status-only operations may still manage older listings without a pin.
+    const editsContent = Object.keys(body).some(key => !['status', 'is_featured'].includes(key));
+    if ((editsContent && !googleMapsUrl) || ('google_maps_url' in body && !normalizeGoogleMapsUrl(body.google_maps_url))) {
+      return NextResponse.json({ error: { message: GOOGLE_MAPS_LINK_ERROR, code: 'VALIDATION_ERROR' } }, { status: 400 });
+    }
     const {
       title, description, price, price_unit, district, province, address, status, is_featured, images,
       property_type, bedrooms, bathrooms, area_sqft, furnished, parking,
@@ -54,6 +62,7 @@ export async function PATCH(
     } = body as Record<string, unknown>;
 
     const listingUpdate: Record<string, unknown> = {};
+    if ('google_maps_url' in body) listingUpdate.google_maps_url = googleMapsUrl;
     if (title       !== undefined) listingUpdate.title       = title;
     if (description !== undefined) listingUpdate.description = description;
     if (price       !== undefined) listingUpdate.price       = price;
@@ -65,7 +74,8 @@ export async function PATCH(
     if (is_featured !== undefined) listingUpdate.is_featured = is_featured;
 
     if (Object.keys(listingUpdate).length) {
-      await supabase.from('listings').update(listingUpdate).eq('id', params.id);
+      const { error } = await supabase.from('listings').update(listingUpdate).eq('id', params.id);
+      if (error) throw error;
     }
 
     const cat = existing.category as string;

@@ -1,5 +1,7 @@
 'use client'
 
+import { GoogleMapsLinkField } from '../../components/GoogleMapsLinkField';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '../../lib/googleMaps';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
@@ -19,6 +21,7 @@ export default function CreateVehicle() {
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
+    googleMapsUrl: '',
     description: '',
     type: 'car',
     district: '',
@@ -37,12 +40,15 @@ export default function CreateVehicle() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const googleMapsUrl = normalizeGoogleMapsUrl(formData.googleMapsUrl);
+    if (!googleMapsUrl) { toast.error(GOOGLE_MAPS_LINK_ERROR); return; }
     if (!formData.district) { toast.error('Please select a district'); return; }
     if (!formData.images.some(file => file.type.startsWith('image/'))) { toast.error('Please upload at least one image before proceeding to payment.'); return; }
     setSubmitting(true);
     try {
       const imageUrls = formData.images.length ? await uploadListingMedia(formData.images) : [];
       const listing = await api.post<{ id: string }>('/api/listings', {
+        google_maps_url: googleMapsUrl,
         category: 'vehicle', title: formData.title, description: formData.description,
         price: formData.price ? parseFloat(formData.price) : null, price_unit: 'per day',
         district: formData.district, province: '', address: formData.location,
@@ -103,6 +109,7 @@ export default function CreateVehicle() {
                 <input type="text" required value={formData.location} onChange={(e) => setFormData({ ...formData, location: e.target.value })} placeholder="e.g., Colombo 7" className="w-full px-4 py-3 border border-border rounded-xl" />
               </div>
             </div>
+            <GoogleMapsLinkField value={formData.googleMapsUrl} onChange={googleMapsUrl => setFormData({ ...formData, googleMapsUrl })} />
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-semibold mb-2">Rental Price per Day (LKR) *</label>

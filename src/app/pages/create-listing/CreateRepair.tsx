@@ -1,5 +1,7 @@
 'use client'
 
+import { GoogleMapsLinkField } from '../../components/GoogleMapsLinkField';
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '../../lib/googleMaps';
 import { Header } from '../../components/Header';
 import { Footer } from '../../components/Footer';
 import { MediaUploader } from '../../components/MediaUploader';
@@ -48,6 +50,7 @@ export default function CreateRepair() {
   const [submitting, setSubmitting] = useState(false);
   const [formData, setFormData] = useState({
     title: '',
+    googleMapsUrl: '',
     tagline: '',
     serviceType: '',
     description: '',
@@ -66,6 +69,8 @@ export default function CreateRepair() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    const googleMapsUrl = normalizeGoogleMapsUrl(formData.googleMapsUrl);
+    if (!googleMapsUrl) { toast.error(GOOGLE_MAPS_LINK_ERROR); return; }
     if (!formData.district) { toast.error('Please select a district'); return; }
     if (!formData.serviceType) { toast.error('Please select a type of service'); return; }
     if (!formData.images.some(file => file.type.startsWith('image/'))) {
@@ -76,6 +81,7 @@ export default function CreateRepair() {
     try {
       const imageUrls = formData.images.length ? await uploadListingMedia(formData.images) : [];
       const listing = await api.post<{ id: string }>('/api/listings', {
+        google_maps_url: googleMapsUrl,
         category: 'repair',
         title: formData.title,
         tagline: formData.tagline,
@@ -237,6 +243,7 @@ export default function CreateRepair() {
                 />
               </div>
             </div>
+            <GoogleMapsLinkField value={formData.googleMapsUrl} onChange={googleMapsUrl => setFormData({ ...formData, googleMapsUrl })} />
           </div>
 
           {/* ── Section 4: Pricing ── */}

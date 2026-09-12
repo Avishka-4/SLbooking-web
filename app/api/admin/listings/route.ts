@@ -1,3 +1,4 @@
+import { GOOGLE_MAPS_LINK_ERROR, normalizeGoogleMapsUrl } from '@/app/lib/googleMaps';
 import { NextRequest, NextResponse } from 'next/server';
 import { supabase } from '@/lib/supabase';
 import { getAdminAuth, unauthorized } from '@/lib/auth';
@@ -10,7 +11,7 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 const schemaNotReady = () => NextResponse.json(
   {
     error: {
-      message: 'Admin listing database setup is incomplete. Apply migrations through 017_repair_listings.sql and try again.',
+      message: 'Admin listing database setup is incomplete. Apply migrations through 018_listing_google_maps.sql and try again.',
       code: 'ADMIN_LISTING_SCHEMA_NOT_READY',
     },
   },
@@ -25,6 +26,7 @@ function isAdminListingSchemaMissing(error: unknown) {
     || value?.code === 'PGRST204'
     || message.includes('contact_phone')
     || message.includes('created_by_admin')
+    || message.includes('google_maps_url')
     || message.includes('listing_repairs');
 }
 
@@ -35,7 +37,7 @@ export async function GET(request: NextRequest) {
   const { searchParams } = new URL(request.url);
   if (searchParams.get('check') === 'create') {
     const [{ error: listingError }, { error: repairError }] = await Promise.all([
-      db.from('listings').select('id, contact_phone, created_by_admin').limit(1),
+      db.from('listings').select('id, contact_phone, created_by_admin, google_maps_url').limit(1),
       db.from('listing_repairs').select('listing_id').limit(1),
     ]);
     const error = listingError ?? repairError;
@@ -80,6 +82,10 @@ export async function POST(request: NextRequest) {
   let listingId: string | null = null;
   try {
     const body = await request.json() as Record<string, unknown>;
+    const googleMapsUrl = normalizeGoogleMapsUrl(body.google_maps_url);
+    if (!googleMapsUrl) {
+      return NextResponse.json({ error: { message: GOOGLE_MAPS_LINK_ERROR, code: 'VALIDATION_ERROR' } }, { status: 400 });
+    }
     const category = String(body.category ?? '') as AdminListingCategory;
     const title = String(body.title ?? '').trim();
     const description = String(body.description ?? '').trim();
@@ -154,6 +160,7 @@ export async function POST(request: NextRequest) {
         district,
         province: String(body.province ?? ''),
         address: body.address ?? null,
+        google_maps_url: googleMapsUrl,
         contact_phone: contactPhone,
         created_by_admin: true,
         status: 'active',
