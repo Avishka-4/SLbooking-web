@@ -20,7 +20,7 @@ export default function ResetPassword() {
   const [error, setError] = useState('');
 
   useEffect(() => {
-    if (!token) setError('No reset token found. Please use the link from your email.');
+    if (!/^[a-f0-9]{64}$/.test(token)) setError('This reset link is invalid. Please request a new link.');
   }, [token]);
 
   const strength = password.length === 0 ? 0 : password.length < 8 ? 1 : password.length < 12 ? 2 : 3;
@@ -77,7 +77,7 @@ export default function ResetPassword() {
               <h1 className="text-2xl font-bold text-center text-gray-900 mb-1">Set New Password</h1>
               <p className="text-center text-gray-500 text-sm mb-8">Choose a strong password for your account.</p>
 
-              {error && !token ? (
+              {!/^[a-f0-9]{64}$/.test(token) ? (
                 <div className="flex items-start gap-3 p-4 bg-red-50 border border-red-200 rounded-2xl mb-6">
                   <AlertCircle className="h-5 w-5 text-red-500 flex-shrink-0 mt-0.5" />
                   <div>

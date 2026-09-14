@@ -9,17 +9,22 @@ import { useAuth } from '../contexts/AuthContext';
 export default function ForgotPassword() {
   const [email, setEmail] = useState('');
   const [sent, setSent] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { resetPassword } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (sending) return;
+    setSending(true);
     setError(null);
     try {
       await resetPassword(email);
       setSent(true);
-    } catch {
-      setError('Failed to send reset email. Please try again.');
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to send reset email. Please try again.');
+    } finally {
+      setSending(false);
     }
   };
 
@@ -70,10 +75,11 @@ export default function ForgotPassword() {
 
                 <button
                   type="submit"
+                  disabled={sending}
                   className="w-full py-3.5 rounded-2xl text-white transition-all shadow-lg hover:shadow-xl"
                   style={{ background: 'linear-gradient(135deg, #10b981, #059669)', fontWeight: 600 }}
                 >
-                  Send Reset Link
+                  {sending ? 'Sending…' : 'Send Reset Link'}
                 </button>
               </form>
             </>
@@ -86,7 +92,7 @@ export default function ForgotPassword() {
                 Check Your Email
               </h2>
               <p className="text-gray-600 text-sm mb-6">
-                We've sent a password reset link to<br />
+                If an account exists for this email, a password reset link will be sent to<br />
                 <strong>{email}</strong>
               </p>
               <p className="text-xs text-gray-400 mb-6">

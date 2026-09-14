@@ -1,32 +1,22 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createServerClient } from '@supabase/ssr';
+import { supabase } from '@/app/lib/supabase';
+import { sendPasswordResetEmail } from '@/app/lib/mailer';
+import { createPasswordResetService, createPasswordResetStore, PasswordResetError } from '@/app/lib/passwordReset';
 
 export async function POST(request: NextRequest) {
   try {
-    const body = await request.json() as { email?: string };
-    const email = body.email?.toLowerCase().trim();
-    if (!email) {
-      return NextResponse.json(
-        { error: { message: 'Email is required', code: 'VALIDATION_ERROR' } },
-        { status: 400 },
-      );
-    }
-
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? 'http://localhost:3000';
-    const supabase = createServerClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-      { cookies: { getAll: () => request.cookies.getAll(), setAll: () => {} } },
-    );
-
-    // Supabase sends the reset email — always return 202 to avoid leaking existence
-    await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${appUrl}/forgot-password?step=reset`,
-    });
-
+    const body = await request.json();
+    const service = createPasswordResetService(createPasswordResetStore(supabase), sendPasswordResetEmail);
+    await service.request(body?.email);
     return NextResponse.json({ ok: true }, { status: 202 });
-  } catch (err) {
-    console.error('[reset-password]', err);
-    return NextResponse.json({ error: { message: 'Request failed' } }, { status: 500 });
+  } catch (error) {
+    if (error instanceof PasswordResetError) {
+      return NextResponse.json({ error: { message: error.message, code: error.code } }, { status: error.status });
+    }
+    if (error instanceof SyntaxError) {
+      return NextResponse.json({ error: { message: 'Invalid request body.', code: 'VALIDATION_ERROR' } }, { status: 400 });
+    }
+    console.error('[password-reset] Request failed', { code: (error as { code?: string })?.code });
+    return NextResponse.json({ error: { message: 'Password reset is temporarily unavailable. Please try again later.', code: 'RESET_UNAVAILABLE' } }, { status: 503 });
   }
 }
