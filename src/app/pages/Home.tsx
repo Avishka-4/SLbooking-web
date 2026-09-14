@@ -123,8 +123,8 @@ export default function Home() {
             className="text-4xl sm:text-6xl font-black text-white mb-5 leading-tight"
             style={{ opacity: heroLoaded ? 1 : 0, transform: heroLoaded ? 'translateY(0)' : 'translateY(28px)', transition: 'all 0.65s cubic-bezier(0.22,1,0.36,1) 0.1s' }}
           >
-            SLbooking Sri Lanka<br />
-            <span className="text-emerald-400" style={{ textShadow: '0 0 40px rgba(52,211,153,0.45)' }}>Find what you need locally.</span>
+            SLbooking<br />
+            <span className="text-emerald-400" style={{ textShadow: '0 0 40px rgba(52,211,153,0.45)' }}>Find what you need locally</span>
           </h1>
 
           <p
